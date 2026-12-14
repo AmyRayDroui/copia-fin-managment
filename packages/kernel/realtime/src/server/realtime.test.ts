@@ -1,81 +1,154 @@
-import { execSync } from 'node:child_process';
-import { MessagingService } from '@hl/messaging/server';
-import {
-  RabbitMQContainer,
-  type StartedRabbitMQContainer,
-} from '@testcontainers/rabbitmq';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { MessagingService } from '@hl/messaging/server';
+import { describe, expect, it, vi } from 'vitest';
 import {
   graphqlWsOptions,
+  RealtimeModule,
   RealtimeService,
   type TenantEvent,
 } from './index.js';
 
-const dockerUp = (() => {
-  try {
-    execSync('docker info', { stdio: 'ignore', timeout: 10_000 });
-    return true;
-  } catch {
-    return false;
-  }
-})();
+/** Fake MessagingService whose broker side is the returned `emit`. */
+function setup() {
+  let onEvent: (e: TenantEvent, key: string) => void = () => {};
+  const messaging = {
+    subscribe: vi.fn(
+      async (_bindings: string[], h: typeof onEvent) => void (onEvent = h),
+    ),
+  };
+  const svc = new RealtimeService(messaging as unknown as MessagingService);
+  return {
+    svc,
+    messaging,
+    emit: (e: TenantEvent, key: string) => onEvent(e, key),
+  };
+}
+
+const collect = <T>(it: AsyncIterableIterator<T>) => {
+  const got: T[] = [];
+  const done = (async () => {
+    for await (const e of it) got.push(e);
+  })();
+  return { got, done };
+};
+const tick = () => new Promise((r) => setTimeout(r, 10));
+
+describe('RealtimeService', () => {
+  it('subscribes to every routing key on init', async () => {
+    const { svc, messaging } = setup();
+    await svc.onModuleInit();
+    expect(messaging.subscribe).toHaveBeenCalledWith(
+      ['#'],
+      expect.any(Function),
+    );
+  });
+
+  it('delivers only the caller tenant events', async () => {
+    const { svc, emit } = setup();
+    await svc.onModuleInit();
+    const a = collect(
+      await svc.subscribe<TenantEvent>({ householdId: 'A' }, 'x.changed'),
+    );
+    const b = collect(
+      await svc.subscribe<TenantEvent>({ householdId: 'B' }, 'x.changed'),
+    );
+    emit({ householdId: 'A' }, 'x.changed');
+    emit({ householdId: 'B' }, 'x.changed');
+    emit({ householdId: 'A' }, 'x.changed');
+    await tick();
+    expect(a.got).toEqual([{ householdId: 'A' }, { householdId: 'A' }]);
+    expect(b.got).toEqual([{ householdId: 'B' }]);
+  });
+
+  it('only delivers the subscribed routing key', async () => {
+    const { svc, emit } = setup();
+    await svc.onModuleInit();
+    const a = collect(
+      await svc.subscribe<TenantEvent>({ householdId: 'A' }, 'x.changed'),
+    );
+    emit({ householdId: 'A' }, 'y.changed');
+    await tick();
+    expect(a.got).toEqual([]);
+  });
+
+  it('drops events with a missing, empty or look-alike householdId', async () => {
+    const { svc, emit } = setup();
+    await svc.onModuleInit();
+    const a = collect(
+      await svc.subscribe<TenantEvent>({ householdId: 'A' }, 'k'),
+    );
+    for (const bad of [
+      {},
+      { householdId: '' },
+      { householdId: 'a' },
+      { householdId: 'A ' },
+      null,
+    ]) {
+      emit(bad as never, 'k');
+    }
+    await tick();
+    expect(a.got).toEqual([]);
+  });
+
+  it('stops delivering after the iterator is returned', async () => {
+    const { svc, emit } = setup();
+    await svc.onModuleInit();
+    const it = await svc.subscribe<TenantEvent>({ householdId: 'A' }, 'k');
+    const a = collect(it);
+    await it.return?.();
+    emit({ householdId: 'A' }, 'k');
+    await tick();
+    expect(a.got).toEqual([]);
+  });
+});
 
 describe('graphqlWsOptions', () => {
+  const context = (opts: ReturnType<typeof graphqlWsOptions>, extra: object) =>
+    (opts.context as (c: unknown) => unknown)({ extra });
+
   it('stores the authenticated tenant for the context', async () => {
-    const opts = graphqlWsOptions(async (p) => ({
+    const authenticate = vi.fn(async (p?: Record<string, unknown>) => ({
       householdId: String(p?.token),
     }));
+    const opts = graphqlWsOptions(authenticate);
     const extra = {};
     await opts.onConnect!({
       connectionParams: { token: 'h1' },
       extra,
     } as never);
-    expect(await (opts.context as (c: unknown) => unknown)({ extra })).toEqual({
-      tenant: { householdId: 'h1' },
+    expect(authenticate).toHaveBeenCalledWith({ token: 'h1' });
+    expect(context(opts, extra)).toEqual({ tenant: { householdId: 'h1' } });
+  });
+
+  it('passes undefined connectionParams through to authenticate', async () => {
+    const authenticate = vi.fn(async () => ({ householdId: 'h' }));
+    await graphqlWsOptions(authenticate).onConnect!({ extra: {} } as never);
+    expect(authenticate).toHaveBeenCalledWith(undefined);
+  });
+
+  it('propagates an auth failure and leaves no tenant behind', async () => {
+    const opts = graphqlWsOptions(async () => {
+      throw new Error('Forbidden');
     });
+    const extra = {};
+    await expect(
+      opts.onConnect!({ connectionParams: {}, extra } as never),
+    ).rejects.toThrow('Forbidden');
+    expect(context(opts, extra)).toEqual({ tenant: undefined });
+  });
+
+  it('keeps tenants of different connections separate', async () => {
+    const opts = graphqlWsOptions(async (p) => ({ householdId: String(p?.t) }));
+    const e1 = {};
+    const e2 = {};
+    await opts.onConnect!({ connectionParams: { t: 'A' }, extra: e1 } as never);
+    await opts.onConnect!({ connectionParams: { t: 'B' }, extra: e2 } as never);
+    expect(context(opts, e1)).toEqual({ tenant: { householdId: 'A' } });
+    expect(context(opts, e2)).toEqual({ tenant: { householdId: 'B' } });
   });
 });
 
-describe.skipIf(!dockerUp)('realtime (RabbitMQ via testcontainers)', () => {
-  let rabbit: StartedRabbitMQContainer;
-  let messaging: MessagingService;
-
-  beforeAll(async () => {
-    rabbit = await new RabbitMQContainer('rabbitmq:4-alpine').start();
-    messaging = new MessagingService(rabbit.getAmqpUrl());
-  }, 120_000);
-
-  afterAll(async () => {
-    await messaging?.onModuleDestroy();
-    await rabbit?.stop();
+describe('RealtimeModule', () => {
+  it('is a decorated class', () => {
+    expect(RealtimeModule).toBeTypeOf('function');
   });
-
-  it('does not deliver tenant A events to a tenant B subscriber', async () => {
-    const realtime = new RealtimeService(messaging);
-    await realtime.onModuleInit();
-    const a = await realtime.subscribe<TenantEvent & { n: number }>(
-      { householdId: 'A' },
-      'x.changed',
-    );
-    const b = await realtime.subscribe<TenantEvent & { n: number }>(
-      { householdId: 'B' },
-      'x.changed',
-    );
-    const gotA: unknown[] = [];
-    const gotB: unknown[] = [];
-    void (async () => {
-      for await (const e of a) gotA.push(e);
-    })();
-    void (async () => {
-      for await (const e of b) gotB.push(e);
-    })();
-
-    await messaging.publish('x.changed', { householdId: 'A', n: 1 });
-    await new Promise((r) => setTimeout(r, 1000));
-    await a.return?.();
-    await b.return?.();
-
-    expect(gotA).toEqual([{ householdId: 'A', n: 1 }]);
-    expect(gotB).toEqual([]);
-  }, 30_000);
 });

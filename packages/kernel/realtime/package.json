@@ -24,11 +24,13 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run src"
+    "test": "vitest run --coverage",
+    "test:int": "vitest run --config vitest.int.config.ts"
   },
   "devDependencies": {
     "@hl/config": "workspace:*",
     "@testcontainers/rabbitmq": "^11.14.0",
+    "@vitest/coverage-v8": "4.1.12",
     "testcontainers": "^11.14.0",
     "vitest": "^4.1.12"
   },

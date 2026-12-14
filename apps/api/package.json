@@ -9,12 +9,13 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "devDependencies": {
     "@hl/config": "workspace:*",
     "@nestjs/cli": "^12.0.15",
     "@types/graphql-depth-limit": "^1.1.6",
+    "@vitest/coverage-v8": "4.1.12",
     "vitest": "^4.1.12"
   },
   "dependencies": {

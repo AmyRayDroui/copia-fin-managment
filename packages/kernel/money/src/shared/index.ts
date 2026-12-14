@@ -3,7 +3,9 @@ export type Money = number;
 
 export function round2(n: number): Money {
   // toPrecision(15) strips binary noise so 1.005 * 100 rounds like a human expects.
-  return Math.round(Number((n * 100).toPrecision(15))) / 100;
+  // Round the magnitude so halves go away from zero for both signs (-1.005 -> -1.01).
+  const cents = Math.round(Number((Math.abs(n) * 100).toPrecision(15)));
+  return (n < 0 ? -cents : cents) / 100 + 0; // + 0 turns -0 into 0
 }
 
 /** Sums in integer hundredths, so 0.1 + 0.2 is exactly 0.3. */

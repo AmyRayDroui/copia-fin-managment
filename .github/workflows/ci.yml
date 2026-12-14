@@ -26,5 +26,24 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint # includes the boundary check
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test # unit tests + coverage thresholds, no Docker
       - run: pnpm build
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-summary
+          path: |
+            apps/*/coverage/coverage-summary.json
+            packages/*/*/coverage/coverage-summary.json
+
+  integration:
+    runs-on: ubuntu-latest # Docker is preinstalled (testcontainers)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:int
