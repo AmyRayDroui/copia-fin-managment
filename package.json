@@ -1,0 +1,28 @@
+{
+  "name": "homeledger",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:infra": "docker compose $([ -f .env ] && echo --env-file .env) -f infra/docker-compose.dev.yml up -d --wait",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "turbo run lint && prettier --check . && pnpm boundaries && pnpm boundaries:selftest",
+    "boundaries": "depcruise apps packages --config",
+    "boundaries:selftest": "node scripts/boundaries-selftest.mjs",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@hl/config": "workspace:*",
+    "@types/node": "^20.19.43",
+    "dependency-cruiser": "^17.4.3",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.2",
+    "turbo": "^2.11.14",
+    "typescript": "~6.0.3"
+  }
+}
