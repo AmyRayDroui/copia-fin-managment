@@ -1,0 +1,9 @@
+// Prisma multi-file schema: one .prisma file per domain lives in this folder.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}

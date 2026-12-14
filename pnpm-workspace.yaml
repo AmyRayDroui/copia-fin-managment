@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/kernel/*
+  - packages/domains/*
+  - packages/*
+allowBuilds:
+  '@apollo/protobufjs': true
+  '@prisma/engines': true
+  prisma: true
+nodeLinker: hoisted

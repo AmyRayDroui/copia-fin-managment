@@ -1,0 +1,12 @@
+# Planning docs, kept local
+SPEC.md
+TASKS.md
+
+node_modules
+dist
+.turbo
+.env
+uploads
+coverage
+packages/db/src/generated
+.DS_Store
