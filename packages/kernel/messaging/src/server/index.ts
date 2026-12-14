@@ -1,0 +1,149 @@
+import {
+  Global,
+  Inject,
+  Injectable,
+  Module,
+  type DynamicModule,
+  type OnModuleDestroy,
+} from '@nestjs/common';
+import {
+  connect,
+  type Channel,
+  type ChannelModel,
+  type ConsumeMessage,
+} from 'amqplib';
+
+export const EVENTS_EXCHANGE = 'events';
+export const DLX = 'dlx';
+export const MESSAGING_URL = Symbol('MESSAGING_URL');
+
+export interface WorkQueueOptions {
+  name: string;
+  /** Routing-key patterns on the `events` exchange. */
+  bindings: string[];
+  /** Total delivery attempts before the message goes to the DLQ. */
+  maxAttempts: number;
+  /** Fixed delay before each retry. */
+  backoffMs: number;
+}
+
+@Injectable()
+export class MessagingService implements OnModuleDestroy {
+  private conn?: ChannelModel;
+  private channel?: Channel;
+
+  constructor(@Inject(MESSAGING_URL) private readonly url: string) {}
+
+  private async ch(): Promise<Channel> {
+    if (!this.channel) {
+      this.conn = await connect(this.url);
+      const channel = await this.conn.createChannel();
+      await channel.assertExchange(EVENTS_EXCHANGE, 'topic', { durable: true });
+      await channel.assertExchange(DLX, 'direct', { durable: true });
+      this.channel = channel;
+    }
+    return this.channel;
+  }
+
+  async publish<T>(routingKey: string, payload: T): Promise<void> {
+    const ch = await this.ch();
+    ch.publish(
+      EVENTS_EXCHANGE,
+      routingKey,
+      Buffer.from(JSON.stringify(payload)),
+      {
+        persistent: true,
+        contentType: 'application/json',
+      },
+    );
+  }
+
+  /**
+   * Durable work queue bound to `events`. A failing handler is retried (after
+   * `backoffMs`) up to `maxAttempts` times, then the message is dead-lettered to `<name>.dlq`.
+   */
+  async consume<T>(
+    opts: WorkQueueOptions,
+    handler: (payload: T) => Promise<void>,
+  ): Promise<void> {
+    const ch = await this.ch();
+    const { name } = opts;
+    await ch.assertQueue(`${name}.dlq`, { durable: true });
+    await ch.bindQueue(`${name}.dlq`, DLX, name);
+    await ch.assertQueue(`${name}.retry`, {
+      durable: true,
+      messageTtl: opts.backoffMs,
+      deadLetterExchange: '',
+      deadLetterRoutingKey: name,
+    });
+    await ch.assertQueue(name, {
+      durable: true,
+      deadLetterExchange: DLX,
+      deadLetterRoutingKey: name,
+    });
+    for (const key of opts.bindings)
+      await ch.bindQueue(name, EVENTS_EXCHANGE, key);
+
+    await ch.consume(name, async (msg: ConsumeMessage | null) => {
+      if (!msg) return;
+      const attempt = Number(msg.properties.headers?.['x-attempt'] ?? 1);
+      try {
+        await handler(JSON.parse(msg.content.toString()) as T);
+        ch.ack(msg);
+      } catch {
+        if (attempt >= opts.maxAttempts) {
+          ch.nack(msg, false, false); // -> DLX -> DLQ
+        } else {
+          ch.sendToQueue(`${name}.retry`, msg.content, {
+            persistent: true,
+            headers: { 'x-attempt': attempt + 1 },
+          });
+          ch.ack(msg);
+        }
+      }
+    });
+  }
+
+  /** Per-instance exclusive, auto-delete queue bound to `events` (fan-out to every instance). */
+  async subscribe<T>(
+    bindings: string[],
+    handler: (payload: T, routingKey: string) => void,
+  ): Promise<void> {
+    const ch = await this.ch();
+    const { queue } = await ch.assertQueue('', {
+      exclusive: true,
+      autoDelete: true,
+    });
+    for (const key of bindings) await ch.bindQueue(queue, EVENTS_EXCHANGE, key);
+    await ch.consume(
+      queue,
+      (msg) => {
+        if (msg)
+          handler(
+            JSON.parse(msg.content.toString()) as T,
+            msg.fields.routingKey,
+          );
+      },
+      { noAck: true },
+    );
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.conn?.close();
+  }
+}
+
+@Global()
+@Module({})
+export class MessagingModule {
+  static forRoot(options: { url: string }): DynamicModule {
+    return {
+      module: MessagingModule,
+      providers: [
+        { provide: MESSAGING_URL, useValue: options.url },
+        MessagingService,
+      ],
+      exports: [MessagingService],
+    };
+  }
+}

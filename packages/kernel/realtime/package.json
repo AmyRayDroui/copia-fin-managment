@@ -23,9 +23,23 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run src"
   },
   "devDependencies": {
-    "@hl/config": "workspace:*"
+    "@hl/config": "workspace:*",
+    "@testcontainers/rabbitmq": "^11.14.0",
+    "testcontainers": "^11.14.0",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@hl/messaging": "workspace:*",
+    "@hl/tenancy": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "amqplib": "^2.4.4",
+    "graphql": "^16.15.0",
+    "graphql-subscriptions": "^3.1.0",
+    "graphql-ws": "^6.5.0",
+    "reflect-metadata": "^0.2.2"
   }
 }
