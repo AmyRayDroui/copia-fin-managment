@@ -31,18 +31,26 @@ export interface WorkQueueOptions {
 export class MessagingService implements OnModuleDestroy {
   private conn?: ChannelModel;
   private channel?: Channel;
+  private ready?: Promise<Channel>;
 
   constructor(@Inject(MESSAGING_URL) private readonly url: string) {}
 
-  private async ch(): Promise<Channel> {
-    if (!this.channel) {
-      this.conn = await connect(this.url);
-      const channel = await this.conn.createChannel();
-      await channel.assertExchange(EVENTS_EXCHANGE, 'topic', { durable: true });
-      await channel.assertExchange(DLX, 'direct', { durable: true });
-      this.channel = channel;
-    }
-    return this.channel;
+  // Cache the in-flight promise so concurrent first calls share one connection.
+  private ch(): Promise<Channel> {
+    this.ready ??= this.open().catch((err: unknown) => {
+      this.ready = undefined; // allow a retry after a failed connect
+      throw err;
+    });
+    return this.ready;
+  }
+
+  private async open(): Promise<Channel> {
+    this.conn = await connect(this.url);
+    const channel = await this.conn.createChannel();
+    await channel.assertExchange(EVENTS_EXCHANGE, 'topic', { durable: true });
+    await channel.assertExchange(DLX, 'direct', { durable: true });
+    this.channel = channel;
+    return channel;
   }
 
   async publish<T>(routingKey: string, payload: T): Promise<void> {

@@ -1,66 +1,317 @@
-import { execSync } from 'node:child_process';
+import type { ConsumeMessage } from 'amqplib';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { connect } = vi.hoisted(() => ({ connect: vi.fn() }));
+vi.mock('amqplib', () => ({ connect }));
+
 import {
-  RabbitMQContainer,
-  type StartedRabbitMQContainer,
-} from '@testcontainers/rabbitmq';
-import { connect } from 'amqplib';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MessagingService } from './index.js';
+  DLX,
+  EVENTS_EXCHANGE,
+  MESSAGING_URL,
+  MessagingModule,
+  MessagingService,
+} from './index.js';
 
-const dockerUp = (() => {
-  try {
-    execSync('docker info', { stdio: 'ignore', timeout: 10_000 });
-    return true;
-  } catch {
-    return false;
-  }
-})();
+type Handler = (msg: ConsumeMessage | null) => unknown;
 
-describe.skipIf(!dockerUp)('messaging (RabbitMQ via testcontainers)', () => {
-  let rabbit: StartedRabbitMQContainer;
-  let svc: MessagingService;
+function fakeBroker() {
+  const consumers = new Map<string, Handler>();
+  const channel = {
+    assertExchange: vi.fn(async () => ({})),
+    assertQueue: vi.fn(async (name: string) => ({
+      queue: name || 'amq.gen-1',
+    })),
+    bindQueue: vi.fn(async () => ({})),
+    publish: vi.fn(() => true),
+    sendToQueue: vi.fn(() => true),
+    ack: vi.fn(),
+    nack: vi.fn(),
+    consume: vi.fn(async (queue: string, cb: Handler) => {
+      consumers.set(queue, cb);
+      return { consumerTag: 't' };
+    }),
+  };
+  const conn = {
+    createChannel: vi.fn(async () => channel),
+    close: vi.fn(async () => {}),
+  };
+  connect.mockResolvedValue(conn);
+  return { channel, conn, consumers };
+}
 
-  beforeAll(async () => {
-    rabbit = await new RabbitMQContainer('rabbitmq:4-alpine').start();
-    svc = new MessagingService(rabbit.getAmqpUrl());
-  }, 120_000);
+const msg = (
+  body: unknown,
+  headers?: Record<string, unknown>,
+  routingKey = 'a.b',
+) =>
+  ({
+    content: Buffer.from(
+      typeof body === 'string' ? body : JSON.stringify(body),
+    ),
+    properties: { headers },
+    fields: { routingKey },
+  }) as unknown as ConsumeMessage;
 
-  afterAll(async () => {
-    await svc?.onModuleDestroy();
-    await rabbit?.stop();
-  });
+const opts = {
+  name: 'q',
+  bindings: ['a.#', 'b.*'],
+  maxAttempts: 3,
+  backoffMs: 250,
+};
 
-  it('retries a failing handler then dead-letters to the DLQ', async () => {
-    let calls = 0;
-    await svc.consume<{ n: number }>(
-      { name: 'q.test', bindings: ['test.#'], maxAttempts: 3, backoffMs: 100 },
-      async () => {
-        calls++;
-        throw new Error('boom');
+let broker: ReturnType<typeof fakeBroker>;
+let svc: MessagingService;
+beforeEach(() => {
+  connect.mockReset();
+  broker = fakeBroker();
+  svc = new MessagingService('amqp://test');
+});
+
+describe('connection', () => {
+  it('connects lazily, asserts exchanges once and reuses the channel', async () => {
+    expect(connect).not.toHaveBeenCalled();
+    await svc.publish('a', {});
+    await svc.publish('b', {});
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(connect).toHaveBeenCalledWith('amqp://test');
+    expect(broker.conn.createChannel).toHaveBeenCalledTimes(1);
+    expect(broker.channel.assertExchange).toHaveBeenCalledWith(
+      'events',
+      'topic',
+      {
+        durable: true,
       },
     );
-    await svc.publish('test.created', { n: 1 });
-
-    const conn = await connect(rabbit.getAmqpUrl());
-    const ch = await conn.createChannel();
-    let dead = null;
-    for (let i = 0; i < 50 && !dead; i++) {
-      dead = await ch.get('q.test.dlq', { noAck: true });
-      if (!dead) await new Promise((r) => setTimeout(r, 100));
-    }
-    await conn.close();
-    expect(dead && JSON.parse(dead.content.toString())).toEqual({ n: 1 });
-    expect(calls).toBe(3);
-  }, 30_000);
-
-  it('delivers successful messages once', async () => {
-    const got: unknown[] = [];
-    await svc.consume(
-      { name: 'q.ok', bindings: ['ok.#'], maxAttempts: 3, backoffMs: 100 },
-      async (p) => void got.push(p),
+    expect(broker.channel.assertExchange).toHaveBeenCalledWith(
+      'dlx',
+      'direct',
+      {
+        durable: true,
+      },
     );
-    await svc.publish('ok.thing', { a: 1 });
-    await new Promise((r) => setTimeout(r, 500));
-    expect(got).toEqual([{ a: 1 }]);
+    expect(broker.channel.assertExchange).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens a single connection when first calls are concurrent', async () => {
+    await Promise.all([
+      svc.publish('a', {}),
+      svc.publish('b', {}),
+      svc.publish('c', {}),
+    ]);
+    expect(connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries the connection on the next call after a failure', async () => {
+    connect.mockRejectedValueOnce(new Error('refused'));
+    await expect(svc.publish('a', {})).rejects.toThrow('refused');
+    await expect(svc.publish('a', {})).resolves.toBeUndefined();
+    expect(connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes the connection on destroy, and is a no-op if never connected', async () => {
+    await svc.onModuleDestroy();
+    expect(broker.conn.close).not.toHaveBeenCalled();
+    await svc.publish('a', {});
+    await svc.onModuleDestroy();
+    expect(broker.conn.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('publish', () => {
+  it('publishes persistent JSON to the events exchange with the routing key', async () => {
+    await svc.publish('ledger.entry.created', { id: 1, name: 'שלום' });
+    const [exchange, key, body, options] = broker.channel.publish.mock
+      .calls[0] as unknown as [string, string, Buffer, object];
+    expect(exchange).toBe(EVENTS_EXCHANGE);
+    expect(key).toBe('ledger.entry.created');
+    expect(JSON.parse(body.toString())).toEqual({ id: 1, name: 'שלום' });
+    expect(options).toEqual({
+      persistent: true,
+      contentType: 'application/json',
+    });
+  });
+});
+
+describe('consume topology', () => {
+  it('declares dlq, retry (ttl -> default exchange -> queue) and main queue, then binds', async () => {
+    await svc.consume(opts, async () => {});
+    const c = broker.channel;
+    expect(c.assertQueue).toHaveBeenCalledWith('q.dlq', { durable: true });
+    expect(c.bindQueue).toHaveBeenCalledWith('q.dlq', DLX, 'q');
+    expect(c.assertQueue).toHaveBeenCalledWith('q.retry', {
+      durable: true,
+      messageTtl: 250,
+      deadLetterExchange: '',
+      deadLetterRoutingKey: 'q',
+    });
+    expect(c.assertQueue).toHaveBeenCalledWith('q', {
+      durable: true,
+      deadLetterExchange: DLX,
+      deadLetterRoutingKey: 'q',
+    });
+    expect(c.bindQueue).toHaveBeenCalledWith('q', EVENTS_EXCHANGE, 'a.#');
+    expect(c.bindQueue).toHaveBeenCalledWith('q', EVENTS_EXCHANGE, 'b.*');
+    expect(c.consume).toHaveBeenCalledWith('q', expect.any(Function));
+  });
+
+  it('binds nothing extra for an empty bindings list', async () => {
+    await svc.consume({ ...opts, bindings: [] }, async () => {});
+    expect(broker.channel.bindQueue).toHaveBeenCalledTimes(1); // only the dlq
+  });
+});
+
+describe('consume delivery', () => {
+  const start = async (
+    handler: (p: unknown) => Promise<void>,
+    o = opts,
+  ): Promise<Handler> => {
+    await svc.consume(o, handler);
+    return broker.consumers.get(o.name)!;
+  };
+
+  it('ignores a null message (consumer cancelled)', async () => {
+    const handler = vi.fn();
+    const deliver = await start(handler);
+    await deliver(null);
+    expect(handler).not.toHaveBeenCalled();
+    expect(broker.channel.ack).not.toHaveBeenCalled();
+  });
+
+  it('passes the parsed payload to the handler and acks on success', async () => {
+    const handler = vi.fn(async () => {});
+    const deliver = await start(handler);
+    const m = msg({ n: 1 });
+    await deliver(m);
+    expect(handler).toHaveBeenCalledWith({ n: 1 });
+    expect(broker.channel.ack).toHaveBeenCalledWith(m);
+    expect(broker.channel.sendToQueue).not.toHaveBeenCalled();
+    expect(broker.channel.nack).not.toHaveBeenCalled();
+  });
+
+  it('on first failure schedules a retry with x-attempt 2 and acks the original', async () => {
+    const deliver = await start(async () => {
+      throw new Error('boom');
+    });
+    const m = msg({ n: 1 });
+    await deliver(m);
+    expect(broker.channel.sendToQueue).toHaveBeenCalledWith(
+      'q.retry',
+      m.content,
+      {
+        persistent: true,
+        headers: { 'x-attempt': 2 },
+      },
+    );
+    expect(broker.channel.ack).toHaveBeenCalledWith(m);
+    expect(broker.channel.nack).not.toHaveBeenCalled();
+  });
+
+  it('counts attempts up to maxAttempts, then dead-letters without requeue', async () => {
+    const handler = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    const deliver = await start(handler);
+    const results: string[] = [];
+    for (const attempt of [undefined, 2, 3]) {
+      broker.channel.sendToQueue.mockClear();
+      broker.channel.nack.mockClear();
+      await deliver(msg({}, attempt ? { 'x-attempt': attempt } : undefined));
+      results.push(broker.channel.nack.mock.calls.length ? 'dlq' : 'retry');
+    }
+    expect(results).toEqual(['retry', 'retry', 'dlq']);
+    expect(handler).toHaveBeenCalledTimes(3);
+    expect(broker.channel.nack).toHaveBeenCalledWith(
+      expect.anything(),
+      false,
+      false,
+    );
+    expect(broker.channel.sendToQueue).not.toHaveBeenCalled(); // last round: no retry
+  });
+
+  it('dead-letters straight away when maxAttempts is 1', async () => {
+    const deliver = await start(
+      async () => {
+        throw new Error('x');
+      },
+      { ...opts, maxAttempts: 1 },
+    );
+    await deliver(msg({}));
+    expect(broker.channel.nack).toHaveBeenCalledTimes(1);
+    expect(broker.channel.sendToQueue).not.toHaveBeenCalled();
+  });
+
+  it('dead-letters when the attempt header already exceeds maxAttempts', async () => {
+    const deliver = await start(async () => {
+      throw new Error('x');
+    });
+    await deliver(msg({}, { 'x-attempt': 99 }));
+    expect(broker.channel.nack).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a string x-attempt header as a number', async () => {
+    const deliver = await start(async () => {
+      throw new Error('x');
+    });
+    await deliver(msg({}, { 'x-attempt': '2' }));
+    expect(broker.channel.sendToQueue).toHaveBeenCalledWith(
+      'q.retry',
+      expect.anything(),
+      expect.objectContaining({ headers: { 'x-attempt': 3 } }),
+    );
+  });
+
+  it('treats an unparseable body as a handler failure (retry, handler not called)', async () => {
+    const handler = vi.fn(async () => {});
+    const deliver = await start(handler);
+    await deliver(msg('{not json'));
+    expect(handler).not.toHaveBeenCalled();
+    expect(broker.channel.sendToQueue).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('subscribe', () => {
+  it('uses an exclusive auto-delete server-named queue, binds each key, consumes with noAck', async () => {
+    await svc.subscribe(['x.#', 'y.created'], () => {});
+    const c = broker.channel;
+    expect(c.assertQueue).toHaveBeenCalledWith('', {
+      exclusive: true,
+      autoDelete: true,
+    });
+    expect(c.bindQueue).toHaveBeenCalledWith(
+      'amq.gen-1',
+      EVENTS_EXCHANGE,
+      'x.#',
+    );
+    expect(c.bindQueue).toHaveBeenCalledWith(
+      'amq.gen-1',
+      EVENTS_EXCHANGE,
+      'y.created',
+    );
+    expect(c.consume).toHaveBeenCalledWith('amq.gen-1', expect.any(Function), {
+      noAck: true,
+    });
+  });
+
+  it('delivers payload and routing key, ignores null messages', async () => {
+    const handler = vi.fn();
+    await svc.subscribe(['#'], handler);
+    const deliver = broker.consumers.get('amq.gen-1')!;
+    deliver(null);
+    deliver(msg({ householdId: 'A' }, undefined, 'x.changed'));
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith({ householdId: 'A' }, 'x.changed');
+  });
+});
+
+describe('MessagingModule', () => {
+  it('forRoot provides the url and the service globally', () => {
+    const mod = MessagingModule.forRoot({ url: 'amqp://x' });
+    expect(mod.module).toBe(MessagingModule);
+    expect(mod.providers).toContainEqual({
+      provide: MESSAGING_URL,
+      useValue: 'amqp://x',
+    });
+    expect(mod.providers).toContain(MessagingService);
+    expect(mod.exports).toEqual([MessagingService]);
   });
 });

@@ -1,8 +1,15 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { dir } from '../shared/index.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  defaultLocale,
+  dir,
+  formatDate,
+  formatNumber,
+  isLocale,
+  locales,
+} from '../shared/index.js';
 import { findMissingKeys, loadCatalogs } from './index.js';
 
 function fixture(he: object) {
@@ -39,5 +46,145 @@ describe('i18n', () => {
       loadCatalogs(fixture({ title: 'חשבונות' })),
     );
     expect(missing).toEqual(['he:accounts.nested.add']);
+  });
+});
+
+function tmp() {
+  return mkdtempSync(join(tmpdir(), 'i18n-'));
+}
+function put(root: string, domain: string, locale: string, content: string) {
+  mkdirSync(join(root, domain, 'locales'), { recursive: true });
+  writeFileSync(join(root, domain, 'locales', `${locale}.json`), content);
+}
+
+describe('shared', () => {
+  it('exposes en and he with en as default', () => {
+    expect(locales).toEqual(['en', 'he']);
+    expect(defaultLocale).toBe('en');
+  });
+
+  it('isLocale accepts only supported locales, exactly', () => {
+    expect(isLocale('en')).toBe(true);
+    expect(isLocale('he')).toBe(true);
+    for (const bad of ['', 'EN', 'en-US', 'fr', ' he', 'constructor']) {
+      expect(isLocale(bad)).toBe(false);
+    }
+  });
+
+  it('formats numbers and dates per locale', () => {
+    expect(formatNumber(1234.5, 'en')).toBe('1,234.5');
+    expect(formatNumber(0.256, 'en', { style: 'percent' })).toBe('26%');
+    expect(formatNumber(1234.5, 'he')).toBe('1,234.5');
+    const d = new Date(Date.UTC(2026, 0, 31, 12));
+    const opts = { timeZone: 'UTC', dateStyle: 'short' } as const;
+    expect(formatDate(d, 'en', opts)).toBe('1/31/26');
+    expect(formatDate(d.getTime(), 'he', opts)).toBe('31.1.2026');
+  });
+});
+
+describe('loadCatalogs', () => {
+  it('returns empty catalogs for an empty directory', () => {
+    expect(loadCatalogs(tmp())).toEqual({ en: {}, he: {} });
+  });
+
+  it('skips non-directory entries and domains without locale files', () => {
+    const root = tmp();
+    writeFileSync(join(root, 'README.md'), 'x');
+    mkdirSync(join(root, 'empty'));
+    put(root, 'a', 'en', '{"k":"v"}');
+    const c = loadCatalogs(root);
+    expect(c.en).toEqual({ a: { k: 'v' } });
+    expect(c.he).toEqual({});
+  });
+
+  it('throws on invalid JSON rather than hiding it', () => {
+    const root = tmp();
+    put(root, 'a', 'en', '{nope');
+    expect(() => loadCatalogs(root)).toThrow(SyntaxError);
+  });
+
+  it('rethrows non-ENOENT fs errors', () => {
+    const root = tmp();
+    writeFileSync(join(root, 'a'), 'x'); // a file, so it is skipped
+    mkdirSync(join(root, 'b'));
+    writeFileSync(join(root, 'b', 'locales'), 'a file, not a dir'); // ENOTDIR
+    expect(() => loadCatalogs(root)).toThrow(/ENOTDIR/);
+  });
+});
+
+describe('findMissingKeys', () => {
+  const cat = (en: object, he: object) =>
+    ({ en: { ns: en }, he: { ns: he } }) as never;
+
+  it('is empty when identical', () => {
+    expect(findMissingKeys(cat({ a: 'x' }, { a: 'y' }))).toEqual([]);
+  });
+
+  it('ignores extra keys in he', () => {
+    expect(findMissingKeys(cat({ a: 'x' }, { a: 'y', extra: 'z' }))).toEqual(
+      [],
+    );
+  });
+
+  it('reports deeply nested missing keys with dotted paths', () => {
+    expect(
+      findMissingKeys(
+        cat({ a: { b: { c: 'x', d: 'y' } } }, { a: { b: { c: 'x' } } }),
+      ),
+    ).toEqual(['he:ns.a.b.d']);
+  });
+
+  it('reports a whole subtree when he has a string where en has an object', () => {
+    expect(findMissingKeys(cat({ a: { b: 'x' } }, { a: 'flat' }))).toEqual([
+      'he:ns.a.b',
+    ]);
+  });
+
+  it('reports every key when the namespace is absent in he', () => {
+    const catalogs = { en: { ns: { a: 'x', b: { c: 'y' } } }, he: {} } as never;
+    expect(findMissingKeys(catalogs)).toEqual(['he:ns.a', 'he:ns.b.c']);
+  });
+
+  it('does not require he-only namespaces to exist in en', () => {
+    const catalogs = { en: {}, he: { only: { a: 'x' } } } as never;
+    expect(findMissingKeys(catalogs)).toEqual([]);
+  });
+});
+
+describe('cli', () => {
+  const argv = process.argv;
+  afterEach(() => {
+    process.argv = argv;
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  async function run(root: string) {
+    process.argv = [argv[0]!, 'cli', root];
+    const exit = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => {}) as never);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await import('./cli.js');
+    return { exit, err, log };
+  }
+
+  it('prints success and does not exit when complete', async () => {
+    const root = tmp();
+    put(root, 'a', 'en', '{"k":"v"}');
+    put(root, 'a', 'he', '{"k":"ו"}');
+    const { exit, log } = await run(root);
+    expect(exit).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('all locales'));
+  });
+
+  it('lists missing keys and exits 1', async () => {
+    const root = tmp();
+    put(root, 'a', 'en', '{"k":"v"}');
+    put(root, 'a', 'he', '{}');
+    const { exit, err } = await run(root);
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('he:a.k'));
   });
 });

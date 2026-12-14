@@ -11,6 +11,7 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:int": "turbo run test:int",
     "lint": "turbo run lint && prettier --check . && pnpm i18n:check && pnpm boundaries && pnpm boundaries:selftest",
     "boundaries": "depcruise apps packages --config",
     "boundaries:selftest": "node scripts/boundaries-selftest.mjs",

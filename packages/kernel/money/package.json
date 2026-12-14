@@ -24,10 +24,11 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run src"
+    "test": "vitest run --coverage"
   },
   "devDependencies": {
     "@hl/config": "workspace:*",
+    "@vitest/coverage-v8": "4.1.12",
     "vitest": "^4.1.12"
   },
   "dependencies": {
