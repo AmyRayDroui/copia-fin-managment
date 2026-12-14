@@ -11,10 +11,11 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "lint": "turbo run lint && prettier --check . && pnpm boundaries && pnpm boundaries:selftest",
+    "lint": "turbo run lint && prettier --check . && pnpm i18n:check && pnpm boundaries && pnpm boundaries:selftest",
     "boundaries": "depcruise apps packages --config",
     "boundaries:selftest": "node scripts/boundaries-selftest.mjs",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "i18n:check": "tsc -p packages/kernel/i18n && node packages/kernel/i18n/dist/server/cli.js packages/domains"
   },
   "devDependencies": {
     "@hl/config": "workspace:*",

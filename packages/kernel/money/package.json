@@ -23,9 +23,14 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run src"
   },
   "devDependencies": {
-    "@hl/config": "workspace:*"
+    "@hl/config": "workspace:*",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "graphql": "^16.15.0"
   }
 }

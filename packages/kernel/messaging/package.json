@@ -23,9 +23,19 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run src"
   },
   "devDependencies": {
-    "@hl/config": "workspace:*"
+    "@hl/config": "workspace:*",
+    "@testcontainers/rabbitmq": "^11.14.0",
+    "testcontainers": "^11.14.0",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.3",
+    "amqplib": "^2.4.4",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
   }
 }

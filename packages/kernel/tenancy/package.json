@@ -23,9 +23,16 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run src"
   },
   "devDependencies": {
     "@hl/config": "workspace:*"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/graphql": "^14.2.2",
+    "graphql": "^16.15.0",
+    "reflect-metadata": "^0.2.2"
   }
 }
