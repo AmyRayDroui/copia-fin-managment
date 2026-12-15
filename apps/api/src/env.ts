@@ -26,6 +26,9 @@ const schema = z.object({
     .default('info'),
   DATABASE_URL: z.string().min(1),
   RABBITMQ_URL: z.string().min(1).default('amqp://hl:hl@localhost:5672'),
+  // Uploaded files go here; the worker must see the same directory (a shared volume in Docker).
+  // The dev default is the repo-root `uploads/` (gitignored) for both apps.
+  UPLOAD_DIR: z.string().min(1).default('../../uploads'),
   // Default: `clerk` in production, `fake` elsewhere (the fake refuses to run in production).
   AUTH_PROVIDER: z.preprocess(unset, z.enum(['fake', 'clerk']).optional()),
   // Throwaway dev/test/CI signing secret for FakeAuthProvider.

@@ -99,6 +99,19 @@ describe('ledger (real Postgres via testcontainers)', () => {
     );
   });
 
+  it("deleteByImportJob removes only that job's rows in the household", async () => {
+    await ledger.insertMany(A, [
+      row(900, { importJobId: 'job-x' }),
+      row(901, { importJobId: 'job-x' }),
+      row(902, { importJobId: 'job-y' }),
+    ]);
+    expect(await ledger.deleteByImportJob(B, 'job-x')).toBe(0);
+    expect(await ledger.deleteByImportJob(A, 'job-x')).toBe(2);
+    expect(
+      await db.transaction.count({ where: { importJobId: 'job-y' } }),
+    ).toBe(1);
+  });
+
   it('insertMany: ON CONFLICT DO NOTHING on (accountId, dedupeKey), returns the inserted count', async () => {
     const rows = [row(100), row(101), row(102)];
     expect(await ledger.insertMany(A, rows)).toBe(3);

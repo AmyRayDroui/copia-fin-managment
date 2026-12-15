@@ -33,6 +33,13 @@ input CreateCategoryInput {
   parentId: ID
 }
 
+input CreateRuleInput {
+  categoryId: ID!
+  match: String!
+  pattern: String!
+  priority: Int!
+}
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
@@ -41,6 +48,28 @@ scalar DateTime
 type Household {
   id: ID!
   members: [Member!]!
+}
+
+type ImportJob {
+  accountId: ID!
+  createdAt: String!
+  duplicates: Int!
+  error: String
+  errors: [ImportRowError!]!
+  failed: Int!
+  finishedAt: String
+  id: ID!
+  inserted: Int!
+  rolledBack: Boolean!
+  source: String
+  startedAt: String
+  status: String!
+  total: Int!
+}
+
+type ImportRowError {
+  code: String!
+  row: Int!
 }
 
 type Invite {
@@ -62,12 +91,16 @@ type Mutation {
   bulkCategorize(categoryId: ID, ids: [ID!]!): Int!
   createAccount(input: CreateAccountInput!): Account!
   createCategory(input: CreateCategoryInput!): Category!
+  createRule(input: CreateRuleInput!): Rule!
   deleteAccount(id: ID!): Boolean!
   deleteCategory(id: ID!): Boolean!
+  deleteRule(id: ID!): Boolean!
   inviteMember: Invite!
+  rollbackImport(id: ID!): ImportJob!
   updateAccount(id: ID!, input: UpdateAccountInput!): Account!
   updateCategory(id: ID!, input: UpdateCategoryInput!): Category!
   updateLocale(locale: String!): User!
+  updateRule(id: ID!, input: UpdateRuleInput!): Rule!
   updateTransaction(id: ID!, input: UpdateTransactionInput!): Transaction!
 }
 
@@ -80,9 +113,20 @@ type Query {
   accounts: [Account!]!
   categories: [Category!]!
   household: Household!
+  importJob(id: ID!): ImportJob!
+  importJobs: [ImportJob!]!
   me: User!
   ping: String!
+  rules: [Rule!]!
   transactions(after: String, filter: TransactionFilterInput, first: Int): TransactionConnection!
+}
+
+type Rule {
+  categoryId: ID!
+  id: ID!
+  match: String!
+  pattern: String!
+  priority: Int!
 }
 
 type Transaction {
@@ -127,6 +171,13 @@ input UpdateCategoryInput {
   color: String
   name: String
   parentId: ID
+}
+
+input UpdateRuleInput {
+  categoryId: ID
+  match: String
+  pattern: String
+  priority: Int
 }
 
 input UpdateTransactionInput {

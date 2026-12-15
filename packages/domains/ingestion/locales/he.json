@@ -1,1 +1,19 @@
-{}
+{
+  "errors": {
+    "IMPORT_NOT_FOUND": "הייבוא אינו קיים.",
+    "IMPORT_NOT_ROLLBACKABLE": "אי אפשר לבטל ייבוא זה: הוא עדיין רץ או שכבר בוטל.",
+    "INVALID_IMPORT": "בקשת הייבוא אינה תקינה.",
+    "IMPORT_FILE_REQUIRED": "יש לבחור קובץ לייבוא.",
+    "IMPORT_FILE_TYPE": "נתמכים רק קבצי xlsx ו-csv, ותוכן הקובץ חייב להתאים לסוגו.",
+    "IMPORT_FILE_TOO_LARGE": "הקובץ גדול מדי (עד 10 מ״ב).",
+    "IMPORT_UNKNOWN_SOURCE": "מקור הייבוא אינו נתמך.",
+    "IMPORT_RATE_LIMITED": "יותר מדי העלאות. נסו שוב בעוד דקה.",
+    "IMPORT_QUEUE_UNAVAILABLE": "הייבוא אינו זמין זמנית. נסו שוב מאוחר יותר.",
+    "IMPORT_PROCESSING_FAILED": "לא ניתן היה לעבד את הקובץ."
+  },
+  "rowErrors": {
+    "ROW_INVALID_DATE": "התאריך חסר או אינו תקין.",
+    "ROW_INVALID_AMOUNT": "הסכום חסר או אינו מספר תקין.",
+    "ROW_MISSING_DESCRIPTION": "התיאור חסר."
+  }
+}

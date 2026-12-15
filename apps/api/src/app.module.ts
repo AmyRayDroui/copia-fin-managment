@@ -1,10 +1,15 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
-import { accountsModule, ledgerModule } from './accounts-ledger.module.js';
+import {
+  accountsModule,
+  categorizationModule,
+  ledgerModule,
+} from './accounts-ledger.module.js';
 import { validateEnv, type Env } from './env.js';
 import { AppGraphQLModule } from './graphql/graphql.module.js';
 import { identityModule } from './identity.module.js';
+import { ingestionModule } from './ingestion.module.js';
 import { HealthController } from './health.controller.js';
 import { messagingModule } from './messaging.module.js';
 
@@ -25,6 +30,8 @@ import { messagingModule } from './messaging.module.js';
     identityModule,
     accountsModule,
     ledgerModule,
+    categorizationModule,
+    ingestionModule,
     AppGraphQLModule,
   ],
   controllers: [HealthController],

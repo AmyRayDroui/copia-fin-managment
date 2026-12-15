@@ -24,6 +24,7 @@ function fakeBroker() {
     bindQueue: vi.fn(async () => ({})),
     publish: vi.fn(() => true),
     sendToQueue: vi.fn(() => true),
+    prefetch: vi.fn(async () => ({})),
     ack: vi.fn(),
     nack: vi.fn(),
     consume: vi.fn(async (queue: string, cb: Handler) => {
@@ -266,6 +267,44 @@ describe('consume delivery', () => {
     await deliver(msg('{not json'));
     expect(handler).not.toHaveBeenCalled();
     expect(broker.channel.sendToQueue).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('declareQueue, prefetch and onDead', () => {
+  it('declareQueue asserts the dlq and main queue and binds, without consuming', async () => {
+    await svc.declareQueue('q', ['a.#']);
+    const c = broker.channel;
+    expect(c.assertQueue).toHaveBeenCalledWith('q.dlq', { durable: true });
+    expect(c.bindQueue).toHaveBeenCalledWith('q', EVENTS_EXCHANGE, 'a.#');
+    expect(c.consume).not.toHaveBeenCalled();
+  });
+
+  it('sets the prefetch only when asked to', async () => {
+    await svc.consume(opts, async () => {});
+    expect(broker.channel.prefetch).not.toHaveBeenCalled();
+    await svc.consume({ ...opts, prefetch: 2 }, async () => {});
+    expect(broker.channel.prefetch).toHaveBeenCalledWith(2);
+  });
+
+  it('calls onDead with the payload before dead-lettering, and survives it throwing', async () => {
+    const onDead = vi.fn(async () => {
+      throw new Error('db down');
+    });
+    await svc.consume({ ...opts, maxAttempts: 1, onDead }, async () => {
+      throw new Error('boom');
+    });
+    await broker.consumers.get('q')!(msg({ n: 7 }));
+    expect(onDead).toHaveBeenCalledWith({ n: 7 }, expect.any(Error));
+    expect(broker.channel.nack).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call onDead while retries remain', async () => {
+    const onDead = vi.fn();
+    await svc.consume({ ...opts, onDead }, async () => {
+      throw new Error('boom');
+    });
+    await broker.consumers.get('q')!(msg({}));
+    expect(onDead).not.toHaveBeenCalled();
   });
 });
 

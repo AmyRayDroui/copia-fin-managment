@@ -145,6 +145,13 @@ class MemoryRepo extends LedgerRepository {
     }
     return inserted;
   }
+  async deleteByImportJob(hh: string, importJobId: string) {
+    const before = this.txs.length;
+    this.txs = this.txs.filter(
+      (t) => !(t.householdId === hh && t.importJobId === importJobId),
+    );
+    return before - this.txs.length;
+  }
   aggregateByCategory = vi.fn(async () => []);
 }
 
@@ -409,6 +416,25 @@ describe('writes emit ledger.transactions.changed', () => {
     expect(await service.insertMany(A, [row(1), row(2)])).toBe(0);
     expect(messaging.publish).not.toHaveBeenCalled();
     expect(await service.insertMany(A, [])).toBe(0);
+  });
+
+  it("deleteByImportJob removes only that job's rows (own household) and publishes", async () => {
+    const { service, messaging, row, repo } = setup();
+    await service.insertMany(A, [
+      row(1, { importJobId: 'j1' }),
+      row(2, { importJobId: 'j1' }),
+      row(3, { importJobId: 'j2' }),
+      row(4),
+    ]);
+    messaging.publish.mockClear();
+    expect(await service.deleteByImportJob(B, 'j1')).toBe(0);
+    expect(messaging.publish).not.toHaveBeenCalled();
+    expect(await service.deleteByImportJob(A, 'j1')).toBe(2);
+    expect(repo.txs.map((t) => t.importJobId)).toEqual(['j2', null]);
+    expect(messaging.publish).toHaveBeenCalledWith(TRANSACTIONS_CHANGED, {
+      householdId: 'hh-a',
+      count: 2,
+    });
   });
 
   it('insertMany validates rows, account ownership and categories', async () => {

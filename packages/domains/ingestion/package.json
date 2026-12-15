@@ -23,9 +23,33 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "test:int": "vitest run --config vitest.int.config.ts"
   },
   "devDependencies": {
-    "@hl/config": "workspace:*"
+    "@hl/config": "workspace:*",
+    "@testcontainers/postgresql": "^11.14.0",
+    "@testcontainers/rabbitmq": "^11.14.0",
+    "@vitest/coverage-v8": "4.1.12",
+    "amqplib": "^2.4.4",
+    "testcontainers": "^11.14.0",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@hl/accounts": "workspace:*",
+    "@hl/categorization": "workspace:*",
+    "@hl/db": "workspace:*",
+    "@hl/ledger": "workspace:*",
+    "@hl/messaging": "workspace:*",
+    "@hl/money": "workspace:*",
+    "@hl/tenancy": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/graphql": "^14.2.2",
+    "@nestjs/platform-express": "^12.6.3",
+    "exceljs": "^4.4.0",
+    "graphql": "^16.15.0",
+    "reflect-metadata": "^0.2.2"
   }
 }

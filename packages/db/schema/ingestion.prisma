@@ -1,0 +1,29 @@
+// ingestion domain: one row per uploaded file. accountId is owned by accounts; deliberately no relation.
+
+enum ImportStatus {
+  queued
+  processing
+  completed
+  failed
+}
+
+model ImportJob {
+  id           String       @id @default(uuid())
+  householdId  String
+  accountId    String
+  source       String? // parser id; null = auto-detect
+  filePath     String? // server-generated name inside the uploads dir; null once cleaned up
+  status       ImportStatus @default(queued)
+  total        Int          @default(0)
+  inserted     Int          @default(0)
+  duplicates   Int          @default(0)
+  failed       Int          @default(0)
+  errorReport  Json? // [{ row, code }] for rows that could not be imported
+  error        String? // error code when status = failed
+  createdAt    DateTime     @default(now())
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  rolledBackAt DateTime?
+
+  @@index([householdId, createdAt])
+}

@@ -1,4 +1,5 @@
 import { AccountsModule } from '@hl/accounts/server';
+import { CategorizationModule } from '@hl/categorization/server';
 import { LedgerModule } from '@hl/ledger/server';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from './env.js';
@@ -15,6 +16,12 @@ export const accountsModule = AccountsModule.registerAsync({
 
 export const ledgerModule = LedgerModule.registerAsync({
   imports: [accountsModule],
+  inject: [ConfigService],
+  useFactory: databaseUrl,
+});
+
+export const categorizationModule = CategorizationModule.registerAsync({
+  imports: [ledgerModule],
   inject: [ConfigService],
   useFactory: databaseUrl,
 });

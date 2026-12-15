@@ -1,0 +1,18 @@
+// categorization domain: household rules that assign a category from the transaction description.
+
+enum RuleMatch {
+  contains
+  regex
+}
+
+model Rule {
+  id          String    @id @default(uuid())
+  householdId String
+  match       RuleMatch
+  pattern     String
+  categoryId  String // owned by ledger; deliberately no relation
+  priority    Int // lower runs first
+  createdAt   DateTime  @default(now())
+
+  @@index([householdId, priority])
+}
