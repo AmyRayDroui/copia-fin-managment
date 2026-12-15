@@ -1,1 +1,7 @@
-{}
+{
+  "errors": {
+    "INVALID_MONTH": "The month must be in the form YYYY-MM.",
+    "INVALID_BUDGET": "The budget amount is not valid.",
+    "CATEGORY_NOT_FOUND": "This category does not exist."
+  }
+}

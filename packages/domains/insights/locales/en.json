@@ -1,1 +1,5 @@
-{}
+{
+  "errors": {
+    "INVALID_MONTH": "The month must be in the form YYYY-MM."
+  }
+}

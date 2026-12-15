@@ -1,0 +1,13 @@
+// budgeting domain: planned monthly amount per category. categoryId is owned by ledger; deliberately no relation.
+
+model Budget {
+  id          String   @id @default(uuid())
+  householdId String
+  categoryId  String
+  month       String // YYYY-MM
+  planned     Decimal  @db.Decimal(14, 2)
+  createdAt   DateTime @default(now())
+
+  @@unique([householdId, categoryId, month])
+  @@index([householdId, month])
+}
