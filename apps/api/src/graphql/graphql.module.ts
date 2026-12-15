@@ -1,5 +1,7 @@
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
 import { bearerToken, IdentityService } from '@hl/identity/server';
+import { ImportsSubscriptionsResolver } from '@hl/ingestion/server';
+import { LedgerSubscriptionsResolver } from '@hl/ledger/server';
 import { MoneyScalar } from '@hl/money/server';
 import { graphqlWsOptions } from '@hl/realtime/server';
 import { Module } from '@nestjs/common';
@@ -46,6 +48,12 @@ export const MAX_DEPTH = 10;
       }),
     }),
   ],
-  providers: [PingResolver, ComplexityPlugin],
+  // Subscription resolvers of the domains the worker also loads live here: they need the API-only RealtimeModule.
+  providers: [
+    PingResolver,
+    ComplexityPlugin,
+    LedgerSubscriptionsResolver,
+    ImportsSubscriptionsResolver,
+  ],
 })
 export class AppGraphQLModule {}

@@ -13,3 +13,7 @@ export {
   type TransactionConnection,
 } from './ledger.service.js';
 export { toMoney } from './money.js';
+export {
+  LedgerSubscriptionsResolver,
+  TransactionsChangedObject,
+} from './ledger.subscriptions.js';

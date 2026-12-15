@@ -34,7 +34,9 @@
   "dependencies": {
     "@hl/budgeting": "workspace:*",
     "@hl/ledger": "workspace:*",
+    "@hl/messaging": "workspace:*",
     "@hl/money": "workspace:*",
+    "@hl/realtime": "workspace:*",
     "@hl/tenancy": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
