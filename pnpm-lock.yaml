@@ -263,12 +263,21 @@ importers:
       '@as-integrations/express5':
         specifier: ^1.1.2
         version: 1.1.2(@apollo/server@5.5.4(graphql@16.15.0)(supports-color@7.2.0))(express@5.3.0(supports-color@7.2.0))
+      '@hl/accounts':
+        specifier: workspace:*
+        version: link:../../packages/domains/accounts
       '@hl/db':
         specifier: workspace:*
         version: link:../../packages/db
       '@hl/identity':
         specifier: workspace:*
         version: link:../../packages/domains/identity
+      '@hl/ledger':
+        specifier: workspace:*
+        version: link:../../packages/domains/ledger
+      '@hl/messaging':
+        specifier: workspace:*
+        version: link:../../packages/kernel/messaging
       '@hl/money':
         specifier: workspace:*
         version: link:../../packages/kernel/money
@@ -387,10 +396,44 @@ importers:
         version: 7.10.1(@types/node@20.19.43)(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
 
   packages/domains/accounts:
+    dependencies:
+      '@hl/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@hl/tenancy':
+        specifier: workspace:*
+        version: link:../../kernel/tenancy
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core':
+        specifier: ^12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/graphql':
+        specifier: ^14.2.2
+        version: 14.2.2(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3)(graphql@16.15.0)(reflect-metadata@0.2.2)(typescript@6.0.3)
+      graphql:
+        specifier: ^16.15.0
+        version: 16.15.0
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
     devDependencies:
       '@hl/config':
         specifier: workspace:*
         version: link:../../config
+      '@testcontainers/postgresql':
+        specifier: ^11.14.0
+        version: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
+      '@vitest/coverage-v8':
+        specifier: 4.1.12
+        version: 4.1.12(vitest@4.1.12)
+      testcontainers:
+        specifier: ^11.14.0
+        version: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/domains/budgeting:
     devDependencies:
@@ -463,10 +506,53 @@ importers:
         version: link:../../config
 
   packages/domains/ledger:
+    dependencies:
+      '@hl/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@hl/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@hl/messaging':
+        specifier: workspace:*
+        version: link:../../kernel/messaging
+      '@hl/money':
+        specifier: workspace:*
+        version: link:../../kernel/money
+      '@hl/tenancy':
+        specifier: workspace:*
+        version: link:../../kernel/tenancy
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core':
+        specifier: ^12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/graphql':
+        specifier: ^14.2.2
+        version: 14.2.2(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3)(graphql@16.15.0)(reflect-metadata@0.2.2)(typescript@6.0.3)
+      graphql:
+        specifier: ^16.15.0
+        version: 16.15.0
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
     devDependencies:
       '@hl/config':
         specifier: workspace:*
         version: link:../../config
+      '@testcontainers/postgresql':
+        specifier: ^11.14.0
+        version: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
+      '@vitest/coverage-v8':
+        specifier: 4.1.12
+        version: 4.1.12(vitest@4.1.12)
+      testcontainers:
+        specifier: ^11.14.0
+        version: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/kernel/i18n:
     devDependencies:

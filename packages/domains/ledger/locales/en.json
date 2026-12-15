@@ -1,1 +1,24 @@
-{}
+{
+  "errors": {
+    "CATEGORY_NOT_FOUND": "This category does not exist.",
+    "INVALID_CATEGORY": "The category details are not valid.",
+    "CATEGORY_SYSTEM_LOCKED": "Built-in categories cannot be renamed or deleted.",
+    "TRANSACTION_NOT_FOUND": "This transaction does not exist.",
+    "INVALID_TRANSACTION": "The transaction details are not valid.",
+    "INVALID_FILTER": "The filter is not valid.",
+    "INVALID_CURSOR": "The page cursor is not valid."
+  },
+  "categories": {
+    "salary": "Salary",
+    "other_income": "Other income",
+    "groceries": "Groceries",
+    "dining": "Dining out",
+    "transport": "Transport",
+    "housing": "Housing",
+    "utilities": "Utilities",
+    "health": "Health",
+    "entertainment": "Entertainment",
+    "shopping": "Shopping",
+    "uncategorized": "Uncategorized"
+  }
+}

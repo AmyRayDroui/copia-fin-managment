@@ -1,0 +1,162 @@
+import { MoneyScalar } from '@hl/money/server';
+import { Tenant, TenantGuard, type TenantContext } from '@hl/tenancy/server';
+import { Inject, UseGuards } from '@nestjs/common';
+import {
+  Args,
+  Field,
+  ID,
+  InputType,
+  Int,
+  Mutation,
+  ObjectType,
+  Query,
+  Resolver,
+} from '@nestjs/graphql';
+import { LedgerService } from './ledger.service.js';
+
+@ObjectType('Category')
+export class CategoryObject {
+  @Field(() => ID) id!: string;
+  @Field(() => ID, { nullable: true }) parentId!: string | null;
+  @Field(() => String) kind!: string;
+  @Field(() => String) color!: string;
+  /** Translated client-side; null for user-created categories. */
+  @Field(() => String, { nullable: true }) systemKey!: string | null;
+  /** Literal name of user-created categories; null for system ones. */
+  @Field(() => String, { nullable: true }) name!: string | null;
+}
+
+@ObjectType('Transaction')
+export class TransactionObject {
+  @Field(() => ID) id!: string;
+  @Field(() => ID) accountId!: string;
+  /** YYYY-MM-DD */
+  @Field(() => String) date!: string;
+  @Field(() => MoneyScalar) amount!: number;
+  @Field(() => String) currency!: string;
+  @Field(() => String) description!: string;
+  @Field(() => String, { nullable: true }) merchant!: string | null;
+  @Field(() => ID, { nullable: true }) categoryId!: string | null;
+  @Field(() => String, { nullable: true }) note!: string | null;
+  @Field(() => ID, { nullable: true }) importJobId!: string | null;
+}
+
+@ObjectType('TransactionEdge')
+export class TransactionEdge {
+  @Field(() => String) cursor!: string;
+  @Field(() => TransactionObject) node!: TransactionObject;
+}
+
+@ObjectType('PageInfo')
+export class PageInfo {
+  @Field(() => Boolean) hasNextPage!: boolean;
+  @Field(() => String, { nullable: true }) endCursor!: string | null;
+}
+
+@ObjectType('TransactionConnection')
+export class TransactionConnectionObject {
+  @Field(() => [TransactionEdge]) edges!: TransactionEdge[];
+  @Field(() => PageInfo) pageInfo!: PageInfo;
+}
+
+@InputType()
+export class TransactionFilterInput {
+  @Field(() => String, { nullable: true }) from?: string;
+  @Field(() => String, { nullable: true }) to?: string;
+  @Field(() => ID, { nullable: true }) accountId?: string;
+  @Field(() => ID, { nullable: true }) categoryId?: string;
+  @Field(() => String, { nullable: true }) text?: string;
+}
+
+@InputType()
+export class CreateCategoryInput {
+  @Field(() => String) name!: string;
+  @Field(() => String) kind!: string;
+  @Field(() => String) color!: string;
+  @Field(() => ID, { nullable: true }) parentId?: string | null;
+}
+
+@InputType()
+export class UpdateCategoryInput {
+  @Field(() => String, { nullable: true }) name?: string;
+  @Field(() => String, { nullable: true }) color?: string;
+  @Field(() => ID, { nullable: true }) parentId?: string | null;
+}
+
+@InputType()
+export class UpdateTransactionInput {
+  /** null = uncategorized; omitted = unchanged. */
+  @Field(() => ID, { nullable: true }) categoryId?: string | null;
+  @Field(() => String, { nullable: true }) merchant?: string | null;
+  @Field(() => String, { nullable: true }) note?: string | null;
+}
+
+// Tenant from the context only; id arguments are matched inside it by the repository.
+@Resolver()
+@UseGuards(TenantGuard)
+export class LedgerResolver {
+  constructor(@Inject(LedgerService) private readonly ledger: LedgerService) {}
+
+  @Query(() => TransactionConnectionObject)
+  transactions(
+    @Tenant() t: TenantContext,
+    @Args('filter', { type: () => TransactionFilterInput, nullable: true })
+    filter?: TransactionFilterInput,
+    @Args('after', { type: () => String, nullable: true }) after?: string,
+    @Args('first', { type: () => Int, nullable: true }) first?: number,
+  ) {
+    return this.ledger.transactions(t, filter ?? {}, after, first);
+  }
+
+  @Query(() => [CategoryObject])
+  categories(@Tenant() t: TenantContext) {
+    return this.ledger.categories(t);
+  }
+
+  @Mutation(() => CategoryObject)
+  createCategory(
+    @Tenant() t: TenantContext,
+    @Args('input', { type: () => CreateCategoryInput })
+    input: CreateCategoryInput,
+  ) {
+    return this.ledger.createCategory(t, input);
+  }
+
+  @Mutation(() => CategoryObject)
+  updateCategory(
+    @Tenant() t: TenantContext,
+    @Args('id', { type: () => ID }) id: string,
+    @Args('input', { type: () => UpdateCategoryInput })
+    input: UpdateCategoryInput,
+  ) {
+    return this.ledger.updateCategory(t, id, input);
+  }
+
+  @Mutation(() => Boolean)
+  deleteCategory(
+    @Tenant() t: TenantContext,
+    @Args('id', { type: () => ID }) id: string,
+  ) {
+    return this.ledger.deleteCategory(t, id);
+  }
+
+  @Mutation(() => TransactionObject)
+  updateTransaction(
+    @Tenant() t: TenantContext,
+    @Args('id', { type: () => ID }) id: string,
+    @Args('input', { type: () => UpdateTransactionInput })
+    input: UpdateTransactionInput,
+  ) {
+    return this.ledger.updateTransaction(t, id, input);
+  }
+
+  @Mutation(() => Int)
+  bulkCategorize(
+    @Tenant() t: TenantContext,
+    @Args('ids', { type: () => [ID] }) ids: string[],
+    @Args('categoryId', { type: () => ID, nullable: true })
+    categoryId?: string | null,
+  ) {
+    return this.ledger.bulkCategorize(t, ids, categoryId ?? null);
+  }
+}
