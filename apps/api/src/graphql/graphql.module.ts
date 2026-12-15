@@ -1,9 +1,12 @@
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
+import { bearerToken, IdentityService } from '@hl/identity/server';
 import { MoneyScalar } from '@hl/money/server';
+import { graphqlWsOptions } from '@hl/realtime/server';
 import { Module } from '@nestjs/common';
 import { GraphQLModule } from '@nestjs/graphql';
 import depthLimit from 'graphql-depth-limit';
 import { join } from 'node:path';
+import { identityModule } from '../identity.module.js';
 import { ComplexityPlugin } from './complexity.plugin.js';
 import { formatError } from './format-error.js';
 import { PingResolver } from './ping.resolver.js';
@@ -15,17 +18,32 @@ export const MAX_DEPTH = 10;
 
 @Module({
   imports: [
-    GraphQLModule.forRoot<ApolloDriverConfig>({
+    GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
-      // Code-first: generated into apps/api/schema.gql (feeds codegen).
-      autoSchemaFile: join(import.meta.dirname, '..', '..', 'schema.gql'),
-      sortSchema: true,
-      // Registers the scalar in the schema; domains use it via @Field(() => MoneyScalar).
-      buildSchemaOptions: {
-        scalarsMap: [{ type: MoneyType, scalar: MoneyScalar }],
-      },
-      validationRules: [depthLimit(MAX_DEPTH)],
-      formatError,
+      imports: [identityModule],
+      inject: [IdentityService],
+      useFactory: (identity: IdentityService) => ({
+        // Code-first: generated into apps/api/schema.gql (feeds codegen).
+        autoSchemaFile: join(import.meta.dirname, '..', '..', 'schema.gql'),
+        sortSchema: true,
+        // Registers the scalar in the schema; domains use it via @Field(() => MoneyScalar).
+        buildSchemaOptions: {
+          scalarsMap: [{ type: MoneyType, scalar: MoneyScalar }],
+        },
+        validationRules: [depthLimit(MAX_DEPTH)],
+        formatError,
+        // graphql-ws on the same server; the token comes in connectionParams and is verified on connect
+        // by the same IdentityService as HTTP (SPEC §9).
+        subscriptions: {
+          'graphql-ws': graphqlWsOptions((params) =>
+            identity.authenticate(
+              bearerToken(
+                params?.['authorization'] ?? params?.['Authorization'],
+              ),
+            ),
+          ),
+        },
+      }),
     }),
   ],
   providers: [PingResolver, ComplexityPlugin],

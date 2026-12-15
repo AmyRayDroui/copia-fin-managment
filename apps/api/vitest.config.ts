@@ -14,7 +14,11 @@ export default defineConfig({
     ],
   },
   test: {
-    env: { LOG_LEVEL: 'silent' }, // read when AppModule is imported
+    // Read when AppModule is imported. The database is never contacted by unit tests (lazy connect).
+    env: {
+      LOG_LEVEL: 'silent',
+      DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:1/unused',
+    },
     include: ['src/**/*.test.ts'],
     exclude: ['src/**/*.int.test.ts'],
     coverage: {

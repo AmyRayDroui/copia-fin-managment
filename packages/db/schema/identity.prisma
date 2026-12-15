@@ -1,0 +1,54 @@
+// identity domain: users (Clerk-linked), households, members, invites.
+
+enum MemberRole {
+  owner
+  member
+}
+
+model User {
+  id          String   @id @default(uuid())
+  clerkUserId String   @unique
+  locale      String   @default("en")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  memberships Member[]
+  invitesSent Invite[]
+}
+
+model Household {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  members Member[]
+  invites Invite[]
+}
+
+model Member {
+  id          String     @id @default(uuid())
+  userId      String
+  householdId String
+  role        MemberRole
+  createdAt   DateTime   @default(now())
+
+  user      User      @relation(fields: [userId], references: [id])
+  household Household @relation(fields: [householdId], references: [id])
+
+  @@unique([userId, householdId])
+  @@index([householdId])
+}
+
+model Invite {
+  id          String    @id @default(uuid())
+  householdId String
+  tokenHash   String    @unique // sha256 of the raw token; the raw token is never stored
+  expiresAt   DateTime
+  usedAt      DateTime?
+  invitedById String
+  createdAt   DateTime  @default(now())
+
+  household Household @relation(fields: [householdId], references: [id])
+  invitedBy User      @relation(fields: [invitedById], references: [id])
+
+  @@index([householdId])
+}

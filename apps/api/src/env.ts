@@ -1,5 +1,21 @@
 import { z } from 'zod';
 
+// Empty values (`CLERK_JWT_KEY=` in .env) count as unset.
+const unset = (v: unknown) => (v === '' ? undefined : v);
+const text = z.preprocess(unset, z.string().optional());
+const csv = z.preprocess(
+  unset,
+  z
+    .string()
+    .optional()
+    .transform((v) =>
+      v
+        ?.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+);
+
 const schema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
@@ -8,6 +24,14 @@ const schema = z.object({
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
+  DATABASE_URL: z.string().min(1),
+  // Default: `clerk` in production, `fake` elsewhere (the fake refuses to run in production).
+  AUTH_PROVIDER: z.preprocess(unset, z.enum(['fake', 'clerk']).optional()),
+  // Throwaway dev/test/CI signing secret for FakeAuthProvider.
+  FAKE_AUTH_SECRET: z.string().min(1).default('hl-dev-fake-auth-secret'),
+  CLERK_JWT_KEY: text,
+  CLERK_AUTHORIZED_PARTIES: csv,
+  CLERK_AUDIENCE: csv,
 });
 
 export type Env = z.infer<typeof schema>;

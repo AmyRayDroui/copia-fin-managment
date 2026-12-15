@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 import { validateEnv, type Env } from './env.js';
 import { AppGraphQLModule } from './graphql/graphql.module.js';
+import { identityModule } from './identity.module.js';
 import { HealthController } from './health.controller.js';
 
 @Module({
@@ -18,6 +19,7 @@ import { HealthController } from './health.controller.js';
         pinoHttp: { level: config.get('LOG_LEVEL', { infer: true }) },
       }),
     }),
+    identityModule,
     AppGraphQLModule,
   ],
   controllers: [HealthController],
