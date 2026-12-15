@@ -1,4 +1,6 @@
 import { AccountsModule } from '@hl/accounts/server';
+import { BudgetingModule } from '@hl/budgeting/server';
+import { InsightsModule } from '@hl/insights/server';
 import { CategorizationModule } from '@hl/categorization/server';
 import { LedgerModule } from '@hl/ledger/server';
 import { ConfigService } from '@nestjs/config';
@@ -24,4 +26,14 @@ export const categorizationModule = CategorizationModule.registerAsync({
   imports: [ledgerModule],
   inject: [ConfigService],
   useFactory: databaseUrl,
+});
+
+export const budgetingModule = BudgetingModule.registerAsync({
+  imports: [ledgerModule],
+  inject: [ConfigService],
+  useFactory: databaseUrl,
+});
+
+export const insightsModule = InsightsModule.register({
+  imports: [ledgerModule],
 });

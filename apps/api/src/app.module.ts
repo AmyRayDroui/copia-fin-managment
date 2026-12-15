@@ -3,7 +3,9 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 import {
   accountsModule,
+  budgetingModule,
   categorizationModule,
+  insightsModule,
   ledgerModule,
 } from './accounts-ledger.module.js';
 import { validateEnv, type Env } from './env.js';
@@ -31,6 +33,8 @@ import { messagingModule } from './messaging.module.js';
     accountsModule,
     ledgerModule,
     categorizationModule,
+    budgetingModule,
+    insightsModule,
     ingestionModule,
     AppGraphQLModule,
   ],

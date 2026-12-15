@@ -10,6 +10,14 @@ type Account {
   type: String!
 }
 
+type BudgetLine {
+  actual: Money!
+  categoryId: ID!
+  month: String!
+  planned: Money!
+  remaining: Money!
+}
+
 type Category {
   color: String!
   id: ID!
@@ -17,6 +25,13 @@ type Category {
   name: String
   parentId: ID
   systemKey: String
+}
+
+type CategorySummary {
+  categoryId: ID
+  count: Int!
+  kind: String!
+  total: Money!
 }
 
 input CreateAccountInput {
@@ -86,6 +101,22 @@ type Member {
 """A number with exactly 2 decimals"""
 scalar Money
 
+type MonthSummary {
+  byCategory: [CategorySummary!]!
+  expense: Money!
+  income: Money!
+  month: String!
+  net: Money!
+  trend: [MonthTotals!]!
+}
+
+type MonthTotals {
+  expense: Money!
+  income: Money!
+  month: String!
+  net: Money!
+}
+
 type Mutation {
   acceptInvite(token: String!): Household!
   bulkCategorize(categoryId: ID, ids: [ID!]!): Int!
@@ -97,6 +128,7 @@ type Mutation {
   deleteRule(id: ID!): Boolean!
   inviteMember: Invite!
   rollbackImport(id: ID!): ImportJob!
+  setBudget(input: SetBudgetInput!): BudgetLine!
   updateAccount(id: ID!, input: UpdateAccountInput!): Account!
   updateCategory(id: ID!, input: UpdateCategoryInput!): Category!
   updateLocale(locale: String!): User!
@@ -111,11 +143,13 @@ type PageInfo {
 
 type Query {
   accounts: [Account!]!
+  budgets(month: String!): [BudgetLine!]!
   categories: [Category!]!
   household: Household!
   importJob(id: ID!): ImportJob!
   importJobs: [ImportJob!]!
   me: User!
+  monthSummary(month: String!): MonthSummary!
   ping: String!
   rules: [Rule!]!
   transactions(after: String, filter: TransactionFilterInput, first: Int): TransactionConnection!
@@ -127,6 +161,12 @@ type Rule {
   match: String!
   pattern: String!
   priority: Int!
+}
+
+input SetBudgetInput {
+  categoryId: ID!
+  month: String!
+  planned: Money!
 }
 
 type Transaction {
