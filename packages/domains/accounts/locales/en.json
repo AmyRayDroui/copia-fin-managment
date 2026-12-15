@@ -1,1 +1,12 @@
-{}
+{
+  "errors": {
+    "ACCOUNT_NOT_FOUND": "This account does not exist.",
+    "INVALID_ACCOUNT": "The account details are not valid.",
+    "ACCOUNT_IN_USE": "This account still has transactions and cannot be deleted."
+  },
+  "types": {
+    "bank": "Bank account",
+    "card": "Credit card",
+    "cash": "Cash"
+  }
+}

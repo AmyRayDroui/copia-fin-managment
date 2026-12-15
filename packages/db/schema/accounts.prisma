@@ -1,0 +1,22 @@
+// accounts domain: a household's financial accounts.
+
+enum AccountType {
+  bank
+  card
+  cash
+}
+
+model Account {
+  id           String      @id @default(uuid())
+  householdId  String
+  name         String
+  type         AccountType
+  currency     String
+  importSource String?
+  createdAt    DateTime    @default(now())
+
+  // Back-relation of ledger's Transaction.account. RESTRICT: an account with rows cannot be deleted.
+  transactions Transaction[]
+
+  @@index([householdId])
+}

@@ -1,0 +1,33 @@
+import type { Money } from '@hl/money';
+
+export const categoryKinds = ['income', 'expense'] as const;
+export type CategoryKind = (typeof categoryKinds)[number];
+
+/** Routing key published (with `{ householdId, count }`) whenever a household's transactions change. */
+export const TRANSACTIONS_CHANGED = 'ledger.transactions.changed';
+
+/** System categories: created per household on first use; their names are translated client-side by `systemKey`. */
+export const SYSTEM_CATEGORIES: readonly {
+  systemKey: string;
+  kind: CategoryKind;
+  color: string;
+}[] = [
+  { systemKey: 'salary', kind: 'income', color: '#16a34a' },
+  { systemKey: 'other_income', kind: 'income', color: '#65a30d' },
+  { systemKey: 'groceries', kind: 'expense', color: '#f59e0b' },
+  { systemKey: 'dining', kind: 'expense', color: '#ef4444' },
+  { systemKey: 'transport', kind: 'expense', color: '#3b82f6' },
+  { systemKey: 'housing', kind: 'expense', color: '#8b5cf6' },
+  { systemKey: 'utilities', kind: 'expense', color: '#06b6d4' },
+  { systemKey: 'health', kind: 'expense', color: '#ec4899' },
+  { systemKey: 'entertainment', kind: 'expense', color: '#f97316' },
+  { systemKey: 'shopping', kind: 'expense', color: '#14b8a6' },
+  { systemKey: 'uncategorized', kind: 'expense', color: '#6b7280' },
+];
+
+/** Sum and row count of one category (`null` = uncategorized) over a date range. */
+export interface CategoryTotal {
+  categoryId: string | null;
+  total: Money;
+  count: number;
+}

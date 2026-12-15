@@ -1,0 +1,668 @@
+import 'reflect-metadata';
+import { AccountsModule, AccountsService } from '@hl/accounts/server';
+import { MessagingModule, MessagingService } from '@hl/messaging/server';
+import { assertTenantIsolation } from '@hl/tenancy/server';
+import { NestFactory } from '@nestjs/core';
+import {
+  GraphQLSchemaBuilderModule,
+  GraphQLSchemaFactory,
+} from '@nestjs/graphql';
+import { printSchema } from 'graphql';
+import { describe, expect, it, vi } from 'vitest';
+import { SYSTEM_CATEGORIES, TRANSACTIONS_CHANGED } from '../shared/index.js';
+import {
+  LedgerRepository,
+  type CategoryData,
+  type CategoryView,
+  type NewTransaction,
+  type PageCursor,
+  type TransactionFilter,
+  type TransactionPatch,
+  type TransactionView,
+} from './ledger.repository.js';
+import { LedgerModule } from './ledger.module.js';
+import { LedgerResolver } from './ledger.resolver.js';
+import { LedgerService } from './ledger.service.js';
+import { toMoney } from './money.js';
+
+type Cat = CategoryView & { householdId: string };
+type Tx = TransactionView & { householdId: string; dedupeKey: string };
+
+/** In-memory stand-in for the Prisma repository; scopes by householdId like the real one. */
+class MemoryRepo extends LedgerRepository {
+  cats: Cat[] = [];
+  txs: Tx[] = [];
+  private n = 0;
+  async ensureSystemCategories(
+    hh: string,
+    defs: readonly {
+      systemKey: string;
+      kind: 'income' | 'expense';
+      color: string;
+    }[],
+  ) {
+    for (const d of defs)
+      if (
+        !this.cats.some(
+          (c) => c.householdId === hh && c.systemKey === d.systemKey,
+        )
+      )
+        this.cats.push({
+          id: `c${++this.n}`,
+          householdId: hh,
+          parentId: null,
+          name: null,
+          ...d,
+        });
+  }
+  async listCategories(hh: string) {
+    return this.cats.filter((c) => c.householdId === hh);
+  }
+  async findCategory(hh: string, id: string) {
+    return this.cats.find((c) => c.householdId === hh && c.id === id) ?? null;
+  }
+  async ownedCategoryIds(hh: string, ids: string[]) {
+    return this.cats
+      .filter((c) => c.householdId === hh && ids.includes(c.id))
+      .map((c) => c.id);
+  }
+  async createCategory(hh: string, d: CategoryData) {
+    const c: Cat = {
+      id: `c${++this.n}`,
+      householdId: hh,
+      systemKey: null,
+      ...d,
+    };
+    this.cats.push(c);
+    return c;
+  }
+  async updateCategory(hh: string, id: string, p: Partial<CategoryData>) {
+    const c = await this.findCategory(hh, id);
+    return c ? Object.assign(c, p) : null;
+  }
+  async deleteCategory(hh: string, id: string) {
+    const i = this.cats.findIndex((c) => c.householdId === hh && c.id === id);
+    if (i < 0) return false;
+    this.cats.splice(i, 1);
+    this.txs.forEach((t) => t.categoryId === id && (t.categoryId = null));
+    return true;
+  }
+  async page(
+    hh: string,
+    f: TransactionFilter,
+    after: PageCursor | null,
+    take: number,
+  ) {
+    const text = f.text?.toLowerCase();
+    return this.txs
+      .filter(
+        (t) =>
+          t.householdId === hh &&
+          (!f.accountId || t.accountId === f.accountId) &&
+          (!f.categoryId || t.categoryId === f.categoryId) &&
+          (!f.from || t.date >= f.from) &&
+          (!f.to || t.date <= f.to) &&
+          (!text || t.description.toLowerCase().includes(text)) &&
+          (!after ||
+            t.date < after.date ||
+            (t.date === after.date && t.id < after.id)),
+      )
+      .sort((a, b) =>
+        a.date === b.date ? (a.id < b.id ? 1 : -1) : a.date < b.date ? 1 : -1,
+      )
+      .slice(0, take);
+  }
+  async updateTransaction(hh: string, id: string, p: TransactionPatch) {
+    const t = this.txs.find((x) => x.householdId === hh && x.id === id);
+    return t ? Object.assign(t, p) : null;
+  }
+  async setCategory(hh: string, ids: string[], categoryId: string | null) {
+    const hit = this.txs.filter(
+      (t) => t.householdId === hh && ids.includes(t.id),
+    );
+    hit.forEach((t) => (t.categoryId = categoryId));
+    return hit.length;
+  }
+  async insertMany(hh: string, rows: NewTransaction[]) {
+    let inserted = 0;
+    for (const r of rows) {
+      if (
+        this.txs.some(
+          (t) => t.accountId === r.accountId && t.dedupeKey === r.dedupeKey,
+        )
+      )
+        continue;
+      this.txs.push({
+        id: `t${String(++this.n).padStart(4, '0')}`,
+        householdId: hh,
+        merchant: null,
+        categoryId: null,
+        importJobId: null,
+        note: null,
+        ...r,
+      });
+      inserted++;
+    }
+    return inserted;
+  }
+  aggregateByCategory = vi.fn(async () => []);
+}
+
+const A = { householdId: 'hh-a' };
+const B = { householdId: 'hh-b' };
+const code = (c: string) => ({ extensions: { code: c } });
+
+function setup() {
+  const repo = new MemoryRepo();
+  const owned = new Map<string, Set<string>>([
+    ['hh-a', new Set(['acc-a'])],
+    ['hh-b', new Set(['acc-b'])],
+  ]);
+  const accounts = {
+    assertOwned: vi.fn(async (t: { householdId: string }, ids: string[]) => {
+      if (!ids.every((i) => owned.get(t.householdId)?.has(i)))
+        throw Object.assign(new Error('x'), code('ACCOUNT_NOT_FOUND'));
+    }),
+  };
+  const messaging = { publish: vi.fn(async () => {}) };
+  const service = new LedgerService(
+    repo,
+    accounts as unknown as AccountsService,
+    messaging as unknown as MessagingService,
+  );
+  const row = (
+    n: number,
+    over: Partial<NewTransaction> = {},
+  ): NewTransaction => ({
+    accountId: 'acc-a',
+    date: '2026-03-10',
+    amount: -n,
+    currency: 'ILS',
+    description: `Row ${n}`,
+    dedupeKey: `k${n}`,
+    ...over,
+  });
+  return { repo, service, accounts, messaging, row };
+}
+
+describe('toMoney', () => {
+  it('converts Decimal-like values to 2-decimal numbers', () => {
+    expect(toMoney({ toString: () => '-12.30' })).toBe(-12.3);
+    expect(toMoney({ toString: () => '0.10' })).toBe(0.1);
+    expect(toMoney({ toString: () => '1234567890.12' })).toBe(1234567890.12);
+  });
+});
+
+describe('categories', () => {
+  it('lazily creates the system categories, idempotently, per household', async () => {
+    const { service, repo } = setup();
+    const a1 = await service.categories(A);
+    const a2 = await service.categories(A);
+    expect(a1).toHaveLength(SYSTEM_CATEGORIES.length);
+    expect(a2).toHaveLength(SYSTEM_CATEGORIES.length);
+    expect(repo.cats).toHaveLength(SYSTEM_CATEGORIES.length);
+    await service.categories(B);
+    expect(repo.cats).toHaveLength(2 * SYSTEM_CATEGORIES.length);
+  });
+
+  it('creates, updates and deletes user categories', async () => {
+    const { service, repo, row } = setup();
+    const parent = await service.createCategory(A, {
+      name: ' Pets ',
+      kind: 'expense',
+      color: '#aabbcc',
+    });
+    expect(parent).toMatchObject({ name: 'Pets', systemKey: null });
+    const child = await service.createCategory(A, {
+      name: 'Vet',
+      kind: 'expense',
+      color: '#aabbcc',
+      parentId: parent.id,
+    });
+    expect(child.parentId).toBe(parent.id);
+    expect(
+      await service.updateCategory(A, child.id, {
+        name: 'Vets',
+        color: '#000000',
+        parentId: null,
+      }),
+    ).toMatchObject({ name: 'Vets', color: '#000000', parentId: null });
+    await service.updateCategory(A, child.id, { name: null, color: null });
+    await repo.insertMany('hh-a', [row(1, { categoryId: child.id })]);
+    expect(await service.deleteCategory(A, child.id)).toBe(true);
+    expect(repo.txs[0]!.categoryId).toBeNull();
+  });
+
+  it.each([
+    [{ name: ' ', kind: 'expense', color: '#aabbcc' }],
+    [{ name: 'x'.repeat(101), kind: 'expense', color: '#aabbcc' }],
+    [{ name: 'x', kind: 'other', color: '#aabbcc' }],
+    [{ name: 'x', kind: 'income', color: 'red' }],
+  ])('rejects invalid category %j', async (input) => {
+    await expect(
+      setup().service.createCategory(A, input),
+    ).rejects.toMatchObject(code('INVALID_CATEGORY'));
+  });
+
+  it('rejects bad updates and parents', async () => {
+    const { service } = setup();
+    const top = await service.createCategory(A, {
+      name: 'T',
+      kind: 'expense',
+      color: '#aabbcc',
+    });
+    const sub = await service.createCategory(A, {
+      name: 'S',
+      kind: 'expense',
+      color: '#aabbcc',
+      parentId: top.id,
+    });
+    await expect(
+      service.updateCategory(A, top.id, { color: 'nope' }),
+    ).rejects.toMatchObject(code('INVALID_CATEGORY'));
+    await expect(
+      service.updateCategory(A, top.id, { parentId: top.id }),
+    ).rejects.toMatchObject(code('INVALID_CATEGORY'));
+    await expect(
+      service.updateCategory(A, top.id, { parentId: sub.id }),
+    ).rejects.toMatchObject(code('INVALID_CATEGORY'));
+    await expect(
+      service.createCategory(A, {
+        name: 'x',
+        kind: 'expense',
+        color: '#aabbcc',
+        parentId: 'nope',
+      }),
+    ).rejects.toMatchObject(code('CATEGORY_NOT_FOUND'));
+    await expect(service.updateCategory(A, 'nope', {})).rejects.toMatchObject(
+      code('CATEGORY_NOT_FOUND'),
+    );
+    await expect(service.deleteCategory(A, 'nope')).rejects.toMatchObject(
+      code('CATEGORY_NOT_FOUND'),
+    );
+  });
+
+  it('system categories cannot be renamed, re-parented or deleted, but can be recolored', async () => {
+    const { service } = setup();
+    const groceries = (await service.categories(A)).find(
+      (c) => c.systemKey === 'groceries',
+    )!;
+    const user = await service.createCategory(A, {
+      name: 'U',
+      kind: 'expense',
+      color: '#aabbcc',
+    });
+    await expect(
+      service.updateCategory(A, groceries.id, { name: 'Food' }),
+    ).rejects.toMatchObject(code('CATEGORY_SYSTEM_LOCKED'));
+    await expect(
+      service.updateCategory(A, groceries.id, { parentId: user.id }),
+    ).rejects.toMatchObject(code('CATEGORY_SYSTEM_LOCKED'));
+    await expect(service.deleteCategory(A, groceries.id)).rejects.toMatchObject(
+      code('CATEGORY_SYSTEM_LOCKED'),
+    );
+    expect(
+      await service.updateCategory(A, groceries.id, { color: '#123456' }),
+    ).toMatchObject({ color: '#123456' });
+  });
+});
+
+describe('transactions query', () => {
+  const seed = async () => {
+    const ctx = setup();
+    const rows = [1, 2, 3, 4, 5].map((n) =>
+      ctx.row(n, {
+        date: `2026-03-0${n}`,
+        description: n === 4 ? 'Cafe Roma' : `Row ${n}`,
+      }),
+    );
+    await ctx.service.insertMany(A, rows);
+    await ctx.repo.insertMany('hh-b', [ctx.row(9, { accountId: 'acc-b' })]);
+    return ctx;
+  };
+
+  it('paginates by cursor, newest first, without overlaps', async () => {
+    const { service } = await seed();
+    const p1 = await service.transactions(A, {}, null, 2);
+    expect(p1.edges.map((e) => e.node.date)).toEqual([
+      '2026-03-05',
+      '2026-03-04',
+    ]);
+    expect(p1.pageInfo.hasNextPage).toBe(true);
+    const p2 = await service.transactions(A, {}, p1.pageInfo.endCursor, 2);
+    expect(p2.edges.map((e) => e.node.date)).toEqual([
+      '2026-03-03',
+      '2026-03-02',
+    ]);
+    const p3 = await service.transactions(A, {}, p2.pageInfo.endCursor, 2);
+    expect(p3.edges.map((e) => e.node.date)).toEqual(['2026-03-01']);
+    expect(p3.pageInfo).toMatchObject({ hasNextPage: false });
+  });
+
+  it('breaks date ties by id and uses the default page size', async () => {
+    const { service, row } = setup();
+    await service.insertMany(A, [row(1), row(2), row(3)]);
+    const p1 = await service.transactions(A, {}, null, 1);
+    const p2 = await service.transactions(A, {}, p1.pageInfo.endCursor, 5);
+    expect(p2.edges).toHaveLength(2);
+    expect(
+      new Set([p1.edges[0]!.node.id, ...p2.edges.map((e) => e.node.id)]).size,
+    ).toBe(3);
+    expect((await service.transactions(A)).edges).toHaveLength(3);
+  });
+
+  it('returns an empty page with a null cursor', async () => {
+    const { service } = setup();
+    expect(await service.transactions(A)).toEqual({
+      edges: [],
+      pageInfo: { hasNextPage: false, endCursor: null },
+    });
+  });
+
+  it('filters by date range, account, category and text (trimmed)', async () => {
+    const { service, repo } = await seed();
+    const days = async (f: object) =>
+      (await service.transactions(A, f)).edges.map((e) => e.node.date);
+    expect(await days({ from: '2026-03-02', to: '2026-03-03' })).toEqual([
+      '2026-03-03',
+      '2026-03-02',
+    ]);
+    expect(await days({ text: '  cafe ' })).toEqual(['2026-03-04']);
+    expect(await days({ text: '   ' })).toHaveLength(5);
+    expect(await days({ accountId: 'acc-b' })).toEqual([]);
+    repo.txs[0]!.categoryId = 'c1';
+    expect(await days({ categoryId: 'c1' })).toHaveLength(1);
+  });
+
+  it.each([
+    [{ from: '2026-13-01' }, undefined, undefined],
+    [{ to: 'yesterday' }, undefined, undefined],
+    [{}, undefined, 0],
+    [{}, undefined, 201],
+    [{}, undefined, 1.5],
+  ])('rejects invalid filter/paging %j %j %j', async (f, after, first) => {
+    await expect(
+      setup().service.transactions(A, f, after, first),
+    ).rejects.toMatchObject(code('INVALID_FILTER'));
+  });
+
+  it.each([
+    '!!!',
+    Buffer.from('nodelimiter').toString('base64url'),
+    Buffer.from('bad|id').toString('base64url'),
+  ])('rejects invalid cursor %j', async (cursor) => {
+    await expect(
+      setup().service.transactions(A, {}, cursor),
+    ).rejects.toMatchObject(code('INVALID_CURSOR'));
+  });
+});
+
+describe('writes emit ledger.transactions.changed', () => {
+  it('insertMany: counts inserted rows, skips duplicates, publishes once with the tenant', async () => {
+    const { service, messaging, row } = setup();
+    expect(await service.insertMany(A, [row(1), row(2)])).toBe(2);
+    expect(messaging.publish).toHaveBeenCalledWith(TRANSACTIONS_CHANGED, {
+      householdId: 'hh-a',
+      count: 2,
+    });
+    messaging.publish.mockClear();
+    expect(await service.insertMany(A, [row(1), row(2)])).toBe(0);
+    expect(messaging.publish).not.toHaveBeenCalled();
+    expect(await service.insertMany(A, [])).toBe(0);
+  });
+
+  it('insertMany validates rows, account ownership and categories', async () => {
+    const { service, row } = setup();
+    for (const bad of [
+      row(1, { amount: 1.005 }),
+      row(1, { amount: Number.NaN }),
+      row(1, { date: '2026-02-30' }),
+      row(1, { dedupeKey: '' }),
+      row(1, { currency: 'ils' }),
+    ])
+      await expect(service.insertMany(A, [bad])).rejects.toMatchObject(
+        code('INVALID_TRANSACTION'),
+      );
+    await expect(
+      service.insertMany(A, [row(1, { accountId: 'acc-b' })]),
+    ).rejects.toMatchObject(code('ACCOUNT_NOT_FOUND'));
+    await expect(
+      service.insertMany(A, [row(1, { categoryId: 'nope' })]),
+    ).rejects.toMatchObject(code('CATEGORY_NOT_FOUND'));
+    const cat = (await service.categories(A))[0]!;
+    expect(
+      await service.insertMany(A, [
+        row(1, { categoryId: cat.id }),
+        row(2, { categoryId: cat.id }),
+      ]),
+    ).toBe(2);
+  });
+
+  it('updateTransaction patches only the given fields and publishes', async () => {
+    const { service, messaging, row } = setup();
+    await service.insertMany(A, [row(1, { merchant: 'M' })]);
+    messaging.publish.mockClear();
+    const node = (await service.transactions(A)).edges[0]!.node;
+    const cat = (await service.categories(A))[0]!;
+    const u = await service.updateTransaction(A, node.id, {
+      categoryId: cat.id,
+      note: 'n',
+    });
+    expect(u).toMatchObject({ categoryId: cat.id, note: 'n', merchant: 'M' });
+    expect(
+      await service.updateTransaction(A, node.id, {
+        categoryId: null,
+        merchant: null,
+      }),
+    ).toMatchObject({ categoryId: null, merchant: null, note: 'n' });
+    expect(messaging.publish).toHaveBeenCalledTimes(2);
+    await expect(
+      service.updateTransaction(A, node.id, { categoryId: 'nope' }),
+    ).rejects.toMatchObject(code('CATEGORY_NOT_FOUND'));
+    await expect(
+      service.updateTransaction(A, 'nope', {}),
+    ).rejects.toMatchObject(code('TRANSACTION_NOT_FOUND'));
+  });
+
+  it('bulkCategorize counts, publishes only when something changed, and validates', async () => {
+    const { service, messaging, row } = setup();
+    await service.insertMany(A, [row(1), row(2)]);
+    messaging.publish.mockClear();
+    const ids = (await service.transactions(A)).edges.map((e) => e.node.id);
+    const cat = (await service.categories(A))[0]!;
+    expect(await service.bulkCategorize(A, [...ids, 'ghost'], cat.id)).toBe(2);
+    expect(messaging.publish).toHaveBeenCalledTimes(1);
+    expect(await service.bulkCategorize(A, ['ghost'], null)).toBe(0);
+    expect(messaging.publish).toHaveBeenCalledTimes(1);
+    await expect(service.bulkCategorize(A, [], null)).rejects.toMatchObject(
+      code('INVALID_TRANSACTION'),
+    );
+    await expect(
+      service.bulkCategorize(A, Array(1001).fill('x'), null),
+    ).rejects.toMatchObject(code('INVALID_TRANSACTION'));
+    await expect(service.bulkCategorize(A, ids, 'nope')).rejects.toMatchObject(
+      code('CATEGORY_NOT_FOUND'),
+    );
+  });
+
+  it('a failing publish does not fail the committed write', async () => {
+    const { service, messaging, row } = setup();
+    messaging.publish.mockRejectedValueOnce(new Error('broker down'));
+    expect(await service.insertMany(A, [row(1)])).toBe(1);
+  });
+});
+
+describe('aggregateByCategory', () => {
+  it('delegates to the repository scoped by the tenant and validates the range', async () => {
+    const { service, repo } = setup();
+    await service.aggregateByCategory(A, {
+      from: '2026-01-01',
+      to: '2026-01-31',
+      accountId: 'a',
+    });
+    expect(repo.aggregateByCategory).toHaveBeenCalledWith('hh-a', {
+      from: '2026-01-01',
+      to: '2026-01-31',
+      accountId: 'a',
+    });
+    await expect(
+      service.aggregateByCategory(A, { from: '2026-02-01', to: '2026-01-31' }),
+    ).rejects.toMatchObject(code('INVALID_FILTER'));
+    await expect(
+      service.aggregateByCategory(A, { from: 'x', to: '2026-01-31' }),
+    ).rejects.toMatchObject(code('INVALID_FILTER'));
+    await expect(
+      service.aggregateByCategory(A, { from: '2026-01-01', to: 'x' }),
+    ).rejects.toMatchObject(code('INVALID_FILTER'));
+  });
+});
+
+describe('tenant isolation', () => {
+  it('household A never reads household B (kernel harness)', async () => {
+    const { service, repo, row } = setup();
+    await assertTenantIsolation({
+      seed: async (t) => {
+        await repo.insertMany(t.householdId, [
+          row(1, { dedupeKey: t.householdId }),
+        ]);
+        await service.categories(t);
+      },
+      list: async (t) => [
+        ...(await service.transactions(t)).edges.map((e) => ({
+          householdId: repo.txs.find((x) => x.id === e.node.id)!.householdId,
+        })),
+        ...(await service.categories(t)).map((c) => ({
+          householdId: repo.cats.find((x) => x.id === c.id)!.householdId,
+        })),
+      ],
+    });
+  });
+
+  it('A cannot read, update, categorize or delete B rows by id', async () => {
+    const { service, repo, row } = setup();
+    await repo.insertMany('hh-b', [row(1, { accountId: 'acc-b' })]);
+    const bTx = repo.txs[0]!;
+    const bCat = (await service.categories(B))[0]!;
+    const bUser = await service.createCategory(B, {
+      name: 'x',
+      kind: 'expense',
+      color: '#aabbcc',
+    });
+    const aCat = (await service.categories(A))[0]!;
+
+    expect(
+      (
+        await service.transactions(A, {
+          accountId: 'acc-b',
+          categoryId: bCat.id,
+        })
+      ).edges,
+    ).toEqual([]);
+    await expect(
+      service.updateTransaction(A, bTx.id, { note: 'hacked' }),
+    ).rejects.toMatchObject(code('TRANSACTION_NOT_FOUND'));
+    expect(await service.bulkCategorize(A, [bTx.id], aCat.id)).toBe(0);
+    await expect(
+      service.bulkCategorize(A, [bTx.id], bCat.id),
+    ).rejects.toMatchObject(code('CATEGORY_NOT_FOUND'));
+    await expect(
+      service.updateCategory(A, bUser.id, { name: 'y' }),
+    ).rejects.toMatchObject(code('CATEGORY_NOT_FOUND'));
+    await expect(service.deleteCategory(A, bUser.id)).rejects.toMatchObject(
+      code('CATEGORY_NOT_FOUND'),
+    );
+    await expect(
+      service.insertMany(A, [row(2, { accountId: 'acc-b' })]),
+    ).rejects.toMatchObject(code('ACCOUNT_NOT_FOUND'));
+    await expect(
+      service.insertMany(A, [row(3, { categoryId: bCat.id })]),
+    ).rejects.toMatchObject(code('CATEGORY_NOT_FOUND'));
+    expect(bTx).toMatchObject({ note: null, categoryId: null });
+  });
+});
+
+describe('LedgerResolver', () => {
+  it('exposes the SPEC §7 operations, with no householdId argument anywhere', async () => {
+    const app = await NestFactory.createApplicationContext(
+      GraphQLSchemaBuilderModule,
+      { logger: false },
+    );
+    const sdl = printSchema(
+      await app.get(GraphQLSchemaFactory).create([LedgerResolver]),
+    );
+    await app.close();
+    for (const op of [
+      'transactions(filter: TransactionFilterInput, after: String, first: Int): TransactionConnection!',
+      'categories: [Category!]!',
+      'createCategory(input: CreateCategoryInput!): Category!',
+      'updateCategory(id: ID!, input: UpdateCategoryInput!): Category!',
+      'deleteCategory(id: ID!): Boolean!',
+      'updateTransaction(id: ID!, input: UpdateTransactionInput!): Transaction!',
+      'bulkCategorize(ids: [ID!]!, categoryId: ID): Int!',
+      'amount: Money!',
+    ])
+      expect(sdl).toContain(op);
+    expect(sdl.toLowerCase()).not.toContain('householdid');
+  });
+
+  it('delegates with the tenant from context', () => {
+    const s = {
+      transactions: vi.fn(),
+      categories: vi.fn(),
+      createCategory: vi.fn(),
+      updateCategory: vi.fn(),
+      deleteCategory: vi.fn(),
+      updateTransaction: vi.fn(),
+      bulkCategorize: vi.fn(),
+    };
+    const r = new LedgerResolver(s as unknown as LedgerService);
+    r.transactions(A);
+    r.transactions(A, { text: 't' }, 'c', 5);
+    r.categories(A);
+    r.createCategory(A, { name: 'n', kind: 'expense', color: '#000000' });
+    r.updateCategory(A, 'i', {});
+    r.deleteCategory(A, 'i');
+    r.updateTransaction(A, 'i', { note: 'n' });
+    r.bulkCategorize(A, ['i']);
+    r.bulkCategorize(A, ['i'], 'c');
+    expect(s.transactions).toHaveBeenNthCalledWith(
+      1,
+      A,
+      {},
+      undefined,
+      undefined,
+    );
+    expect(s.transactions).toHaveBeenNthCalledWith(2, A, { text: 't' }, 'c', 5);
+    expect(s.bulkCategorize).toHaveBeenNthCalledWith(1, A, ['i'], null);
+    expect(s.bulkCategorize).toHaveBeenNthCalledWith(2, A, ['i'], 'c');
+    expect(s.categories).toHaveBeenCalledWith(A);
+    expect(s.createCategory).toHaveBeenCalled();
+    expect(s.updateCategory).toHaveBeenCalledWith(A, 'i', {});
+    expect(s.deleteCategory).toHaveBeenCalledWith(A, 'i');
+    expect(s.updateTransaction).toHaveBeenCalledWith(A, 'i', { note: 'n' });
+  });
+});
+
+describe('LedgerModule', () => {
+  it('wires the service from options (nothing connects until first use)', async () => {
+    const url = 'postgresql://unused:unused@127.0.0.1:1/unused';
+    const accountsModule = AccountsModule.registerAsync({
+      useFactory: () => ({ databaseUrl: url }),
+    });
+    const app = await NestFactory.createApplicationContext(
+      {
+        module: class TestRoot {},
+        imports: [
+          MessagingModule.forRoot({ url: 'amqp://unused:unused@127.0.0.1:1' }),
+          LedgerModule.registerAsync({
+            imports: [accountsModule],
+            useFactory: () => ({ databaseUrl: url }),
+          }),
+        ],
+      },
+      { logger: false },
+    );
+    expect(app.get(LedgerService)).toBeInstanceOf(LedgerService);
+    await app.close();
+  });
+});

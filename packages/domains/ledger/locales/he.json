@@ -1,1 +1,24 @@
-{}
+{
+  "errors": {
+    "CATEGORY_NOT_FOUND": "הקטגוריה אינה קיימת.",
+    "INVALID_CATEGORY": "פרטי הקטגוריה אינם תקינים.",
+    "CATEGORY_SYSTEM_LOCKED": "אי אפשר לשנות שם או למחוק קטגוריות מובנות.",
+    "TRANSACTION_NOT_FOUND": "התנועה אינה קיימת.",
+    "INVALID_TRANSACTION": "פרטי התנועה אינם תקינים.",
+    "INVALID_FILTER": "המסנן אינו תקין.",
+    "INVALID_CURSOR": "סמן העמוד אינו תקין."
+  },
+  "categories": {
+    "salary": "משכורת",
+    "other_income": "הכנסות אחרות",
+    "groceries": "מכולת וסופר",
+    "dining": "אוכל בחוץ",
+    "transport": "תחבורה",
+    "housing": "דיור",
+    "utilities": "חשבונות",
+    "health": "בריאות",
+    "entertainment": "בילויים",
+    "shopping": "קניות",
+    "uncategorized": "ללא קטגוריה"
+  }
+}

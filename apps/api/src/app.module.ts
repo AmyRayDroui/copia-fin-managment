@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
+import { accountsModule, ledgerModule } from './accounts-ledger.module.js';
 import { validateEnv, type Env } from './env.js';
 import { AppGraphQLModule } from './graphql/graphql.module.js';
 import { identityModule } from './identity.module.js';
 import { HealthController } from './health.controller.js';
+import { messagingModule } from './messaging.module.js';
 
 @Module({
   imports: [
@@ -19,7 +21,10 @@ import { HealthController } from './health.controller.js';
         pinoHttp: { level: config.get('LOG_LEVEL', { infer: true }) },
       }),
     }),
+    messagingModule,
     identityModule,
+    accountsModule,
+    ledgerModule,
     AppGraphQLModule,
   ],
   controllers: [HealthController],

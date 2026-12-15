@@ -12,6 +12,7 @@ describe('validateEnv', () => {
       PORT: 4000,
       LOG_LEVEL: 'info',
       DATABASE_URL,
+      RABBITMQ_URL: 'amqp://hl:hl@localhost:5672',
       FAKE_AUTH_SECRET: 'hl-dev-fake-auth-secret',
     });
   });

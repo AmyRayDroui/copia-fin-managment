@@ -1,0 +1,48 @@
+// ledger domain: transactions and categories. householdId is denormalized on every row.
+
+enum CategoryKind {
+  income
+  expense
+}
+
+model Category {
+  id          String       @id @default(uuid())
+  householdId String
+  parentId    String?
+  kind        CategoryKind
+  color       String
+  systemKey   String? // translated client-side; null for user-created categories
+  name        String? // literal name of user-created categories
+  createdAt   DateTime     @default(now())
+
+  parent       Category?     @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children     Category[]    @relation("CategoryTree")
+  transactions Transaction[]
+
+  // NULL systemKeys never collide, so user-created categories are unaffected.
+  @@unique([householdId, systemKey])
+  @@index([householdId])
+}
+
+model Transaction {
+  id          String   @id @default(uuid())
+  householdId String
+  accountId   String
+  date        DateTime @db.Date
+  amount      Decimal  @db.Decimal(14, 2) // signed; negative = expense
+  currency    String
+  description String
+  merchant    String?
+  categoryId  String?
+  note        String?
+  importJobId String? // owned by ingestion; deliberately no relation
+  dedupeKey   String
+  createdAt   DateTime @default(now())
+
+  account  Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, dedupeKey])
+  @@index([householdId, date])
+  @@index([categoryId])
+}

@@ -2,6 +2,37 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type Account {
+  currency: String!
+  id: ID!
+  importSource: String
+  name: String!
+  type: String!
+}
+
+type Category {
+  color: String!
+  id: ID!
+  kind: String!
+  name: String
+  parentId: ID
+  systemKey: String
+}
+
+input CreateAccountInput {
+  currency: String!
+  importSource: String
+  name: String!
+  type: String!
+}
+
+input CreateCategoryInput {
+  color: String!
+  kind: String!
+  name: String!
+  parentId: ID
+}
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
@@ -28,14 +59,80 @@ scalar Money
 
 type Mutation {
   acceptInvite(token: String!): Household!
+  bulkCategorize(categoryId: ID, ids: [ID!]!): Int!
+  createAccount(input: CreateAccountInput!): Account!
+  createCategory(input: CreateCategoryInput!): Category!
+  deleteAccount(id: ID!): Boolean!
+  deleteCategory(id: ID!): Boolean!
   inviteMember: Invite!
+  updateAccount(id: ID!, input: UpdateAccountInput!): Account!
+  updateCategory(id: ID!, input: UpdateCategoryInput!): Category!
   updateLocale(locale: String!): User!
+  updateTransaction(id: ID!, input: UpdateTransactionInput!): Transaction!
+}
+
+type PageInfo {
+  endCursor: String
+  hasNextPage: Boolean!
 }
 
 type Query {
+  accounts: [Account!]!
+  categories: [Category!]!
   household: Household!
   me: User!
   ping: String!
+  transactions(after: String, filter: TransactionFilterInput, first: Int): TransactionConnection!
+}
+
+type Transaction {
+  accountId: ID!
+  amount: Money!
+  categoryId: ID
+  currency: String!
+  date: String!
+  description: String!
+  id: ID!
+  importJobId: ID
+  merchant: String
+  note: String
+}
+
+type TransactionConnection {
+  edges: [TransactionEdge!]!
+  pageInfo: PageInfo!
+}
+
+type TransactionEdge {
+  cursor: String!
+  node: Transaction!
+}
+
+input TransactionFilterInput {
+  accountId: ID
+  categoryId: ID
+  from: String
+  text: String
+  to: String
+}
+
+input UpdateAccountInput {
+  currency: String
+  importSource: String
+  name: String
+  type: String
+}
+
+input UpdateCategoryInput {
+  color: String
+  name: String
+  parentId: ID
+}
+
+input UpdateTransactionInput {
+  categoryId: ID
+  merchant: String
+  note: String
 }
 
 type User {
