@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import type { LedgerService } from '@hl/ledger/server';
+import type { RealtimeService } from '@hl/realtime/server';
 import { assertTenantIsolation } from '@hl/tenancy/server';
 import { NestFactory } from '@nestjs/core';
 import {
@@ -8,8 +9,12 @@ import {
 } from '@nestjs/graphql';
 import { printSchema } from 'graphql';
 import { describe, expect, it, vi } from 'vitest';
+import { SUMMARY_CHANGED } from './shared/index.js';
 import { InsightsModule } from './server/insights.module.js';
-import { InsightsResolver } from './server/insights.resolver.js';
+import {
+  InsightsResolver,
+  summaryChangedPayload,
+} from './server/insights.resolver.js';
 import { InsightsService } from './server/insights.service.js';
 
 const A = { householdId: 'hh-a' };
@@ -132,6 +137,13 @@ describe('InsightsService', () => {
   });
 });
 
+const realtime = { subscribe: vi.fn() };
+const resolver = (service: unknown) =>
+  new InsightsResolver(
+    service as InsightsService,
+    realtime as unknown as RealtimeService,
+  );
+
 describe('InsightsResolver', () => {
   it('exposes monthSummary with no householdId argument', async () => {
     const app = await NestFactory.createApplicationContext(
@@ -146,12 +158,15 @@ describe('InsightsResolver', () => {
     expect(sdl.toLowerCase()).not.toContain('householdid');
   });
 
+  it('exposes summaryChanged, scoped to the caller tenant', () => {
+    resolver({}).summaryChanged(A);
+    expect(realtime.subscribe).toHaveBeenCalledWith(A, SUMMARY_CHANGED);
+    expect(summaryChangedPayload()).toEqual({ changed: true });
+  });
+
   it('delegates with the tenant from context', () => {
     const service = { monthSummary: vi.fn() };
-    new InsightsResolver(service as unknown as InsightsService).monthSummary(
-      A,
-      '2026-03',
-    );
+    resolver(service).monthSummary(A, '2026-03');
     expect(service.monthSummary).toHaveBeenCalledWith(A, '2026-03');
   });
 });

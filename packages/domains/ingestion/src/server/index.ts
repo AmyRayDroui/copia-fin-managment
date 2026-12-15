@@ -15,3 +15,7 @@ export type { ApiOptions, Authenticate, WorkerOptions } from './options.js';
 export { ParserRegistry, parsers } from './parsers/registry.js';
 export type { ParseResult, Parser, RawTxn } from './parsers/parser.js';
 export type { Cell, Sheet, Workbook } from './workbook.js';
+export {
+  ImportProgressObject,
+  ImportsSubscriptionsResolver,
+} from './imports.subscriptions.js';

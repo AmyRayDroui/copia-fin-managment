@@ -1,6 +1,6 @@
 import { MessagingService } from '@hl/messaging/server';
 import type { TenantContext } from '@hl/tenancy';
-import { Inject, Injectable, Module, type OnModuleInit } from '@nestjs/common';
+import { Global, Inject, Injectable, Module } from '@nestjs/common';
 import { PubSub, withFilter } from 'graphql-subscriptions';
 import type { ServerOptions } from 'graphql-ws';
 
@@ -9,30 +9,46 @@ export interface TenantEvent {
   householdId: string;
 }
 
+/** What subscribers receive: the broker payload plus the routing key it arrived on. */
+export type RelayedEvent<T extends TenantEvent = TenantEvent> = T & {
+  event: string;
+};
+
 @Injectable()
-export class RealtimeService implements OnModuleInit {
+export class RealtimeService {
   private readonly pubsub = new PubSub();
+  private bridge?: Promise<void>;
 
   constructor(
     @Inject(MessagingService) private readonly messaging: MessagingService,
   ) {}
 
-  /** Per-instance exclusive queue on `events` -> in-process PubSub. */
-  async onModuleInit(): Promise<void> {
-    await this.messaging.subscribe<TenantEvent>(['#'], (event, routingKey) => {
-      void this.pubsub.publish(routingKey, event);
-    });
+  /**
+   * Per-instance exclusive queue on `events` -> in-process PubSub. Started by the first subscriber
+   * (not at boot), so the API starts without RabbitMQ; a failed start is retried by the next one.
+   */
+  private startBridge(): Promise<void> {
+    this.bridge ??= this.messaging
+      .subscribe<TenantEvent>(['#'], (event, routingKey) => {
+        void this.pubsub.publish(routingKey, { ...event, event: routingKey });
+      })
+      .catch((err: unknown) => {
+        this.bridge = undefined;
+        throw err;
+      });
+    return this.bridge;
   }
 
   /** Subscription resolver helper: only events of the caller's tenant are delivered. */
   async subscribe<T extends TenantEvent>(
     tenant: TenantContext,
-    routingKey: string,
-  ): Promise<AsyncIterableIterator<T>> {
+    routingKey: string | string[],
+  ): Promise<AsyncIterableIterator<RelayedEvent<T>>> {
+    await this.startBridge();
     return (await withFilter(
-      () => this.pubsub.asyncIterableIterator<T>(routingKey),
-      (event?: T) => event?.householdId === tenant.householdId,
-    )()) as AsyncIterableIterator<T>;
+      () => this.pubsub.asyncIterableIterator<RelayedEvent<T>>(routingKey),
+      (event?: RelayedEvent<T>) => event?.householdId === tenant.householdId,
+    )()) as AsyncIterableIterator<RelayedEvent<T>>;
   }
 }
 
@@ -57,5 +73,7 @@ export function graphqlWsOptions(
   };
 }
 
+/** Global: domains inject RealtimeService in their subscription resolvers; the API app imports it once. */
+@Global()
 @Module({ providers: [RealtimeService], exports: [RealtimeService] })
 export class RealtimeModule {}

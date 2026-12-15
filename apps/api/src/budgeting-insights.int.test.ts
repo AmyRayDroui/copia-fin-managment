@@ -6,6 +6,7 @@ import { createPrismaClient, type PrismaClient } from '@hl/db';
 import { InsightsModule, InsightsService } from '@hl/insights/server';
 import { LedgerModule, LedgerService } from '@hl/ledger/server';
 import { MessagingService } from '@hl/messaging/server';
+import { RealtimeService } from '@hl/realtime/server';
 import { Global, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
@@ -19,9 +20,13 @@ import { generateTransactions, SEED_MONTHS } from './seed-data.js';
 @Global()
 @Module({
   providers: [
-    { provide: MessagingService, useValue: { publish: async () => {} } },
+    {
+      provide: MessagingService,
+      useValue: { publish: async () => {}, consume: async () => {} },
+    },
+    { provide: RealtimeService, useValue: {} },
   ],
-  exports: [MessagingService],
+  exports: [MessagingService, RealtimeService],
 })
 class StubMessaging {}
 

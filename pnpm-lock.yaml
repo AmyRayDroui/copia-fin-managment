@@ -363,6 +363,9 @@ importers:
       '@testcontainers/postgresql':
         specifier: ^11.14.0
         version: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
+      '@testcontainers/rabbitmq':
+        specifier: ^11.14.0
+        version: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
       '@types/graphql-depth-limit':
         specifier: ^1.1.6
         version: 1.1.6
@@ -663,6 +666,9 @@ importers:
       '@hl/money':
         specifier: workspace:*
         version: link:../../kernel/money
+      '@hl/realtime':
+        specifier: workspace:*
+        version: link:../../kernel/realtime
       '@hl/tenancy':
         specifier: workspace:*
         version: link:../../kernel/tenancy
@@ -718,9 +724,15 @@ importers:
       '@hl/ledger':
         specifier: workspace:*
         version: link:../ledger
+      '@hl/messaging':
+        specifier: workspace:*
+        version: link:../../kernel/messaging
       '@hl/money':
         specifier: workspace:*
         version: link:../../kernel/money
+      '@hl/realtime':
+        specifier: workspace:*
+        version: link:../../kernel/realtime
       '@hl/tenancy':
         specifier: workspace:*
         version: link:../../kernel/tenancy
@@ -764,6 +776,9 @@ importers:
       '@hl/money':
         specifier: workspace:*
         version: link:../../kernel/money
+      '@hl/realtime':
+        specifier: workspace:*
+        version: link:../../kernel/realtime
       '@hl/tenancy':
         specifier: workspace:*
         version: link:../../kernel/tenancy

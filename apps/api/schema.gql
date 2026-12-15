@@ -82,6 +82,16 @@ type ImportJob {
   total: Int!
 }
 
+type ImportProgress {
+  duplicates: Int
+  error: String
+  event: String!
+  failed: Int
+  importJobId: ID!
+  inserted: Int
+  total: Int
+}
+
 type ImportRowError {
   code: String!
   row: Int!
@@ -169,6 +179,16 @@ input SetBudgetInput {
   planned: Money!
 }
 
+type Subscription {
+  importProgress: ImportProgress!
+  summaryChanged: SummaryChanged!
+  transactionsChanged: TransactionsChanged!
+}
+
+type SummaryChanged {
+  changed: Boolean!
+}
+
 type Transaction {
   accountId: ID!
   amount: Money!
@@ -198,6 +218,10 @@ input TransactionFilterInput {
   from: String
   text: String
   to: String
+}
+
+type TransactionsChanged {
+  count: Int!
 }
 
 input UpdateAccountInput {

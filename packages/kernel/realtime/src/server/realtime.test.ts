@@ -33,18 +33,29 @@ const collect = <T>(it: AsyncIterableIterator<T>) => {
 const tick = () => new Promise((r) => setTimeout(r, 10));
 
 describe('RealtimeService', () => {
-  it('subscribes to every routing key on init', async () => {
+  it('starts one broker subscription on the first subscriber only', async () => {
     const { svc, messaging } = setup();
-    await svc.onModuleInit();
+    await svc.subscribe({ householdId: 'A' }, 'k');
+    await svc.subscribe({ householdId: 'B' }, ['k', 'j']);
+    expect(messaging.subscribe).toHaveBeenCalledTimes(1);
     expect(messaging.subscribe).toHaveBeenCalledWith(
       ['#'],
       expect.any(Function),
     );
   });
 
+  it('retries the broker subscription after a failure', async () => {
+    const { svc, messaging } = setup();
+    messaging.subscribe.mockRejectedValueOnce(new Error('down'));
+    await expect(svc.subscribe({ householdId: 'A' }, 'k')).rejects.toThrow(
+      'down',
+    );
+    await svc.subscribe({ householdId: 'A' }, 'k');
+    expect(messaging.subscribe).toHaveBeenCalledTimes(2);
+  });
+
   it('delivers only the caller tenant events', async () => {
     const { svc, emit } = setup();
-    await svc.onModuleInit();
     const a = collect(
       await svc.subscribe<TenantEvent>({ householdId: 'A' }, 'x.changed'),
     );
@@ -55,13 +66,15 @@ describe('RealtimeService', () => {
     emit({ householdId: 'B' }, 'x.changed');
     emit({ householdId: 'A' }, 'x.changed');
     await tick();
-    expect(a.got).toEqual([{ householdId: 'A' }, { householdId: 'A' }]);
-    expect(b.got).toEqual([{ householdId: 'B' }]);
+    expect(a.got).toEqual([
+      { householdId: 'A', event: 'x.changed' },
+      { householdId: 'A', event: 'x.changed' },
+    ]);
+    expect(b.got).toEqual([{ householdId: 'B', event: 'x.changed' }]);
   });
 
   it('only delivers the subscribed routing key', async () => {
     const { svc, emit } = setup();
-    await svc.onModuleInit();
     const a = collect(
       await svc.subscribe<TenantEvent>({ householdId: 'A' }, 'x.changed'),
     );
@@ -72,7 +85,6 @@ describe('RealtimeService', () => {
 
   it('drops events with a missing, empty or look-alike householdId', async () => {
     const { svc, emit } = setup();
-    await svc.onModuleInit();
     const a = collect(
       await svc.subscribe<TenantEvent>({ householdId: 'A' }, 'k'),
     );
@@ -91,7 +103,6 @@ describe('RealtimeService', () => {
 
   it('stops delivering after the iterator is returned', async () => {
     const { svc, emit } = setup();
-    await svc.onModuleInit();
     const it = await svc.subscribe<TenantEvent>({ householdId: 'A' }, 'k');
     const a = collect(it);
     await it.return?.();

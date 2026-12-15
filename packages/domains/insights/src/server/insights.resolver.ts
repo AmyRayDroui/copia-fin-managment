@@ -1,4 +1,5 @@
 import { MoneyScalar } from '@hl/money/server';
+import { RealtimeService } from '@hl/realtime/server';
 import { Tenant, TenantGuard, type TenantContext } from '@hl/tenancy/server';
 import { Inject, UseGuards } from '@nestjs/common';
 import {
@@ -9,7 +10,9 @@ import {
   ObjectType,
   Query,
   Resolver,
+  Subscription,
 } from '@nestjs/graphql';
+import { SUMMARY_CHANGED } from '../shared/index.js';
 import { InsightsService } from './insights.service.js';
 
 @ObjectType('CategorySummary')
@@ -38,12 +41,21 @@ export class MonthSummaryObject extends MonthTotalsObject {
   @Field(() => [MonthTotalsObject]) trend!: MonthTotalsObject[];
 }
 
+@ObjectType('SummaryChanged')
+export class SummaryChangedObject {
+  /** Signal only: refetch `monthSummary` for the month on screen. */
+  @Field(() => Boolean) changed!: boolean;
+}
+
+export const summaryChangedPayload = () => ({ changed: true });
+
 // Tenant from the context only.
 @Resolver()
 @UseGuards(TenantGuard)
 export class InsightsResolver {
   constructor(
     @Inject(InsightsService) private readonly service: InsightsService,
+    @Inject(RealtimeService) private readonly realtime: RealtimeService,
   ) {}
 
   @Query(() => MonthSummaryObject)
@@ -52,5 +64,12 @@ export class InsightsResolver {
     @Args('month', { type: () => String }) month: string,
   ) {
     return this.service.monthSummary(t, month);
+  }
+
+  @Subscription(() => SummaryChangedObject, {
+    resolve: () => ({ changed: true }),
+  })
+  summaryChanged(@Tenant() t: TenantContext) {
+    return this.realtime.subscribe(t, SUMMARY_CHANGED);
   }
 }

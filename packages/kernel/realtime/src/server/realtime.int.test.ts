@@ -22,7 +22,6 @@ describe('realtime (RabbitMQ via testcontainers)', () => {
 
   it('does not deliver tenant A events to a tenant B subscriber', async () => {
     const realtime = new RealtimeService(messaging);
-    await realtime.onModuleInit();
     const a = await realtime.subscribe<TenantEvent & { n: number }>(
       { householdId: 'A' },
       'x.changed',
@@ -45,7 +44,7 @@ describe('realtime (RabbitMQ via testcontainers)', () => {
     await a.return?.();
     await b.return?.();
 
-    expect(gotA).toEqual([{ householdId: 'A', n: 1 }]);
+    expect(gotA).toEqual([{ householdId: 'A', n: 1, event: 'x.changed' }]);
     expect(gotB).toEqual([]);
   }, 30_000);
 });
