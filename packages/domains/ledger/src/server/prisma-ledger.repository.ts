@@ -200,6 +200,16 @@ export class PrismaLedgerRepository
     return count;
   }
 
+  async deleteByImportJob(
+    householdId: string,
+    importJobId: string,
+  ): Promise<number> {
+    const { count } = await this.db.transaction.deleteMany({
+      where: { householdId, importJobId },
+    });
+    return count;
+  }
+
   async aggregateByCategory(
     householdId: string,
     r: { from: string; to: string; accountId?: string },

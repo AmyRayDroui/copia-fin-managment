@@ -106,6 +106,11 @@ export abstract class LedgerRepository {
     householdId: string,
     rows: NewTransaction[],
   ): Promise<number>;
+  /** Deletes the rows that came from one import job (ingestion rollback); returns the deleted count. */
+  abstract deleteByImportJob(
+    householdId: string,
+    importJobId: string,
+  ): Promise<number>;
   /** Exact SQL SUM on NUMERIC, grouped by category, over `from..to` (inclusive, `YYYY-MM-DD`). */
   abstract aggregateByCategory(
     householdId: string,

@@ -280,6 +280,19 @@ export class LedgerService {
     return inserted;
   }
 
+  /** Removes only the rows inserted by one import job (ingestion rollback). Returns the deleted count. */
+  async deleteByImportJob(
+    tenant: TenantContext,
+    importJobId: string,
+  ): Promise<number> {
+    const count = await this.repo.deleteByImportJob(
+      tenant.householdId,
+      importJobId,
+    );
+    await this.changed(tenant, count);
+    return count;
+  }
+
   /** Exact totals per category: SQL SUM on NUMERIC, never summed as floats in JS. For budgeting / insights. */
   aggregateByCategory(
     tenant: TenantContext,

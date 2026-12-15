@@ -1,1 +1,19 @@
-{}
+{
+  "errors": {
+    "IMPORT_NOT_FOUND": "This import does not exist.",
+    "IMPORT_NOT_ROLLBACKABLE": "This import cannot be rolled back: it is still running or was already rolled back.",
+    "INVALID_IMPORT": "The import request is not valid.",
+    "IMPORT_FILE_REQUIRED": "Choose a file to import.",
+    "IMPORT_FILE_TYPE": "Only .xlsx and .csv files are supported, and the file contents must match its type.",
+    "IMPORT_FILE_TOO_LARGE": "The file is too large (10 MB at most).",
+    "IMPORT_UNKNOWN_SOURCE": "This import source is not supported.",
+    "IMPORT_RATE_LIMITED": "Too many uploads. Please try again in a minute.",
+    "IMPORT_QUEUE_UNAVAILABLE": "Imports are temporarily unavailable. Please try again later.",
+    "IMPORT_PROCESSING_FAILED": "The file could not be processed."
+  },
+  "rowErrors": {
+    "ROW_INVALID_DATE": "The date is missing or not valid.",
+    "ROW_INVALID_AMOUNT": "The amount is missing or not a valid number.",
+    "ROW_MISSING_DESCRIPTION": "The description is missing."
+  }
+}

@@ -1,1 +1,6 @@
-{}
+{
+  "errors": {
+    "RULE_NOT_FOUND": "This rule does not exist.",
+    "INVALID_RULE": "The rule details are not valid."
+  }
+}
