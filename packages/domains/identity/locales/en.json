@@ -1,1 +1,8 @@
-{}
+{
+  "errors": {
+    "UNAUTHENTICATED": "Please sign in to continue.",
+    "FORBIDDEN": "You do not have permission to do that.",
+    "INVALID_INVITE": "This invite is invalid, expired or already used.",
+    "INVALID_LOCALE": "This language is not supported."
+  }
+}

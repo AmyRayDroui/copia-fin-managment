@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { validateEnv } from './env.js';
+import { validateEnv as validate } from './env.js';
+
+const DATABASE_URL = 'postgresql://u:p@localhost:5432/db';
+const validateEnv = (env: Record<string, unknown>) =>
+  validate({ DATABASE_URL, ...env });
 
 describe('validateEnv', () => {
   it('applies defaults', () => {
@@ -7,6 +11,9 @@ describe('validateEnv', () => {
       NODE_ENV: 'development',
       PORT: 4000,
       LOG_LEVEL: 'info',
+      DATABASE_URL,
+      RABBITMQ_URL: 'amqp://hl:hl@localhost:5672',
+      FAKE_AUTH_SECRET: 'hl-dev-fake-auth-secret',
     });
   });
 
@@ -17,7 +24,11 @@ describe('validateEnv', () => {
         PORT: '8080',
         LOG_LEVEL: 'silent',
       }),
-    ).toEqual({ NODE_ENV: 'production', PORT: 8080, LOG_LEVEL: 'silent' });
+    ).toMatchObject({
+      NODE_ENV: 'production',
+      PORT: 8080,
+      LOG_LEVEL: 'silent',
+    });
   });
 
   it('accepts every documented NODE_ENV and LOG_LEVEL', () => {
@@ -81,5 +92,29 @@ describe('validateEnv', () => {
     for (const name of ['PORT', 'NODE_ENV', 'LOG_LEVEL']) {
       expect(message).toContain(name);
     }
+  });
+
+  it('requires DATABASE_URL', () => {
+    expect(() => validate({})).toThrow(/DATABASE_URL/);
+  });
+
+  it('parses the auth settings; empty values count as unset', () => {
+    expect(
+      validateEnv({
+        AUTH_PROVIDER: 'clerk',
+        CLERK_JWT_KEY: 'pem',
+        CLERK_AUTHORIZED_PARTIES: 'http://a.test, http://b.test,',
+        CLERK_AUDIENCE: '',
+      }),
+    ).toMatchObject({
+      AUTH_PROVIDER: 'clerk',
+      CLERK_JWT_KEY: 'pem',
+      CLERK_AUTHORIZED_PARTIES: ['http://a.test', 'http://b.test'],
+      CLERK_AUDIENCE: undefined,
+    });
+    expect(validateEnv({ AUTH_PROVIDER: '' }).AUTH_PROVIDER).toBeUndefined();
+    expect(() => validateEnv({ AUTH_PROVIDER: 'okta' })).toThrow(
+      /AUTH_PROVIDER/,
+    );
   });
 });

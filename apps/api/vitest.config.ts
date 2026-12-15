@@ -14,13 +14,18 @@ export default defineConfig({
     ],
   },
   test: {
-    env: { LOG_LEVEL: 'silent' }, // read when AppModule is imported
+    // Read when AppModule is imported. The database is never contacted by unit tests (lazy connect).
+    env: {
+      LOG_LEVEL: 'silent',
+      DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:1/unused',
+    },
     include: ['src/**/*.test.ts'],
     exclude: ['src/**/*.int.test.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/client/index.ts'],
+      // seed.ts is the dev-only DB runner (exercised by `pnpm db:seed`); its logic lives in seed-data.ts.
+      exclude: ['src/**/*.test.ts', 'src/client/index.ts', 'src/seed.ts'],
       reporter: ['text-summary', 'lcov', 'json-summary'],
       reportsDirectory: 'coverage',
       thresholds: { lines: 90, statements: 90, functions: 90, branches: 85 },
