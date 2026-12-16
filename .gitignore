@@ -20,3 +20,7 @@ packages/db/src/generated
 # Real bank/card exports must never be committed (fixtures are generated in code, SPEC §8)
 *.xlsx
 *.xls
+
+# Local tooling cache and security reports (public repo: never commit)
+.impeccable/
+reports/
