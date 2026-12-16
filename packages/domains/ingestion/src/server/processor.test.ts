@@ -12,7 +12,13 @@ import { BATCH_SIZE } from '../shared/index.js';
 import { ImportConsumer } from './import.consumer.js';
 import { ImportProcessor } from './import.processor.js';
 import { ParserRegistry } from './parsers/registry.js';
-import { FAKE_ROWS, MemoryJobs, xlsxBuffer } from './testing.js';
+import {
+  FAKE_ROWS,
+  MAX_FAKE_DOMESTIC,
+  MemoryJobs,
+  maxBuffer,
+  xlsxBuffer,
+} from './testing.js';
 import type { WorkerOptions } from './options.js';
 
 const HH = 'hh-a';
@@ -192,6 +198,51 @@ describe('ImportProcessor.process', () => {
     });
     await c.processor.process((await c.job(XLSX)).id);
     expect(c.jobs.jobs[0]!.status).toBe('completed');
+  });
+
+  it('auto-detects a Max export, imports both tables, and keeps instalments across statements and re-imports', async () => {
+    const first = '33333333-3333-4333-8333-333333333333.xlsx';
+    const second = '44444444-4444-4444-8444-444444444444.xlsx';
+    await writeFile(join(dir, first), await maxBuffer());
+    // The next month's statement: the furniture plan's following instalment, same purchase date and amount.
+    const plan = MAX_FAKE_DOMESTIC.find((t) => t.type === 'תשלומים')!;
+    await writeFile(
+      join(dir, second),
+      await maxBuffer(
+        [{ ...plan, notes: 'תשלום 4 מתוך 12', chargeDate: '02-03-2026' }],
+        [],
+      ),
+    );
+    const a = await setup();
+
+    await a.processor.process((await a.job(first)).id); // no source: detected
+    expect(a.jobs.jobs[0]).toMatchObject({
+      status: 'completed',
+      total: 8,
+      inserted: 8,
+      duplicates: 0,
+      failed: 0,
+      errors: [],
+    });
+    const stored = (description: string) =>
+      [...a.stored.values()].filter((r) => r.description === description);
+    expect(stored('ריהוט דמה')).toMatchObject([
+      { date: '2026-02-02', amount: -83.33, currency: 'ILS' },
+    ]);
+    expect(stored('החזר דמה')).toMatchObject([{ amount: 25 }]);
+    expect(stored('Demo Stream Inc')).toMatchObject([{ amount: -345.6 }]);
+    expect(stored('קפה דוגמה')).toHaveLength(2); // identical same-day purchases both survive
+
+    await a.processor.process((await a.job(second)).id);
+    expect(a.jobs.jobs[1]).toMatchObject({ inserted: 1, duplicates: 0 });
+    expect(stored('ריהוט דמה').map((r) => r.date)).toEqual([
+      '2026-02-02',
+      '2026-03-02',
+    ]);
+
+    await a.processor.process((await a.job(first)).id); // the same file again
+    expect(a.jobs.jobs[2]).toMatchObject({ inserted: 0, duplicates: 8 });
+    expect(a.stored.size).toBe(9);
   });
 
   it('completes a file with only bad rows (counts them, inserts nothing)', async () => {

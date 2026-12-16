@@ -1,0 +1,46 @@
+{
+  "app": {
+    "name": "HomeLedger"
+  },
+  "language": {
+    "label": "Language"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "state": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "error": "Something went wrong. Please try again."
+  },
+  "nav": {
+    "label": "Pages",
+    "dashboard": "Dashboard",
+    "transactions": "Transactions",
+    "import": "Import",
+    "settings": "Settings"
+  },
+  "action": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "dismiss": "Dismiss",
+    "editNamed": "Edit {name}",
+    "deleteNamed": "Delete {name}"
+  },
+  "settings": {
+    "title": "Settings",
+    "sections": "Settings sections",
+    "accounts": "Accounts",
+    "categories": "Categories",
+    "rules": "Rules",
+    "budgets": "Budgets",
+    "household": "Household",
+    "language": "Language",
+    "languageHint": "The language is remembered on this device and saved to your profile."
+  }
+}

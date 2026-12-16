@@ -4,5 +4,25 @@
     "FORBIDDEN": "You do not have permission to do that.",
     "INVALID_INVITE": "This invite is invalid, expired or already used.",
     "INVALID_LOCALE": "This language is not supported."
+  },
+  "household": {
+    "title": "Household",
+    "member": "Member",
+    "roles": {
+      "owner": "Owner",
+      "member": "Member"
+    },
+    "invite": "Invite someone",
+    "inviteReady": "Invite created",
+    "inviteOnce": "Share this with the person you are inviting. It is shown only now and expires on {expires}.",
+    "token": "Invite token",
+    "link": "Invite link",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "joinTitle": "Join a household",
+    "joinToken": "Invite token or link",
+    "joinHint": "Paste what you were sent. Joining moves you to that household.",
+    "join": "Join",
+    "joined": "You joined the household."
   }
 }

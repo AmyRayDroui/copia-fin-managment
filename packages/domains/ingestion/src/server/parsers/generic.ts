@@ -1,8 +1,8 @@
 import { sum } from '@hl/money';
-import type { RowError } from '../../shared/index.js';
+import { ROW_ERROR, type RowError } from '../../shared/index.js';
 import type { Cell, Sheet, Workbook } from '../workbook.js';
 import type { Parser, ParseResult, RawTxn } from './parser.js';
-import { parseAmount, parseDate } from './values.js';
+import { isBlank, parseAmount, parseDate } from './values.js';
 
 type Column = 'date' | 'description' | 'amount' | 'debit' | 'credit';
 
@@ -82,9 +82,6 @@ function findHeader(sheet: Sheet) {
   return null;
 }
 
-const isBlank = (c: Cell | undefined) =>
-  c === null || c === undefined || (typeof c === 'string' && c.trim() === '');
-
 function amountOf(row: Cell[], cols: Partial<Record<Column, number>>) {
   if (cols.amount !== undefined) return parseAmount(row[cols.amount] ?? null);
   const debit = cols.debit !== undefined ? row[cols.debit] : null;
@@ -113,17 +110,17 @@ export const genericParser: Parser = {
       const row = i + 1;
       const date = parseDate(cells[header.cols.date!] ?? null);
       if (date === null) {
-        errors.push({ row, code: 'ROW_INVALID_DATE' });
+        errors.push({ row, code: ROW_ERROR.INVALID_DATE });
         continue;
       }
       const amount = amountOf(cells, header.cols);
       if (amount === null) {
-        errors.push({ row, code: 'ROW_INVALID_AMOUNT' });
+        errors.push({ row, code: ROW_ERROR.INVALID_AMOUNT });
         continue;
       }
       const description = cells[header.cols.description!];
       if (isBlank(description)) {
-        errors.push({ row, code: 'ROW_MISSING_DESCRIPTION' });
+        errors.push({ row, code: ROW_ERROR.MISSING_DESCRIPTION });
         continue;
       }
       rows.push({ row, date, amount, description: String(description) });

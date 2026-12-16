@@ -8,5 +8,21 @@
     "bank": "Bank account",
     "card": "Credit card",
     "cash": "Cash"
+  },
+  "title": "Accounts",
+  "add": "Add account",
+  "empty": "No accounts yet.",
+  "form": {
+    "newTitle": "New account",
+    "editTitle": "Edit account",
+    "name": "Name",
+    "type": "Type",
+    "currency": "Currency (3 letters)",
+    "source": "Default import format",
+    "sourceHint": "Used when you import into this account."
+  },
+  "delete": {
+    "title": "Delete account",
+    "message": "Delete “{name}”? This only works while it has no transactions."
   }
 }

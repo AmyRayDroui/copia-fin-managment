@@ -2,5 +2,24 @@
   "errors": {
     "RULE_NOT_FOUND": "This rule does not exist.",
     "INVALID_RULE": "The rule details are not valid."
+  },
+  "rules": {
+    "title": "Rules",
+    "intro": "A rule puts matching transactions in a category as they are imported. The lowest number runs first.",
+    "add": "Add rule",
+    "empty": "No rules yet.",
+    "newTitle": "New rule",
+    "editTitle": "Edit rule",
+    "match": "Match type",
+    "contains": "Contains",
+    "regex": "Regular expression",
+    "pattern": "Text to match",
+    "category": "Category",
+    "priority": "Priority",
+    "priorityHint": "A whole number; lower runs first.",
+    "moveUp": "Move {name} earlier",
+    "moveDown": "Move {name} later",
+    "deleteTitle": "Delete rule",
+    "deleteMessage": "Delete the rule “{name}”?"
   }
 }

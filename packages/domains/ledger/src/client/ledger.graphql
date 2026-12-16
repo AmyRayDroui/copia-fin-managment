@@ -1,0 +1,84 @@
+query Categories {
+  categories {
+    id
+    name
+    systemKey
+    kind
+    color
+    parentId
+  }
+}
+
+fragment TransactionRow on Transaction {
+  id
+  accountId
+  date
+  description
+  merchant
+  note
+  amount
+  currency
+  categoryId
+  importJobId
+}
+
+query Transactions(
+  $filter: TransactionFilterInput
+  $after: String
+  $first: Int
+) {
+  transactions(filter: $filter, after: $after, first: $first) {
+    edges {
+      cursor
+      node {
+        ...TransactionRow
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+  }
+}
+
+mutation UpdateTransaction($id: ID!, $input: UpdateTransactionInput!) {
+  updateTransaction(id: $id, input: $input) {
+    ...TransactionRow
+  }
+}
+
+mutation BulkCategorize($ids: [ID!]!, $categoryId: ID) {
+  bulkCategorize(ids: $ids, categoryId: $categoryId)
+}
+
+mutation CreateCategory($input: CreateCategoryInput!) {
+  createCategory(input: $input) {
+    id
+    name
+    systemKey
+    kind
+    color
+    parentId
+  }
+}
+
+mutation UpdateCategory($id: ID!, $input: UpdateCategoryInput!) {
+  updateCategory(id: $id, input: $input) {
+    id
+    name
+    systemKey
+    kind
+    color
+    parentId
+  }
+}
+
+mutation DeleteCategory($id: ID!) {
+  deleteCategory(id: $id)
+}
+
+subscription TransactionsChanged {
+  transactionsChanged {
+    count
+  }
+}

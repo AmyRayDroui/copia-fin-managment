@@ -1,0 +1,26 @@
+query MonthSummary($month: String!) {
+  monthSummary(month: $month) {
+    month
+    income
+    expense
+    net
+    byCategory {
+      categoryId
+      kind
+      total
+      count
+    }
+    trend {
+      month
+      income
+      expense
+      net
+    }
+  }
+}
+
+subscription SummaryChanged {
+  summaryChanged {
+    changed
+  }
+}

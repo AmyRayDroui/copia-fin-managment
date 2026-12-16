@@ -6,16 +6,27 @@ export type Messages = { [key: string]: string | Messages };
 /** locale -> namespace (domain name) -> messages */
 export type Catalogs = Record<Locale, Record<string, Messages>>;
 
-/** Merges `<domainsDir>/<domain>/locales/<locale>.json` into namespaces named after the domain. */
-export function loadCatalogs(domainsDir: string): Catalogs {
+/**
+ * Merges `<domainsDir>/<domain>/locales/<locale>.json` into namespaces named after the domain.
+ * `extra` adds namespaces that are not domains: namespace -> a directory holding `<locale>.json`
+ * (e.g. `{ common: '<repo>/packages/kernel/i18n/locales' }` for the shared UI strings).
+ */
+export function loadCatalogs(
+  domainsDir: string,
+  extra: Record<string, string> = {},
+): Catalogs {
   const catalogs = Object.fromEntries(locales.map((l) => [l, {}])) as Catalogs;
-  for (const domain of readdirSync(domainsDir, { withFileTypes: true })) {
-    if (!domain.isDirectory()) continue;
+  const sources = [
+    ...readdirSync(domainsDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => [d.name, join(domainsDir, d.name, 'locales')] as const),
+    ...Object.entries(extra),
+  ];
+  for (const [namespace, dir] of sources) {
     for (const locale of locales) {
       try {
-        const file = join(domainsDir, domain.name, 'locales', `${locale}.json`);
-        catalogs[locale][domain.name] = JSON.parse(
-          readFileSync(file, 'utf8'),
+        catalogs[locale][namespace] = JSON.parse(
+          readFileSync(join(dir, `${locale}.json`), 'utf8'),
         ) as Messages;
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;

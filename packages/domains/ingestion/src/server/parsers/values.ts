@@ -3,6 +3,10 @@ import type { Cell } from '../workbook.js';
 
 const NOISE = /[‎‏‪-‮\s]/g;
 
+/** An empty cell: nothing, or only whitespace. */
+export const isBlank = (c: Cell | undefined) =>
+  c === null || c === undefined || (typeof c === 'string' && c.trim() === '');
+
 /**
  * Money from a number or text; locale-independent. Handles `1,234.56`, `1.234,56`, `12,5`, `(12.34)`,
  * `12.34-`, a leading `-`/`+`/U+2212, and currency symbols. A lone separator followed by exactly

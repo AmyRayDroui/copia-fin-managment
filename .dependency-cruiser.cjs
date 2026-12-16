@@ -47,6 +47,14 @@ module.exports = {
       to: { path: '(?:^|/)src/server/' },
     },
     {
+      name: 'web-imports-no-server',
+      severity: 'error',
+      comment:
+        "The web app uses the domains' src/shared and src/client entry points, never their src/server (kernel/i18n/server, the catalog loader, is its only server-side import).",
+      from: { path: '(?:^|/)apps/web/' },
+      to: { path: `${P}domains/[^/]+/src/server/` },
+    },
+    {
       name: 'no-deep-imports',
       severity: 'error',
       comment:
@@ -71,7 +79,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(?:^|/)(?:dist|generated|node_modules)/' },
+    exclude: { path: '(?:^|/)(?:dist|generated|node_modules|\\.next)/' },
     tsPreCompilationDeps: true,
     enhancedResolveOptions: {
       exportsFields: ['exports'],

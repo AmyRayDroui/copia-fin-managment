@@ -1,0 +1,19 @@
+query Budgets($month: String!) {
+  budgets(month: $month) {
+    categoryId
+    month
+    planned
+    actual
+    remaining
+  }
+}
+
+mutation SetBudget($input: SetBudgetInput!) {
+  setBudget(input: $input) {
+    categoryId
+    month
+    planned
+    actual
+    remaining
+  }
+}

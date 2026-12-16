@@ -20,5 +20,56 @@
     "entertainment": "Entertainment",
     "shopping": "Shopping",
     "uncategorized": "Uncategorized"
+  },
+  "transactions": {
+    "title": "Transactions",
+    "caption": "Transactions, newest first",
+    "date": "Date",
+    "description": "Description",
+    "account": "Account",
+    "category": "Category",
+    "amount": "Amount",
+    "selectAll": "Select all loaded transactions",
+    "selectRow": "Select {description}",
+    "categoryFor": "Category for {description}",
+    "empty": "No transactions yet. Import a statement to get started.",
+    "noMatch": "No transactions match these filters.",
+    "loaded": "{count, plural, one {# transaction loaded} other {# transactions loaded}}",
+    "loadMore": "Load more"
+  },
+  "filters": {
+    "label": "Filter transactions",
+    "text": "Search",
+    "textPlaceholder": "Merchant or description",
+    "from": "From",
+    "to": "To",
+    "account": "Account",
+    "anyAccount": "All accounts",
+    "category": "Category",
+    "anyCategory": "All categories",
+    "clear": "Clear filters",
+    "badRange": "The start date is after the end date."
+  },
+  "bulk": {
+    "label": "Bulk actions",
+    "selected": "{count, plural, one {# selected} other {# selected}}",
+    "category": "Category for the selected transactions",
+    "choose": "Choose a category…",
+    "apply": "Apply",
+    "clear": "Clear selection"
+  },
+  "manage": {
+    "title": "Categories",
+    "add": "Add category",
+    "newTitle": "New category",
+    "editTitle": "Edit category",
+    "name": "Name",
+    "kind": "Type",
+    "expense": "Expense",
+    "income": "Income",
+    "color": "Colour",
+    "builtIn": "Built-in",
+    "deleteTitle": "Delete category",
+    "deleteMessage": "Delete “{name}”? Its transactions become uncategorized."
   }
 }

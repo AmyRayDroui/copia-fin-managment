@@ -1,0 +1,246 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDemoBackend, parseCsv } from './backend';
+import { resolveDemo } from './link';
+
+// Responses are plain JSON the tests poke at; typing every shape would be noise.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+
+const NOW = new Date(2026, 11, 16);
+const make = () => createDemoBackend({ now: NOW, stepMs: 10 });
+const call = (
+  b: ReturnType<typeof make>,
+  op: string,
+  v: Record<string, unknown> = {},
+) => b.resolve(op, v, resolveDemo) as Record<string, Any>;
+
+type Conn = {
+  transactions: {
+    edges: { cursor: string; node: Record<string, Any> }[];
+    pageInfo: { hasNextPage: boolean; endCursor: string | null };
+  };
+};
+const page = (b: ReturnType<typeof make>, v: Record<string, unknown> = {}) =>
+  call(b, 'Transactions', v) as Conn;
+
+describe('demo backend: transactions', () => {
+  it('pages by cursor, newest first, with no repeats', () => {
+    const b = make();
+    const first = page(b, { first: 40 }).transactions;
+    expect(first.edges).toHaveLength(40);
+    expect(first.pageInfo.hasNextPage).toBe(true);
+    const dates = first.edges.map((e) => e.node['date'] as string);
+    expect([...dates].sort().reverse()).toEqual(dates);
+    const second = page(b, {
+      first: 40,
+      after: first.pageInfo.endCursor,
+    }).transactions;
+    const ids = new Set(
+      [...first.edges, ...second.edges].map((e) => e.node['id']),
+    );
+    expect(ids.size).toBe(80);
+    let after = second.pageInfo.endCursor;
+    let guard = 0;
+    while (
+      page(b, { first: 40, after }).transactions.pageInfo.hasNextPage &&
+      guard++ < 10
+    )
+      after = page(b, { first: 40, after }).transactions.pageInfo.endCursor;
+    expect(guard).toBeLessThan(10);
+  });
+
+  it('filters by date range, account, category and text', () => {
+    const b = make();
+    const all = (filter: object) =>
+      page(b, { filter, first: 500 }).transactions.edges.map((e) => e.node);
+    const total = all({}).length;
+    expect(total).toBeGreaterThan(100);
+    const range = all({ from: '2026-11-01', to: '2026-11-30' });
+    expect(range.length).toBeGreaterThan(0);
+    expect(range.every((r) => r['date'].startsWith('2026-11'))).toBe(true);
+    expect(
+      all({ accountId: 'demo-acc-card' }).every(
+        (r) => r['accountId'] === 'demo-acc-card',
+      ),
+    ).toBe(true);
+    expect(all({ categoryId: 'demo-cat-salary' }).length).toBe(12);
+    expect(all({ text: 'SALARY' }).length).toBe(12);
+    expect(all({ text: 'no such merchant' })).toEqual([]);
+  });
+
+  it('categorises one and many, and the change sticks', () => {
+    const b = make();
+    const id = page(b, { first: 1 }).transactions.edges[0]!.node['id'];
+    const one = call(b, 'UpdateTransaction', {
+      id,
+      input: { categoryId: 'demo-cat-health' },
+    });
+    expect(one['updateTransaction']['categoryId']).toBe('demo-cat-health');
+    expect(
+      call(b, 'BulkCategorize', { ids: [id], categoryId: null })[
+        'bulkCategorize'
+      ],
+    ).toBe(1);
+    expect(
+      page(b, { first: 1 }).transactions.edges[0]!.node['categoryId'],
+    ).toBeNull();
+    expect(() =>
+      call(b, 'UpdateTransaction', { id: 'nope', input: {} }),
+    ).toThrow();
+  });
+});
+
+describe('demo backend: settings state', () => {
+  it('creates, updates and deletes accounts; an account with transactions is protected', () => {
+    const b = make();
+    const created = call(b, 'CreateAccount', {
+      input: { name: 'Cash', type: 'cash', currency: 'ILS' },
+    })['createAccount'];
+    expect(call(b, 'Accounts')['accounts']).toHaveLength(3);
+    call(b, 'UpdateAccount', { id: created.id, input: { name: 'Wallet' } });
+    expect(call(b, 'Accounts')['accounts'].at(-1).name).toBe('Wallet');
+    expect(call(b, 'DeleteAccount', { id: created.id })['deleteAccount']).toBe(
+      true,
+    );
+    expect(() => call(b, 'DeleteAccount', { id: 'demo-acc-card' })).toThrow(
+      'ACCOUNT_IN_USE',
+    );
+  });
+
+  it('manages custom categories but locks the system ones', () => {
+    const b = make();
+    const c = call(b, 'CreateCategory', {
+      input: { name: 'Pets', kind: 'expense', color: '#112233' },
+    })['createCategory'];
+    expect(c.systemKey).toBeNull();
+    call(b, 'UpdateCategory', { id: c.id, input: { name: 'Pet care' } });
+    expect(
+      call(b, 'Categories')['categories'].find((x: Any) => x.id === c.id).name,
+    ).toBe('Pet care');
+    expect(call(b, 'DeleteCategory', { id: c.id })['deleteCategory']).toBe(
+      true,
+    );
+    expect(() => call(b, 'DeleteCategory', { id: 'demo-cat-housing' })).toThrow(
+      'CATEGORY_SYSTEM_LOCKED',
+    );
+    expect(() =>
+      call(b, 'UpdateCategory', { id: 'demo-cat-housing', input: {} }),
+    ).toThrow('CATEGORY_SYSTEM_LOCKED');
+  });
+
+  it('manages rules, and remembers a budget that was set', () => {
+    const b = make();
+    const r = call(b, 'CreateRule', {
+      input: {
+        match: 'contains',
+        pattern: 'x',
+        categoryId: 'demo-cat-dining',
+        priority: 1,
+      },
+    })['createRule'];
+    call(b, 'UpdateRule', { id: r.id, input: { priority: 5 } });
+    expect(
+      call(b, 'Rules')['rules'].find((x: Any) => x.id === r.id).priority,
+    ).toBe(5);
+    call(b, 'DeleteRule', { id: r.id });
+    expect(call(b, 'Rules')['rules']).toHaveLength(1);
+
+    const line = call(b, 'Budgets', { month: '2026-12' })['budgets'][0];
+    call(b, 'SetBudget', {
+      input: { categoryId: line.categoryId, month: '2026-12', planned: 1234 },
+    });
+    const after = call(b, 'Budgets', { month: '2026-12' })['budgets'][0];
+    expect(after.planned).toBe(1234);
+    expect(after.remaining).toBe(Math.round((1234 - line.actual) * 100) / 100);
+  });
+
+  it('household: one member, an invite token, and accepting', () => {
+    const b = make();
+    expect(call(b, 'Household')['household'].members).toHaveLength(1);
+    expect(call(b, 'InviteMember')['inviteMember'].token).toMatch(
+      /^demo-invite-/,
+    );
+    expect(call(b, 'AcceptInvite', { token: 't' })['acceptInvite'].id).toBe(
+      'demo-household',
+    );
+  });
+});
+
+describe('parseCsv', () => {
+  it('reads date,description,amount and reports bad rows with their file row number', () => {
+    const { rows, errors } = parseCsv(
+      'Date,Description,Amount\n2026-12-01,Fake A,-10.5\nnot-a-date,Fake B,1\n2026-12-02,,5\n2026-12-03,Fake C,abc\n',
+    );
+    expect(rows).toEqual([
+      { date: '2026-12-01', description: 'Fake A', amount: -10.5 },
+    ]);
+    expect(errors).toEqual([
+      { row: 3, code: 'ROW_INVALID_DATE' },
+      { row: 4, code: 'ROW_MISSING_DESCRIPTION' },
+      { row: 5, code: 'ROW_INVALID_AMOUNT' },
+    ]);
+  });
+});
+
+describe('demo backend: imports', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const csv = (body: string) =>
+    new File([`Date,Description,Amount\n${body}`], 'fake.csv', {
+      type: 'text/csv',
+    });
+
+  it('simulates progress events, inserts rows, then reports duplicates on a re-upload and rolls back', async () => {
+    const b = make();
+    const events: string[] = [];
+    const changed = vi.fn();
+    b.subscribe('ImportProgress', (e) => events.push(e['event'] as string));
+    b.subscribe('TransactionsChanged', changed);
+    const file = csv(
+      '2026-12-05,Fake Import A,-5\n2026-12-06,Fake Import B,-6\nbad,Fake C,1\n',
+    );
+
+    const { id } = await b.upload({ file, accountId: 'demo-acc-checking' });
+    expect(call(b, 'ImportJobs')['importJobs'][0].status).toBe('queued');
+    await vi.advanceTimersByTimeAsync(40);
+    expect(events).toEqual(['started', 'progress', 'completed']);
+    expect(changed).toHaveBeenCalledOnce();
+    const job = call(b, 'ImportJobs')['importJobs'][0];
+    expect(job).toMatchObject({
+      id,
+      status: 'completed',
+      total: 3,
+      inserted: 2,
+      duplicates: 0,
+      failed: 1,
+    });
+    expect(job.errors).toEqual([{ row: 4, code: 'ROW_INVALID_DATE' }]);
+    expect(
+      page(b, { filter: { text: 'Fake Import' } }).transactions.edges,
+    ).toHaveLength(2);
+
+    await b.upload({ file, accountId: 'demo-acc-checking' });
+    await vi.advanceTimersByTimeAsync(40);
+    expect(call(b, 'ImportJobs')['importJobs'][0]).toMatchObject({
+      inserted: 0,
+      duplicates: 2,
+    });
+
+    call(b, 'RollbackImport', { id });
+    expect(call(b, 'ImportJobs')['importJobs'][1].rolledBack).toBe(true);
+    expect(
+      page(b, { filter: { text: 'Fake Import' } }).transactions.edges,
+    ).toHaveLength(0);
+  });
+
+  it('unsubscribing stops delivery', async () => {
+    const b = make();
+    const got = vi.fn();
+    const off = b.subscribe('ImportProgress', got);
+    off();
+    await b.upload({ file: csv(''), accountId: 'demo-acc-card' });
+    await vi.advanceTimersByTimeAsync(40);
+    expect(got).not.toHaveBeenCalled();
+  });
+});

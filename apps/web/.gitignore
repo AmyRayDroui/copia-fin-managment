@@ -1,0 +1,5 @@
+# Next.js build output and generated typings (the root .gitignore is kept as the user's)
+.next
+next-env.d.ts
+.env*.local
+*.tsbuildinfo

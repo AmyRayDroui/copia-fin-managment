@@ -1,0 +1,33 @@
+query Accounts {
+  accounts {
+    id
+    name
+    type
+    currency
+    importSource
+  }
+}
+
+mutation CreateAccount($input: CreateAccountInput!) {
+  createAccount(input: $input) {
+    id
+    name
+    type
+    currency
+    importSource
+  }
+}
+
+mutation UpdateAccount($id: ID!, $input: UpdateAccountInput!) {
+  updateAccount(id: $id, input: $input) {
+    id
+    name
+    type
+    currency
+    importSource
+  }
+}
+
+mutation DeleteAccount($id: ID!) {
+  deleteAccount(id: $id)
+}

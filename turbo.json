@@ -31,6 +31,26 @@
     },
     "@hl/db#typecheck": {
       "dependsOn": ["^build", "generate"]
+    },
+    "@hl/graphql#generate": {
+      "outputs": ["src/generated/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/api/schema.gql",
+        "$TURBO_ROOT$/packages/domains/*/src/client/**/*.graphql"
+      ]
+    },
+    "@hl/graphql#build": {
+      "dependsOn": ["^build", "generate"],
+      "outputs": ["dist/**"]
+    },
+    "@hl/graphql#typecheck": {
+      "dependsOn": ["^build", "generate"]
+    },
+    "@hl/web#build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**"],
+      "env": ["NEXT_PUBLIC_*", "CLERK_*"]
     }
   }
 }

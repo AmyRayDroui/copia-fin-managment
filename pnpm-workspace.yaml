@@ -4,10 +4,16 @@ packages:
   - packages/domains/*
   - packages/*
 allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
   '@apollo/protobufjs': true
   '@prisma/engines': true
   prisma: true
   cpu-features: false
   protobufjs: false
   ssh2: false
+minimumReleaseAgeExclude:
+  - '@clerk/backend@3.39.1'
+  - '@clerk/shared@4.54.0'
+  - '@clerk/testing@2.3.20'
 nodeLinker: hoisted

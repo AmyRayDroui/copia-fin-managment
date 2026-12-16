@@ -17,7 +17,8 @@
     "boundaries:selftest": "node scripts/boundaries-selftest.mjs",
     "db:seed": "turbo run build --filter=@hl/api && pnpm --filter @hl/api seed",
     "format": "prettier --write .",
-    "i18n:check": "tsc -p packages/kernel/i18n && node packages/kernel/i18n/dist/server/cli.js packages/domains"
+    "i18n:check": "tsc -p packages/kernel/i18n && node packages/kernel/i18n/dist/server/cli.js packages/domains",
+    "e2e": "pnpm --filter @hl/web e2e"
   },
   "devDependencies": {
     "@hl/config": "workspace:*",
