@@ -1,0 +1,53 @@
+import type { TransactionsQueryVariables } from '@hl/ledger/client';
+
+export interface LedgerFilters {
+  /** `YYYY-MM-DD`, inclusive; empty = unbounded. */
+  from: string;
+  to: string;
+  accountId: string;
+  categoryId: string;
+  text: string;
+}
+
+export const EMPTY_FILTERS: LedgerFilters = {
+  from: '',
+  to: '',
+  accountId: '',
+  categoryId: '',
+  text: '',
+};
+
+export const PAGE_SIZE = 50;
+
+export const hasFilters = (f: LedgerFilters) =>
+  Object.values(f).some((v) => v.trim() !== '');
+
+/** The date range is contradictory (from after to); the API would return nothing, so say so. */
+export const invalidRange = (f: LedgerFilters) =>
+  f.from !== '' && f.to !== '' && f.from > f.to;
+
+/** UI state -> the query's `filter` (empty fields are left out; text is trimmed). */
+export function toFilter(
+  f: LedgerFilters,
+): TransactionsQueryVariables['filter'] {
+  const text = f.text.trim();
+  const filter = {
+    ...(f.from ? { from: f.from } : {}),
+    ...(f.to ? { to: f.to } : {}),
+    ...(f.accountId ? { accountId: f.accountId } : {}),
+    ...(f.categoryId ? { categoryId: f.categoryId } : {}),
+    ...(text ? { text } : {}),
+  };
+  return Object.keys(filter).length ? filter : undefined;
+}
+
+export function toVariables(
+  f: LedgerFilters,
+  after?: string | null,
+): TransactionsQueryVariables {
+  return {
+    filter: toFilter(f),
+    first: PAGE_SIZE,
+    ...(after ? { after } : {}),
+  };
+}

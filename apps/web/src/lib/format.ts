@@ -64,3 +64,38 @@ export function recentMonths(now: Date, count: number): string[] {
     shiftMonth(last, i + 1 - count),
   );
 }
+
+/** An exact signed amount for ledger rows: cents shown, minus sign kept (unlike the dashboard's whole units). */
+export function formatAmount(
+  value: number,
+  locale: Locale,
+  currency = DEFAULT_CURRENCY,
+): string {
+  return new Intl.NumberFormat(intlTag(locale), {
+    style: 'currency',
+    currency,
+  }).format(value);
+}
+
+/** `YYYY-MM-DD` (or an ISO timestamp) -> "16 Dec 2026", the calendar day as stored, whatever the timezone. */
+export function formatDay(day: string, locale: Locale): string {
+  const [y, m, d] = day.slice(0, 10).split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  return new Intl.DateTimeFormat(intlTag(locale), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(Date.UTC(y, m - 1, d));
+}
+
+/** An ISO timestamp -> a short date and time in the user's timezone. */
+export function formatDateTime(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(intlTag(locale), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(iso));
+}

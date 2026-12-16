@@ -9,12 +9,65 @@
     "IMPORT_UNKNOWN_SOURCE": "מקור הייבוא אינו נתמך.",
     "IMPORT_RATE_LIMITED": "יותר מדי העלאות. נסו שוב בעוד דקה.",
     "IMPORT_QUEUE_UNAVAILABLE": "הייבוא אינו זמין זמנית. נסו שוב מאוחר יותר.",
-    "IMPORT_PROCESSING_FAILED": "לא ניתן היה לעבד את הקובץ."
+    "IMPORT_PROCESSING_FAILED": "לא ניתן היה לעבד את הקובץ.",
+    "NETWORK": "אין חיבור לשרת. בדקו את החיבור ונסו שוב.",
+    "UPLOAD_FAILED": "ההעלאה נכשלה. נסו שוב."
   },
   "rowErrors": {
     "ROW_INVALID_DATE": "התאריך חסר או אינו תקין.",
     "ROW_INVALID_AMOUNT": "הסכום חסר או אינו מספר תקין.",
     "ROW_MISSING_DESCRIPTION": "התיאור חסר.",
-    "ROW_UNSUPPORTED_CURRENCY": "החיוב אינו בשקלים (₪); ניתן לייבא רק סכומים בשקלים."
+    "ROW_UNSUPPORTED_CURRENCY": "החיוב אינו בשקלים (₪); ניתן לייבא רק סכומים בשקלים.",
+    "UNKNOWN": "אי אפשר לקרוא את השורה הזו."
+  },
+  "title": "ייבוא",
+  "sources": {
+    "auto": "זיהוי אוטומטי",
+    "max": "כרטיס אשראי מקס",
+    "generic": "קובץ כללי מבנק / כרטיס"
+  },
+  "status": {
+    "queued": "בתור",
+    "processing": "בעיבוד",
+    "completed": "הושלם",
+    "failed": "נכשל",
+    "rolledBack": "בוטל"
+  },
+  "upload": {
+    "title": "העלאת דף חשבון",
+    "account": "חשבון",
+    "source": "פורמט",
+    "drop": "גררו לכאן דף חשבון, או",
+    "choose": "בחירת קובץ",
+    "limits": "קבצי {types}, עד {size} MB",
+    "submit": "העלאה",
+    "uploading": "מעלה…",
+    "sent": "הקובץ הועלה. העיבוד התחיל, וההתקדמות מופיעה למטה.",
+    "noAccounts": "יש להוסיף חשבון לפני ייבוא דף חשבון.",
+    "addAccount": "הוספת חשבון"
+  },
+  "history": {
+    "title": "היסטוריית ייבואים",
+    "empty": "אין עדיין ייבואים.",
+    "progress": "התקדמות הייבוא",
+    "counts": "{total} שורות: {inserted} נוספו, {duplicates} כבר קיימות, {failed} נכשלו",
+    "showErrors": "{count, plural, one {הצגת השורה שנכשלה} other {הצגת # שורות שנכשלו}}",
+    "hideErrors": "הסתרת שגיאות",
+    "rollback": "ביטול ייבוא"
+  },
+  "report": {
+    "caption": "שורות שלא ניתן היה לייבא",
+    "row": "שורה",
+    "reason": "הבעיה",
+    "more": "{count, plural, one {עוד שורה אחת שנכשלה אינה מוצגת.} other {עוד # שורות שנכשלו אינן מוצגות.}}"
+  },
+  "rollback": {
+    "title": "לבטל את הייבוא?",
+    "message": "{count, plural, one {התנועה שנוספה בייבוא הזה תוסר.} other {# התנועות שנוספו בייבוא הזה יוסרו.}} אי אפשר לשחזר.",
+    "confirm": "ביטול ייבוא"
+  },
+  "toast": {
+    "completed": "הייבוא הסתיים: {inserted} נוספו, {duplicates} כבר קיימות, {failed} נכשלו.",
+    "failed": "הייבוא נכשל. {reason}"
   }
 }

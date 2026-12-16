@@ -1,15 +1,10 @@
-import {
-  ApolloClient,
-  ApolloLink,
-  HttpLink,
-  InMemoryCache,
-  split,
-} from '@apollo/client';
+import { ApolloClient, ApolloLink, HttpLink, split } from '@apollo/client';
 import { SetContextLink } from '@apollo/client/link/context';
 import { GraphQLWsLink } from '@apollo/client/link/subscriptions';
 import { getMainDefinition } from '@apollo/client/utilities';
 import type { DocumentNode } from 'graphql';
 import { createClient } from 'graphql-ws';
+import { createCache } from './cache';
 
 /** Where the Clerk session token comes from (`null` when signed out). */
 export type GetToken = () => Promise<string | null>;
@@ -38,11 +33,25 @@ export function isSubscription(query: DocumentNode): boolean {
   );
 }
 
+/**
+ * graphql-ws fires `connected` for the first connection and again after every automatic reconnect.
+ * Events published while the socket was down are lost, so a reconnect must refetch what they cover.
+ */
+export function reconnectTracker(onReconnect: (() => void) | undefined) {
+  let connectedBefore = false;
+  return () => {
+    if (connectedBefore) onReconnect?.();
+    connectedBefore = true;
+  };
+}
+
 export interface CreateClientOptions {
   apiUrl?: string | undefined;
   getToken: GetToken;
   /** Replaces the network entirely (tests and the dev-only demo mode). */
   link?: ApolloLink;
+  /** Called when the subscription socket is re-established after a drop. */
+  onReconnect?: () => void;
 }
 
 /**
@@ -67,10 +76,14 @@ export function createApolloClient(options: CreateClientOptions) {
               createClient({
                 url: ws,
                 connectionParams: () => authorization(getToken),
+                // Keep trying (exponential backoff is graphql-ws's default); the token is
+                // re-read by `connectionParams` on every attempt, so an expired one is renewed.
+                retryAttempts: Infinity,
+                on: { connected: reconnectTracker(options.onReconnect) },
               }),
             ),
             httpChain,
           );
   }
-  return new ApolloClient({ link, cache: new InMemoryCache() });
+  return new ApolloClient({ link, cache: createCache() });
 }

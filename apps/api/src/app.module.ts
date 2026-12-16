@@ -26,7 +26,18 @@ import { messagingModule } from './messaging.module.js';
     LoggerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
-        pinoHttp: { level: config.get('LOG_LEVEL', { infer: true }) },
+        pinoHttp: {
+          level: config.get('LOG_LEVEL', { infer: true }),
+          // Never log credentials: session tokens ride in the Authorization and Cookie headers.
+          redact: {
+            paths: [
+              'req.headers.authorization',
+              'req.headers.cookie',
+              'res.headers["set-cookie"]',
+            ],
+            censor: '[redacted]',
+          },
+        },
       }),
     }),
     messagingModule,

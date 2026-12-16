@@ -2,5 +2,24 @@
   "errors": {
     "RULE_NOT_FOUND": "הכלל אינו קיים.",
     "INVALID_RULE": "פרטי הכלל אינם תקינים."
+  },
+  "rules": {
+    "title": "כללים",
+    "intro": "כלל מציב תנועות תואמות בקטגוריה בזמן הייבוא. המספר הנמוך ביותר רץ ראשון.",
+    "add": "הוספת כלל",
+    "empty": "אין עדיין כללים.",
+    "newTitle": "כלל חדש",
+    "editTitle": "עריכת כלל",
+    "match": "סוג התאמה",
+    "contains": "מכיל",
+    "regex": "ביטוי רגולרי",
+    "pattern": "טקסט להתאמה",
+    "category": "קטגוריה",
+    "priority": "עדיפות",
+    "priorityHint": "מספר שלם; הנמוך רץ ראשון.",
+    "moveUp": "הקדמת {name}",
+    "moveDown": "דחיית {name}",
+    "deleteTitle": "מחיקת כלל",
+    "deleteMessage": "למחוק את הכלל “{name}”?"
   }
 }

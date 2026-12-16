@@ -20,5 +20,56 @@
     "entertainment": "בילויים",
     "shopping": "קניות",
     "uncategorized": "ללא קטגוריה"
+  },
+  "transactions": {
+    "title": "תנועות",
+    "caption": "תנועות, מהחדשה לישנה",
+    "date": "תאריך",
+    "description": "תיאור",
+    "account": "חשבון",
+    "category": "קטגוריה",
+    "amount": "סכום",
+    "selectAll": "בחירת כל התנועות שנטענו",
+    "selectRow": "בחירת {description}",
+    "categoryFor": "קטגוריה עבור {description}",
+    "empty": "אין עדיין תנועות. ייבאו דף חשבון כדי להתחיל.",
+    "noMatch": "אין תנועות שמתאימות למסננים.",
+    "loaded": "{count, plural, one {נטענה תנועה #} other {נטענו # תנועות}}",
+    "loadMore": "טעינת עוד"
+  },
+  "filters": {
+    "label": "סינון תנועות",
+    "text": "חיפוש",
+    "textPlaceholder": "בית עסק או תיאור",
+    "from": "מתאריך",
+    "to": "עד תאריך",
+    "account": "חשבון",
+    "anyAccount": "כל החשבונות",
+    "category": "קטגוריה",
+    "anyCategory": "כל הקטגוריות",
+    "clear": "ניקוי מסננים",
+    "badRange": "תאריך ההתחלה מאוחר מתאריך הסיום."
+  },
+  "bulk": {
+    "label": "פעולות על מספר תנועות",
+    "selected": "{count, plural, one {נבחרה #} other {נבחרו #}}",
+    "category": "קטגוריה לתנועות שנבחרו",
+    "choose": "בחירת קטגוריה…",
+    "apply": "החלה",
+    "clear": "ניקוי בחירה"
+  },
+  "manage": {
+    "title": "קטגוריות",
+    "add": "הוספת קטגוריה",
+    "newTitle": "קטגוריה חדשה",
+    "editTitle": "עריכת קטגוריה",
+    "name": "שם",
+    "kind": "סוג",
+    "expense": "הוצאה",
+    "income": "הכנסה",
+    "color": "צבע",
+    "builtIn": "מובנית",
+    "deleteTitle": "מחיקת קטגוריה",
+    "deleteMessage": "למחוק את “{name}”? התנועות שלה יהפכו לבלי קטגוריה."
   }
 }

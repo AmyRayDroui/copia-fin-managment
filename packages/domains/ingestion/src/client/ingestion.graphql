@@ -1,0 +1,41 @@
+query ImportJobs {
+  importJobs {
+    id
+    accountId
+    source
+    status
+    total
+    inserted
+    duplicates
+    failed
+    errors {
+      row
+      code
+    }
+    error
+    createdAt
+    startedAt
+    finishedAt
+    rolledBack
+  }
+}
+
+mutation RollbackImport($id: ID!) {
+  rollbackImport(id: $id) {
+    id
+    status
+    rolledBack
+  }
+}
+
+subscription ImportProgress {
+  importProgress {
+    importJobId
+    event
+    total
+    inserted
+    duplicates
+    failed
+    error
+  }
+}

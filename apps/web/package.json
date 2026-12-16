@@ -9,16 +9,20 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@apollo/client": "^4.3.11",
     "@clerk/localizations": "^4.29.5",
     "@clerk/nextjs": "^7.15.0",
+    "@hl/accounts": "workspace:*",
     "@hl/budgeting": "workspace:*",
+    "@hl/categorization": "workspace:*",
     "@hl/graphql": "workspace:*",
     "@hl/i18n": "workspace:*",
     "@hl/identity": "workspace:*",
+    "@hl/ingestion": "workspace:*",
     "@hl/insights": "workspace:*",
     "@hl/ledger": "workspace:*",
     "@next/env": "^16.5.1",
@@ -32,7 +36,9 @@
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
+    "@clerk/testing": "^2.3.20",
     "@hl/config": "workspace:*",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",

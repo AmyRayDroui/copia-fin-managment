@@ -1,6 +1,10 @@
 {
-  "app": { "name": "HomeLedger" },
-  "language": { "label": "שפה" },
+  "app": {
+    "name": "HomeLedger"
+  },
+  "language": {
+    "label": "שפה"
+  },
   "theme": {
     "label": "ערכת נושא",
     "light": "בהיר",
@@ -11,5 +15,32 @@
     "loading": "טוען…",
     "retry": "נסו שוב",
     "error": "משהו השתבש. נסו שוב."
+  },
+  "nav": {
+    "label": "עמודים",
+    "dashboard": "לוח בקרה",
+    "transactions": "תנועות",
+    "import": "ייבוא",
+    "settings": "הגדרות"
+  },
+  "action": {
+    "cancel": "ביטול",
+    "save": "שמירה",
+    "edit": "עריכה",
+    "delete": "מחיקה",
+    "dismiss": "סגירה",
+    "editNamed": "עריכת {name}",
+    "deleteNamed": "מחיקת {name}"
+  },
+  "settings": {
+    "title": "הגדרות",
+    "sections": "אזורי הגדרות",
+    "accounts": "חשבונות",
+    "categories": "קטגוריות",
+    "rules": "כללים",
+    "budgets": "תקציבים",
+    "household": "משק בית",
+    "language": "שפה",
+    "languageHint": "השפה נשמרת במכשיר הזה ובפרופיל שלך."
   }
 }

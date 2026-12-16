@@ -6,6 +6,7 @@ const expected = [
   'domain-dag-accounts',
   'no-circular',
   'client-imports-no-server',
+  'web-imports-no-server',
   'no-deep-imports',
   'not-to-unresolvable',
 ];

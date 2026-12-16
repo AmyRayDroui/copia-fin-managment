@@ -18,3 +18,9 @@ query MonthSummary($month: String!) {
     }
   }
 }
+
+subscription SummaryChanged {
+  summaryChanged {
+    changed
+  }
+}

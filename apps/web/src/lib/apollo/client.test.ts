@@ -7,6 +7,7 @@ import {
   DEFAULT_API_URL,
   graphqlEndpoints,
   isSubscription,
+  reconnectTracker,
 } from './client';
 
 describe('graphqlEndpoints', () => {
@@ -99,5 +100,18 @@ describe('createApolloClient', () => {
     ];
     expect(new Headers(init.headers).has('authorization')).toBe(false);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('reconnectTracker', () => {
+  it('ignores the first connection and reports every later one', () => {
+    const onReconnect = vi.fn();
+    const connected = reconnectTracker(onReconnect);
+    connected();
+    expect(onReconnect).not.toHaveBeenCalled();
+    connected();
+    connected();
+    expect(onReconnect).toHaveBeenCalledTimes(2);
+    expect(() => reconnectTracker(undefined)()).not.toThrow();
   });
 });

@@ -46,6 +46,11 @@
     },
     "@hl/graphql#typecheck": {
       "dependsOn": ["^build", "generate"]
+    },
+    "@hl/web#build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**"],
+      "env": ["NEXT_PUBLIC_*", "CLERK_*"]
     }
   }
 }

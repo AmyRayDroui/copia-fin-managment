@@ -1,6 +1,11 @@
 import { ApolloLink } from '@apollo/client';
 import { Observable } from 'rxjs';
 import {
+  createDemoBackend,
+  SUBSCRIPTION_FIELDS,
+  type DemoBackend,
+} from './backend';
+import {
   DEMO_CATEGORIES,
   demoBudgets,
   demoMe,
@@ -44,13 +49,31 @@ export function resolveDemo(
   }
 }
 
-/** DEV/TEST ONLY: a terminating link that stands in for the API (see README "Demo mode"). */
-export function createDemoLink(latencyMs = 250): ApolloLink {
-  return new ApolloLink(
-    (operation) =>
-      new Observable((subscriber) => {
-        const data = resolveDemo(operation.operationName, operation.variables);
-        const timer = setTimeout(() => {
+/**
+ * DEV/TEST ONLY: a terminating link that stands in for the API (see README "Demo mode").
+ * Stateful operations (ledger, imports, settings) and subscriptions come from the backend.
+ */
+export function createDemoLink(
+  latencyMs = 250,
+  backend: DemoBackend = createDemoBackend(),
+): ApolloLink {
+  return new ApolloLink((operation) => {
+    const name = operation.operationName ?? '';
+    const field = SUBSCRIPTION_FIELDS[name];
+    if (field)
+      return new Observable((subscriber) =>
+        backend.subscribe(name, (payload) =>
+          subscriber.next({ data: { [field]: payload } }),
+        ),
+      );
+    return new Observable((subscriber) => {
+      const timer = setTimeout(() => {
+        try {
+          const data = backend.resolve(
+            operation.operationName,
+            operation.variables,
+            resolveDemo,
+          );
           if (data === undefined) {
             subscriber.error(
               new Error(`Demo mode has no data for ${operation.operationName}`),
@@ -59,8 +82,17 @@ export function createDemoLink(latencyMs = 250): ApolloLink {
             subscriber.next({ data });
             subscriber.complete();
           }
-        }, latencyMs);
-        return () => clearTimeout(timer);
-      }),
-  );
+        } catch (error) {
+          // An API-style error, so the UI's code -> message mapping is exercised too.
+          const code = (error as { code?: string }).code;
+          if (!code) throw error;
+          subscriber.next({
+            errors: [{ message: code, extensions: { code } }],
+          });
+          subscriber.complete();
+        }
+      }, latencyMs);
+      return () => clearTimeout(timer);
+    });
+  });
 }

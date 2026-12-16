@@ -25,6 +25,18 @@ describe('errorCode', () => {
   });
 });
 
+describe('errorCode of the web’s own errors', () => {
+  it('reads a string `code` property (a failed upload), nothing else', () => {
+    expect(
+      errorCode(Object.assign(new Error('x'), { code: 'IMPORT_FILE_TYPE' })),
+    ).toBe('IMPORT_FILE_TYPE');
+    expect(
+      errorCode(Object.assign(new Error('x'), { code: 7 })),
+    ).toBeUndefined();
+    expect(errorCode(null)).toBeUndefined();
+  });
+});
+
 describe('errorMessageKey', () => {
   const has = (k: string) => k === 'budgeting.errors.INVALID_MONTH';
   it('finds the owning domain namespace', () => {

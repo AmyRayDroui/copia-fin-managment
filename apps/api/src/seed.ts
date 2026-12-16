@@ -17,16 +17,19 @@ if (process.env['NODE_ENV'] === 'production')
 const url = process.env['DATABASE_URL'];
 if (!url) throw new Error('DATABASE_URL is not set');
 
+// Optional: seed into an existing user's household (e.g. your own dev sign-in) instead of the fake demo user.
+const clerkUserId = process.env['SEED_CLERK_USER_ID'] ?? DEMO_CLERK_USER_ID;
+
 const db = createPrismaClient(url);
 try {
   const user =
     (await db.user.findUnique({
-      where: { clerkUserId: DEMO_CLERK_USER_ID },
+      where: { clerkUserId },
       select: { id: true, memberships: { select: { householdId: true } } },
     })) ??
     (await db.user.create({
       data: {
-        clerkUserId: DEMO_CLERK_USER_ID,
+        clerkUserId,
         memberships: { create: { role: 'owner', household: { create: {} } } },
       },
       select: { id: true, memberships: { select: { householdId: true } } },
@@ -91,7 +94,7 @@ try {
     `Seeded FAKE demo household ${householdId}: ${inserted} new of ${rows.length} transactions.`,
   );
   console.log(
-    `Sign in as it with the dev fake auth provider, sub = ${DEMO_CLERK_USER_ID}`,
+    `Sign in as it with the dev fake auth provider, sub = ${clerkUserId}`,
   );
 } finally {
   await db.$disconnect();

@@ -9,12 +9,65 @@
     "IMPORT_UNKNOWN_SOURCE": "This import source is not supported.",
     "IMPORT_RATE_LIMITED": "Too many uploads. Please try again in a minute.",
     "IMPORT_QUEUE_UNAVAILABLE": "Imports are temporarily unavailable. Please try again later.",
-    "IMPORT_PROCESSING_FAILED": "The file could not be processed."
+    "IMPORT_PROCESSING_FAILED": "The file could not be processed.",
+    "NETWORK": "Could not reach the server. Check your connection and try again.",
+    "UPLOAD_FAILED": "The upload failed. Please try again."
   },
   "rowErrors": {
     "ROW_INVALID_DATE": "The date is missing or not valid.",
     "ROW_INVALID_AMOUNT": "The amount is missing or not a valid number.",
     "ROW_MISSING_DESCRIPTION": "The description is missing.",
-    "ROW_UNSUPPORTED_CURRENCY": "The charge is not in shekels (₪); only shekel amounts can be imported."
+    "ROW_UNSUPPORTED_CURRENCY": "The charge is not in shekels (₪); only shekel amounts can be imported.",
+    "UNKNOWN": "This row could not be read."
+  },
+  "title": "Import",
+  "sources": {
+    "auto": "Detect automatically",
+    "max": "Max credit card",
+    "generic": "Generic bank / card export"
+  },
+  "status": {
+    "queued": "Queued",
+    "processing": "Processing",
+    "completed": "Completed",
+    "failed": "Failed",
+    "rolledBack": "Rolled back"
+  },
+  "upload": {
+    "title": "Upload a statement",
+    "account": "Account",
+    "source": "Format",
+    "drop": "Drag a statement here, or",
+    "choose": "Choose a file",
+    "limits": "{types} files, up to {size} MB",
+    "submit": "Upload",
+    "uploading": "Uploading…",
+    "sent": "Uploaded. Processing has started; progress appears below.",
+    "noAccounts": "Add an account before importing a statement.",
+    "addAccount": "Add an account"
+  },
+  "history": {
+    "title": "Import history",
+    "empty": "No imports yet.",
+    "progress": "Import progress",
+    "counts": "{total} rows: {inserted} added, {duplicates} already there, {failed} failed",
+    "showErrors": "{count, plural, one {Show the failed row} other {Show # failed rows}}",
+    "hideErrors": "Hide errors",
+    "rollback": "Roll back"
+  },
+  "report": {
+    "caption": "Rows that could not be imported",
+    "row": "Row",
+    "reason": "Problem",
+    "more": "{count, plural, one {# more failed row is not listed.} other {# more failed rows are not listed.}}"
+  },
+  "rollback": {
+    "title": "Roll back this import?",
+    "message": "{count, plural, one {The # transaction added by this import will be removed.} other {The # transactions added by this import will be removed.}} This cannot be undone.",
+    "confirm": "Roll back"
+  },
+  "toast": {
+    "completed": "Import finished: {inserted} added, {duplicates} already there, {failed} failed.",
+    "failed": "Import failed. {reason}"
   }
 }

@@ -1,3 +1,5 @@
 schema.gql
 pnpm-lock.yaml
 packages/graphql/src/generated
+.next
+next-env.d.ts

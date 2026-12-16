@@ -8,5 +8,13 @@
     "left": "{amount} left · {planned} budget",
     "over": "{amount} over · {planned} budget",
     "none": "No budget set"
+  },
+  "settings": {
+    "title": "Budgets",
+    "intro": "The amount you plan to spend per category in the chosen month.",
+    "month": "Month",
+    "none": "No budget",
+    "spent": "Spent so far: {amount}",
+    "saved": "Saved"
   }
 }

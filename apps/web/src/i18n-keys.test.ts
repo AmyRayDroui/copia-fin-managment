@@ -1,4 +1,5 @@
 import { findMissingKeys } from '@hl/i18n/server';
+import { ROW_ERROR } from '@hl/ingestion';
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -58,6 +59,34 @@ describe('i18n catalogs used by the web app', () => {
       ...['income', 'expense', 'net'].map((k) => `insights.dashboard.${k}`),
       ...['left', 'over'].map((k) => `budgeting.dashboard.${k}`),
       ...['light', 'dark', 'system'].map((k) => `common.theme.${k}`),
+      ...['dashboard', 'transactions', 'import', 'settings'].map(
+        (k) => `common.nav.${k}`,
+      ),
+      ...[
+        'accounts',
+        'categories',
+        'rules',
+        'budgets',
+        'household',
+        'language',
+      ].map((k) => `common.settings.${k}`),
+      ...['bank', 'card', 'cash'].map((k) => `accounts.types.${k}`),
+      ...['contains', 'regex'].map((k) => `categorization.rules.${k}`),
+      ...['max', 'generic'].map((k) => `ingestion.sources.${k}`),
+      ...['queued', 'processing', 'completed', 'failed', 'rolledBack'].map(
+        (k) => `ingestion.status.${k}`,
+      ),
+      ...['expense', 'income'].map((k) => `ledger.manage.${k}`),
+      ...['owner', 'member'].map((k) => `identity.household.roles.${k}`),
+      // Every row-error and upload-error code the server can send has a message.
+      ...Object.values(ROW_ERROR).map((k) => `ingestion.rowErrors.${k}`),
+      ...[
+        'NETWORK',
+        'UPLOAD_FAILED',
+        'IMPORT_FILE_TYPE',
+        'IMPORT_FILE_TOO_LARGE',
+        'IMPORT_FILE_REQUIRED',
+      ].map((k) => `ingestion.errors.${k}`),
     ];
     for (const key of keys) {
       const [ns, ...rest] = key.split('.');

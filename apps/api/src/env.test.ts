@@ -114,6 +114,10 @@ describe('validateEnv', () => {
       CLERK_AUDIENCE: undefined,
     });
     expect(validateEnv({ AUTH_PROVIDER: '' }).AUTH_PROVIDER).toBeUndefined();
+    expect(
+      validateEnv({ CORS_ORIGINS: 'http://a.test, http://b.test' }),
+    ).toMatchObject({ CORS_ORIGINS: ['http://a.test', 'http://b.test'] });
+    expect(validateEnv({ CORS_ORIGINS: '' }).CORS_ORIGINS).toBeUndefined();
     expect(() => validateEnv({ AUTH_PROVIDER: 'okta' })).toThrow(
       /AUTH_PROVIDER/,
     );

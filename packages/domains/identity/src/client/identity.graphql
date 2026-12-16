@@ -11,3 +11,27 @@ mutation UpdateLocale($locale: String!) {
     locale
   }
 }
+
+query Household {
+  household {
+    id
+    members {
+      id
+      userId
+      role
+    }
+  }
+}
+
+mutation InviteMember {
+  inviteMember {
+    token
+    expiresAt
+  }
+}
+
+mutation AcceptInvite($token: String!) {
+  acceptInvite(token: $token) {
+    id
+  }
+}

@@ -1,0 +1,33 @@
+query Rules {
+  rules {
+    id
+    match
+    pattern
+    categoryId
+    priority
+  }
+}
+
+mutation CreateRule($input: CreateRuleInput!) {
+  createRule(input: $input) {
+    id
+    match
+    pattern
+    categoryId
+    priority
+  }
+}
+
+mutation UpdateRule($id: ID!, $input: UpdateRuleInput!) {
+  updateRule(id: $id, input: $input) {
+    id
+    match
+    pattern
+    categoryId
+    priority
+  }
+}
+
+mutation DeleteRule($id: ID!) {
+  deleteRule(id: $id)
+}

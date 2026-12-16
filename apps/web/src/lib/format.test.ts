@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   currentMonth,
+  formatAmount,
+  formatDateTime,
+  formatDay,
   formatMoney,
   formatPercent,
   intlTag,
@@ -47,5 +50,24 @@ describe('month helpers', () => {
       '2026-01',
       '2026-02',
     ]);
+  });
+});
+
+describe('ledger formats', () => {
+  it('formatAmount keeps the cents and the sign', () => {
+    expect(formatAmount(-12.5, 'en')).toMatch(/12\.50/);
+    expect(formatAmount(-12.5, 'en')).toMatch(/-/);
+    expect(formatAmount(1234.5, 'he')).toMatch(/1,234\.50/);
+    expect(formatAmount(3, 'en', 'USD')).toMatch(/\$/);
+  });
+
+  it('formatDay shows the stored calendar day in both locales, ignoring a time part', () => {
+    expect(formatDay('2026-12-01', 'en')).toMatch(/1.*Dec.*2026/);
+    expect(formatDay('2026-12-01T23:30:00.000Z', 'en')).toMatch(/1.*Dec.*2026/);
+    expect(formatDay('2026-12-01', 'he')).toMatch(/2026/);
+  });
+
+  it('formatDateTime renders a timestamp', () => {
+    expect(formatDateTime('2026-12-01T10:00:00.000Z', 'en')).toMatch(/2026/);
   });
 });

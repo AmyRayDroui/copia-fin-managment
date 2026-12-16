@@ -36,6 +36,8 @@ const schema = z.object({
   CLERK_JWT_KEY: text,
   CLERK_AUTHORIZED_PARTIES: csv,
   CLERK_AUDIENCE: csv,
+  // Browser origins allowed to call the API cross-origin (the web app in dev). Unset = no CORS.
+  CORS_ORIGINS: csv,
 });
 
 export type Env = z.infer<typeof schema>;
