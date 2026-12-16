@@ -1,0 +1,15 @@
+{
+  "app": { "name": "HomeLedger" },
+  "language": { "label": "שפה" },
+  "theme": {
+    "label": "ערכת נושא",
+    "light": "בהיר",
+    "dark": "כהה",
+    "system": "מערכת"
+  },
+  "state": {
+    "loading": "טוען…",
+    "retry": "נסו שוב",
+    "error": "משהו השתבש. נסו שוב."
+  }
+}

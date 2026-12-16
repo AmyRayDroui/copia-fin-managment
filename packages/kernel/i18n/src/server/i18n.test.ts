@@ -188,3 +188,17 @@ describe('cli', () => {
     expect(err).toHaveBeenCalledWith(expect.stringContaining('he:a.k'));
   });
 });
+
+describe('extra (non-domain) namespaces', () => {
+  it('loads them next to the domains and checks them for parity too', () => {
+    const extra = mkdtempSync(join(tmpdir(), 'i18n-common-'));
+    writeFileSync(join(extra, 'en.json'), JSON.stringify({ ok: 'OK' }));
+    writeFileSync(join(extra, 'he.json'), JSON.stringify({}));
+    const catalogs = loadCatalogs(
+      fixture({ title: 'חשבונות', nested: { add: 'הוסף' } }),
+      { common: extra },
+    );
+    expect(catalogs.en.common).toEqual({ ok: 'OK' });
+    expect(findMissingKeys(catalogs)).toEqual(['he:common.ok']);
+  });
+});

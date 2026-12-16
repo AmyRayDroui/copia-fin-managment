@@ -37,6 +37,7 @@
   "dependencies": {
     "@hl/accounts": "workspace:*",
     "@hl/db": "workspace:*",
+    "@hl/graphql": "workspace:*",
     "@hl/messaging": "workspace:*",
     "@hl/money": "workspace:*",
     "@hl/realtime": "workspace:*",

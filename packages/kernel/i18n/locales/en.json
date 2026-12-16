@@ -1,0 +1,15 @@
+{
+  "app": { "name": "HomeLedger" },
+  "language": { "label": "Language" },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "state": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "error": "Something went wrong. Please try again."
+  }
+}

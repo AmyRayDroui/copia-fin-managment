@@ -1,0 +1,17 @@
+# Typed documents for every operation in the domains' client folders, checked against the API's
+# generated schema. Output is gitignored (like @hl/db's Prisma client) and produced by the turbo
+# `generate` task, so a clean checkout builds without committed generated code.
+schema: ../../apps/api/schema.gql
+documents: ../domains/*/src/client/**/*.graphql
+generates:
+  src/generated/graphql.ts:
+    plugins:
+      - typescript-operations
+      - typed-document-node
+    config:
+      useTypeImports: true
+      enumsAsTypes: true
+      skipTypename: true
+      scalars:
+        Money: number
+        DateTime: string

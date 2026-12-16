@@ -3,5 +3,10 @@
     "INVALID_MONTH": "החודש חייב להיות בפורמט YYYY-MM.",
     "INVALID_BUDGET": "סכום התקציב אינו תקין.",
     "CATEGORY_NOT_FOUND": "הקטגוריה אינה קיימת."
+  },
+  "dashboard": {
+    "left": "נותרו {amount} · תקציב {planned}",
+    "over": "חריגה של {amount} · תקציב {planned}",
+    "none": "לא הוגדר תקציב"
   }
 }

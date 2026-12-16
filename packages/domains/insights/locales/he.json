@@ -1,5 +1,20 @@
 {
   "errors": {
     "INVALID_MONTH": "החודש חייב להיות בפורמט YYYY-MM."
+  },
+  "dashboard": {
+    "title": "לאן הלך הכסף",
+    "income": "הכנסות",
+    "expense": "הוצאות",
+    "net": "נטו",
+    "trend": "מגמה ל־6 חודשים",
+    "donut": "טבעת",
+    "pie": "עוגה",
+    "shape": "צורת התרשים",
+    "month": "חודש",
+    "previousMonth": "חודש קודם",
+    "nextMonth": "חודש הבא",
+    "other": "אחר",
+    "empty": "לא נרשמו הוצאות בחודש הזה."
   }
 }

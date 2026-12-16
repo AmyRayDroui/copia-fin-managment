@@ -37,6 +37,7 @@
   "dependencies": {
     "@clerk/backend": "^3.39.0",
     "@hl/db": "workspace:*",
+    "@hl/graphql": "workspace:*",
     "@hl/i18n": "workspace:*",
     "@hl/tenancy": "workspace:*",
     "@nestjs/common": "^12.6.3",

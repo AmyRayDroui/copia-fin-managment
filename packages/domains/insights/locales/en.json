@@ -1,5 +1,20 @@
 {
   "errors": {
     "INVALID_MONTH": "The month must be in the form YYYY-MM."
+  },
+  "dashboard": {
+    "title": "Where the money went",
+    "income": "Income",
+    "expense": "Spent",
+    "net": "Net",
+    "trend": "Six-month trend",
+    "donut": "Donut",
+    "pie": "Pie",
+    "shape": "Chart shape",
+    "month": "Month",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "other": "Other",
+    "empty": "No spending recorded for this month."
   }
 }

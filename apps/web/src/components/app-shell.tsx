@@ -1,0 +1,36 @@
+import { Show, UserButton } from '@clerk/nextjs';
+import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
+import { LocaleSwitcher } from './locale-switcher';
+import { ThemeSwitcher } from './theme-switcher';
+
+/** App bar + page container. `demo` swaps the Clerk user menu for nothing (no Clerk in demo mode). */
+export function AppShell({
+  children,
+  demo,
+}: {
+  children: ReactNode;
+  demo: boolean;
+}) {
+  const t = useTranslations();
+  return (
+    <div className="mx-auto grid max-w-[1040px] grid-cols-1 gap-5 px-5 pt-5 pb-[60px] *:min-w-0">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
+          <i className="logo-mark" aria-hidden="true" />
+          <span>{t('common.app.name')}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <LocaleSwitcher />
+          <ThemeSwitcher />
+          {demo ? null : (
+            <Show when="signed-in">
+              <UserButton />
+            </Show>
+          )}
+        </div>
+      </header>
+      <main>{children}</main>
+    </div>
+  );
+}

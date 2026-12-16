@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@hl/budgeting": "workspace:*",
+    "@hl/graphql": "workspace:*",
     "@hl/ledger": "workspace:*",
     "@hl/messaging": "workspace:*",
     "@hl/money": "workspace:*",

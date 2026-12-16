@@ -4,6 +4,8 @@ packages:
   - packages/domains/*
   - packages/*
 allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
   '@apollo/protobufjs': true
   '@prisma/engines': true
   prisma: true
