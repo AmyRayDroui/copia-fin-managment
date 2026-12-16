@@ -14,6 +14,7 @@
   "rowErrors": {
     "ROW_INVALID_DATE": "The date is missing or not valid.",
     "ROW_INVALID_AMOUNT": "The amount is missing or not a valid number.",
-    "ROW_MISSING_DESCRIPTION": "The description is missing."
+    "ROW_MISSING_DESCRIPTION": "The description is missing.",
+    "ROW_UNSUPPORTED_CURRENCY": "The charge is not in shekels (₪); only shekel amounts can be imported."
   }
 }

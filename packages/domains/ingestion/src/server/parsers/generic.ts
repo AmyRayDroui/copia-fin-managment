@@ -2,7 +2,7 @@ import { sum } from '@hl/money';
 import type { RowError } from '../../shared/index.js';
 import type { Cell, Sheet, Workbook } from '../workbook.js';
 import type { Parser, ParseResult, RawTxn } from './parser.js';
-import { parseAmount, parseDate } from './values.js';
+import { isBlank, parseAmount, parseDate } from './values.js';
 
 type Column = 'date' | 'description' | 'amount' | 'debit' | 'credit';
 
@@ -81,9 +81,6 @@ function findHeader(sheet: Sheet) {
   }
   return null;
 }
-
-const isBlank = (c: Cell | undefined) =>
-  c === null || c === undefined || (typeof c === 'string' && c.trim() === '');
 
 function amountOf(row: Cell[], cols: Partial<Record<Column, number>>) {
   if (cols.amount !== undefined) return parseAmount(row[cols.amount] ?? null);
