@@ -13,7 +13,10 @@ packages/db/src/generated
 
 # Agents
 .agents
-.claude
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/add-import-source/
 .codex
 .github
 
