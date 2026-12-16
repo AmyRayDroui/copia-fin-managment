@@ -72,7 +72,7 @@ describe('i18n catalogs used by the web app', () => {
       ].map((k) => `common.settings.${k}`),
       ...['bank', 'card', 'cash'].map((k) => `accounts.types.${k}`),
       ...['contains', 'regex'].map((k) => `categorization.rules.${k}`),
-      ...['max', 'generic'].map((k) => `ingestion.sources.${k}`),
+      ...['max', 'otsar', 'generic'].map((k) => `ingestion.sources.${k}`),
       ...['queued', 'processing', 'completed', 'failed', 'rolledBack'].map(
         (k) => `ingestion.status.${k}`,
       ),

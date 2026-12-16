@@ -179,6 +179,89 @@ export const maxBuffer = (
     { name: MAX_FOREIGN_SHEET, rows: maxTable(foreign) },
   ]);
 
+/** The header of an Otsar Ha-Hayal export: starts in column B, reads right to left, description label padded. */
+export const OTSAR_HEADER = [
+  null,
+  'יתרה',
+  'תאריך ערך',
+  'זכות',
+  'חובה',
+  `תיאור${' '.repeat(44)}`,
+  'אסמכתא',
+  'סוג פעולה',
+  'תאריך',
+];
+
+/** One movement of an Otsar export: `date`/`valueDate` as `YYYY-MM-DD`, exactly one of `credit`/`debit`. */
+export interface OtsarFakeTxn {
+  date: string;
+  valueDate?: string;
+  description: string;
+  credit?: number;
+  debit?: number;
+  reference?: string;
+  type?: string;
+}
+
+const utc = (ymd: string) => new Date(`${ymd}T00:00:00.000Z`);
+
+/** An Otsar table as worksheet rows: blank line, 4-line title block, header (row 6), rows oldest first, no footer. */
+export function otsarTable(txns: OtsarFakeTxn[], opening = 10_000): Row[] {
+  let cents = Math.round(opening * 100);
+  return [
+    [],
+    ['דוח תנועות לדוגמה'],
+    ['חשבון:000-000000 תאריך:01/02/2026 10:00'],
+    ['מספר תנועות: דמה'],
+    ['מתאריך: 01/01/2026 עד תאריך: 31/01/2026'],
+    OTSAR_HEADER,
+    ...txns.map((t): Row => {
+      cents += Math.round(((t.credit ?? 0) - (t.debit ?? 0)) * 100);
+      return [
+        null,
+        cents / 100,
+        utc(t.valueDate ?? t.date),
+        t.credit ?? null,
+        t.debit ?? null,
+        t.description,
+        t.reference ?? '10001',
+        t.type ?? '100',
+        utc(t.date),
+      ];
+    }),
+    [],
+  ];
+}
+
+/** FAKE January statement: a repeated same-day fee, a salary, a standing order, a cheque with a later value date. */
+export const OTSAR_FAKE: OtsarFakeTxn[] = [
+  { date: '2026-01-02', description: 'חיוב כרטיס דמה - 0000', debit: 1500 },
+  { date: '2026-01-02', description: 'עמלת דמה', debit: 12.5 },
+  { date: '2026-01-02', description: 'עמלת דמה', debit: 12.5 },
+  { date: '2026-01-05', description: 'שכר עבודה דמה', credit: 9000 },
+  {
+    date: '2026-01-10',
+    valueDate: '2026-01-12',
+    description: 'שיק דמה',
+    debit: 250.1,
+  },
+  { date: '2026-01-15', description: 'הוראת קבע דמה', debit: 80 },
+  { date: '2026-01-20', description: 'ריבית דמה 01/26', credit: 3.75 },
+];
+
+/** FAKE February export, which overlaps January's last two movements and repeats two of its descriptions and amounts. */
+export const OTSAR_FAKE_NEXT: OtsarFakeTxn[] = [
+  ...OTSAR_FAKE.slice(-2),
+  { date: '2026-02-02', description: 'חיוב כרטיס דמה - 0000', debit: 1500 },
+  { date: '2026-02-05', description: 'שכר עבודה דמה', credit: 9000 },
+];
+
+/** An Otsar export as downloaded: one worksheet. */
+export const otsarBuffer = (
+  txns: OtsarFakeTxn[] = OTSAR_FAKE,
+): Promise<Buffer> =>
+  xlsxSheetsBuffer([{ name: 'Sheet1', rows: otsarTable(txns) }]);
+
 export class MemoryJobs extends ImportJobRepository {
   jobs: ImportJobRecord[] = [];
   private n = 0;
