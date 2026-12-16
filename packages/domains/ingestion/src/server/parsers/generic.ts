@@ -1,5 +1,5 @@
 import { sum } from '@hl/money';
-import type { RowError } from '../../shared/index.js';
+import { ROW_ERROR, type RowError } from '../../shared/index.js';
 import type { Cell, Sheet, Workbook } from '../workbook.js';
 import type { Parser, ParseResult, RawTxn } from './parser.js';
 import { isBlank, parseAmount, parseDate } from './values.js';
@@ -110,17 +110,17 @@ export const genericParser: Parser = {
       const row = i + 1;
       const date = parseDate(cells[header.cols.date!] ?? null);
       if (date === null) {
-        errors.push({ row, code: 'ROW_INVALID_DATE' });
+        errors.push({ row, code: ROW_ERROR.INVALID_DATE });
         continue;
       }
       const amount = amountOf(cells, header.cols);
       if (amount === null) {
-        errors.push({ row, code: 'ROW_INVALID_AMOUNT' });
+        errors.push({ row, code: ROW_ERROR.INVALID_AMOUNT });
         continue;
       }
       const description = cells[header.cols.description!];
       if (isBlank(description)) {
-        errors.push({ row, code: 'ROW_MISSING_DESCRIPTION' });
+        errors.push({ row, code: ROW_ERROR.MISSING_DESCRIPTION });
         continue;
       }
       rows.push({ row, date, amount, description: String(description) });

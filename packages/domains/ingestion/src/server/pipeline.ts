@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { round2 } from '@hl/money';
-import type { RowError } from '../shared/index.js';
+import { ROW_ERROR, type RowError } from '../shared/index.js';
 import type { RawTxn } from './parsers/parser.js';
 
 export interface NormalizedTxn {
@@ -32,9 +32,9 @@ export function normalize(raw: readonly RawTxn[]): {
     const description = cleanText(r.description);
     const amount = round2(r.amount);
     if (description === '')
-      errors.push({ row: r.row, code: 'ROW_MISSING_DESCRIPTION' });
+      errors.push({ row: r.row, code: ROW_ERROR.MISSING_DESCRIPTION });
     else if (!Number.isFinite(amount) || Math.abs(amount) >= 1e12)
-      errors.push({ row: r.row, code: 'ROW_INVALID_AMOUNT' });
+      errors.push({ row: r.row, code: ROW_ERROR.INVALID_AMOUNT });
     else
       rows.push({
         row: r.row,

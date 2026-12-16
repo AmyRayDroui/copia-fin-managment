@@ -1,4 +1,4 @@
-import type { RowError } from '../../shared/index.js';
+import { ROW_ERROR, type RowError } from '../../shared/index.js';
 import type { Cell, Sheet, Workbook } from '../workbook.js';
 import type { Parser, ParseResult, RawTxn } from './parser.js';
 import { isBlank, parseAmount, parseDate } from './values.js';
@@ -85,13 +85,13 @@ function readRow(cells: Cell[], cols: Columns, row: number): RawTxn | RowError {
     INSTALMENT_TYPES.includes(text(at(cells, cols.type))) ||
     INSTALMENT_NOTE.test(text(at(cells, cols.notes)));
   const date = parseDate(at(cells, instalment ? cols.chargeDate : cols.date));
-  if (date === null) return { row, code: 'ROW_INVALID_DATE' };
+  if (date === null) return { row, code: ROW_ERROR.INVALID_DATE };
   if (!SHEKEL.test(text(at(cells, cols.currency))))
-    return { row, code: 'ROW_UNSUPPORTED_CURRENCY' };
+    return { row, code: ROW_ERROR.UNSUPPORTED_CURRENCY };
   const charge = parseAmount(at(cells, cols.amount));
-  if (charge === null) return { row, code: 'ROW_INVALID_AMOUNT' };
+  if (charge === null) return { row, code: ROW_ERROR.INVALID_AMOUNT };
   const merchant = at(cells, cols.merchant);
-  if (isBlank(merchant)) return { row, code: 'ROW_MISSING_DESCRIPTION' };
+  if (isBlank(merchant)) return { row, code: ROW_ERROR.MISSING_DESCRIPTION };
   // `0 -` rather than a unary minus: a zero charge must not become -0.
   return { row, date, amount: 0 - charge, description: String(merchant) };
 }
