@@ -4,15 +4,14 @@ import { FakeAuthProvider } from './fake-auth.provider.js';
 
 export interface AuthConfig {
   nodeEnv: string;
-  /** Defaults to `clerk` in production and `fake` everywhere else. */
+  /** Defaults to `clerk` in every environment: `fake` is opt-in and refuses production. */
   provider?: 'fake' | 'clerk';
   fakeSecret?: string;
   clerk?: Partial<ClerkConfig>;
 }
 
 export function createAuthProvider(config: AuthConfig): AuthProvider {
-  const provider =
-    config.provider ?? (config.nodeEnv === 'production' ? 'clerk' : 'fake');
+  const provider = config.provider ?? 'clerk';
   if (provider === 'fake') {
     if (!config.fakeSecret)
       throw new Error(
