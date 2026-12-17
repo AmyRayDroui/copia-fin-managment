@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { categorize, compilePattern, type RuleLike } from './index.js';
+import type { RuleLike } from '../shared/index.js';
+import { categorize, compilePattern } from './rule-engine.js';
 
 const rule = (over: Partial<RuleLike> & { id: string }): RuleLike => ({
   match: 'contains',
@@ -102,5 +103,105 @@ describe('compilePattern', () => {
   it('drops the cache when it grows too large', () => {
     for (let i = 0; i < 1100; i++) compilePattern(`p${i}`);
     expect(compilePattern('p1099')).toBeInstanceOf(RegExp);
+  });
+});
+
+describe('categorize: rule order across contains and regex', () => {
+  it('lets a higher-priority regex beat a contains rule, and the reverse', () => {
+    const regex = rule({
+      id: 'r',
+      match: 'regex',
+      pattern: '^spar\\b',
+      categoryId: 'regex',
+    });
+    const contains = rule({ id: 'c', pattern: 'spar', categoryId: 'contains' });
+    expect(
+      categorize({ description: 'Spar 12' }, [
+        { ...regex, priority: 1 },
+        { ...contains, priority: 2 },
+      ]),
+    ).toBe('regex');
+    expect(
+      categorize({ description: 'Spar 12' }, [
+        { ...regex, priority: 2 },
+        { ...contains, priority: 1 },
+      ]),
+    ).toBe('contains');
+  });
+});
+
+describe('categorize: catastrophic regexes (user input) cannot stall the caller', () => {
+  // `(a|a)*$` is not caught by the nested-quantifier filter and takes seconds on 26 characters,
+  // and doubles for every 2 more. The description is as attacker-controlled as the rule.
+  const bad = (id: string, priority: number) =>
+    rule({
+      id,
+      match: 'regex',
+      pattern: '(a|a)*$',
+      categoryId: 'bad',
+      priority,
+    });
+  const evil = `${'a'.repeat(40)}!`;
+  const took = (fn: () => unknown) => {
+    const t = performance.now();
+    fn();
+    return performance.now() - t;
+  };
+
+  it('passes the cheap filter, so only the time budget protects the worker', () => {
+    expect(compilePattern('(a|a)*$')).toBeInstanceOf(RegExp);
+  });
+
+  it('gives up on the slow rule, never matches it, and answers within the budget', () => {
+    let result: string | null = 'unset';
+    const ms = took(() => {
+      result = categorize({ description: evil }, [bad('slow', 1)]);
+    });
+    expect(result).toBeNull();
+    // Budget 100 ms + one 50 ms probe; a plain RegExp.test would run for about half an hour.
+    expect(ms).toBeLessThan(2000);
+  });
+
+  it('keeps the other rules working, in order, when one is too slow', () => {
+    const rules = [
+      bad('b1', 1),
+      rule({
+        id: 'ok',
+        match: 'regex',
+        pattern: '^a+!$',
+        categoryId: 'good',
+        priority: 2,
+      }),
+      rule({ id: 'c', pattern: 'aaa', categoryId: 'contains', priority: 3 }),
+    ];
+    expect(categorize({ description: `${'a'.repeat(41)}!` }, rules)).toBe(
+      'good',
+    );
+  });
+
+  it('retires the slow rule: the next row does not pay for it again', () => {
+    const rules = [
+      bad('slow2', 1),
+      rule({ id: 'c', pattern: 'zzz', categoryId: 'z', priority: 2 }),
+    ];
+    // Same pattern as above, already retired in this process, so it costs no probe at all.
+    const ms = took(() => {
+      for (let i = 0; i < 20; i++)
+        expect(
+          categorize({ description: `${'a'.repeat(30 + i)}! zzz` }, rules),
+        ).toBe('z');
+    });
+    expect(ms).toBeLessThan(500);
+  });
+
+  it('does not run regexes that cannot outrank a contains hit', () => {
+    const rules = [
+      rule({ id: 'c', pattern: 'aaa', categoryId: 'contains', priority: 1 }),
+      bad('late', 2),
+    ];
+    expect(took(() => categorize({ description: evil }, rules))).toBeLessThan(
+      50,
+    );
+    expect(categorize({ description: evil }, rules)).toBe('contains');
   });
 });

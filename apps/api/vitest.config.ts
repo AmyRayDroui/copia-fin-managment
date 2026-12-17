@@ -18,6 +18,9 @@ export default defineConfig({
     env: {
       LOG_LEVEL: 'silent',
       DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:1/unused',
+      // The fake provider is opt-in (the app defaults to Clerk); a throwaway secret for tests only.
+      AUTH_PROVIDER: 'fake',
+      FAKE_AUTH_SECRET: 'test-only-fake-auth-secret-not-used-anywhere-else',
     },
     include: ['src/**/*.test.ts'],
     exclude: ['src/**/*.int.test.ts'],

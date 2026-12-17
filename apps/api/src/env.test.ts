@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateEnv as validate } from './env.js';
+import { FAKE_AUTH_SECRET_MIN, validateEnv as validate } from './env.js';
 
 const DATABASE_URL = 'postgresql://u:p@localhost:5432/db';
 const validateEnv = (env: Record<string, unknown>) =>
@@ -14,7 +14,47 @@ describe('validateEnv', () => {
       DATABASE_URL,
       RABBITMQ_URL: 'amqp://hl:hl@localhost:5672',
       UPLOAD_DIR: '../../uploads',
-      FAKE_AUTH_SECRET: 'hl-dev-fake-auth-secret',
+      AUTH_PROVIDER: 'clerk',
+    });
+  });
+
+  describe('auth fails closed', () => {
+    const secret = 'x'.repeat(FAKE_AUTH_SECRET_MIN);
+
+    it('defaults to clerk whatever NODE_ENV is, with no built-in fake secret', () => {
+      for (const NODE_ENV of [undefined, 'development', 'test', 'production']) {
+        const env = validateEnv({ NODE_ENV });
+        expect(env.AUTH_PROVIDER).toBe('clerk');
+        expect(env.FAKE_AUTH_SECRET).toBeUndefined();
+      }
+      expect(validateEnv({ AUTH_PROVIDER: '' }).AUTH_PROVIDER).toBe('clerk');
+    });
+
+    it('accepts the fake provider only when asked for, with a long enough secret', () => {
+      expect(
+        validateEnv({ AUTH_PROVIDER: 'fake', FAKE_AUTH_SECRET: secret }),
+      ).toMatchObject({ AUTH_PROVIDER: 'fake', FAKE_AUTH_SECRET: secret });
+      for (const FAKE_AUTH_SECRET of [
+        undefined,
+        '',
+        'short',
+        secret.slice(1),
+        // The old public default must not pass for any reason.
+        'hl-dev-fake-auth-secret',
+      ])
+        expect(() =>
+          validateEnv({ AUTH_PROVIDER: 'fake', FAKE_AUTH_SECRET }),
+        ).toThrow(/FAKE_AUTH_SECRET/);
+    });
+
+    it('refuses the fake provider in production', () => {
+      expect(() =>
+        validateEnv({
+          NODE_ENV: 'production',
+          AUTH_PROVIDER: 'fake',
+          FAKE_AUTH_SECRET: secret,
+        }),
+      ).toThrow(/production[\s\S]*AUTH_PROVIDER/);
     });
   });
 
@@ -113,9 +153,10 @@ describe('validateEnv', () => {
       CLERK_AUTHORIZED_PARTIES: ['http://a.test', 'http://b.test'],
       CLERK_AUDIENCE: undefined,
     });
-    expect(validateEnv({ AUTH_PROVIDER: '' }).AUTH_PROVIDER).toBeUndefined();
     expect(
-      validateEnv({ CORS_ORIGINS: 'http://a.test, http://b.test' }),
+      validateEnv({
+        CORS_ORIGINS: 'http://a.test, http://b.test',
+      }),
     ).toMatchObject({ CORS_ORIGINS: ['http://a.test', 'http://b.test'] });
     expect(validateEnv({ CORS_ORIGINS: '' }).CORS_ORIGINS).toBeUndefined();
     expect(() => validateEnv({ AUTH_PROVIDER: 'okta' })).toThrow(

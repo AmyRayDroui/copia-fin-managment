@@ -52,6 +52,7 @@
     "@nestjs/platform-express": "^12.6.3",
     "exceljs": "^4.4.0",
     "graphql": "^16.15.0",
+    "jszip": "^3.10.1",
     "reflect-metadata": "^0.2.2"
   }
 }

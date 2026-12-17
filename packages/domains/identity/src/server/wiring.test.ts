@@ -59,7 +59,7 @@ describe('IdentityModule', () => {
       IdentityModule.registerAsync({
         useFactory: () => ({
           databaseUrl: 'postgresql://unused:unused@127.0.0.1:1/unused',
-          auth: { nodeEnv: 'test', fakeSecret: 's' },
+          auth: { nodeEnv: 'test', provider: 'fake', fakeSecret: 's' },
         }),
       }),
       { logger: false },

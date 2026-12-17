@@ -181,13 +181,20 @@ describe('ClerkAuthProvider (local RSA keypair)', () => {
 });
 
 describe('createAuthProvider', () => {
-  it('defaults to fake outside production, clerk in production', () => {
+  it('defaults to clerk in every environment; fake is opt-in', () => {
+    for (const nodeEnv of ['development', 'test', 'production']) {
+      // Even with a fake secret lying around, nothing selects the fake provider by itself.
+      expect(() => createAuthProvider({ nodeEnv, fakeSecret: 's' })).toThrow(
+        'CLERK_JWT_KEY',
+      );
+    }
     expect(
-      createAuthProvider({ nodeEnv: 'test', fakeSecret: 's' }),
+      createAuthProvider({
+        nodeEnv: 'test',
+        provider: 'fake',
+        fakeSecret: 's',
+      }),
     ).toBeInstanceOf(FakeAuthProvider);
-    expect(() => createAuthProvider({ nodeEnv: 'production' })).toThrow(
-      'CLERK_JWT_KEY',
-    );
   });
 
   it('never builds the fake provider in production', () => {
@@ -201,9 +208,9 @@ describe('createAuthProvider', () => {
   });
 
   it('requires the fake secret and allows clerk in dev', () => {
-    expect(() => createAuthProvider({ nodeEnv: 'development' })).toThrow(
-      'FAKE_AUTH_SECRET',
-    );
+    expect(() =>
+      createAuthProvider({ nodeEnv: 'development', provider: 'fake' }),
+    ).toThrow('FAKE_AUTH_SECRET');
     expect(
       createAuthProvider({
         nodeEnv: 'development',

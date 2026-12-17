@@ -1,4 +1,6 @@
+import { type Readable } from 'node:stream';
 import ExcelJS from 'exceljs';
+import JSZip from 'jszip';
 
 export type Cell = string | number | boolean | Date | null;
 export interface Sheet {
@@ -80,6 +82,51 @@ function decode(data: Buffer): string {
   }
 }
 
+/** A 10 MB upload inflates to ~50-100 MB at most for a real statement; this is 10x the upload cap. */
+export const MAX_XLSX_EXPANDED_BYTES = 100 * 1024 * 1024;
+export const MAX_XLSX_ENTRIES = 1000;
+
+/** Thrown when an .xlsx expands past the limits (a zip bomb, or simply not a bank statement). */
+export class WorkbookTooLargeError extends Error {
+  constructor() {
+    super('IMPORT_FILE_TOO_LARGE');
+  }
+}
+
+/**
+ * An .xlsx is a zip, and exceljs inflates all of it into memory, so a few MB can become gigabytes.
+ * This inflates every entry once, throw-away, and stops at the first byte over the limit. It reads
+ * the file with the same parser exceljs uses and counts real output: the sizes a zip declares
+ * about itself are attacker input (a lying header only fails after a full inflate).
+ */
+export async function assertWorkbookBounded(
+  data: Buffer,
+  limits: { maxBytes: number; maxEntries: number } = {
+    maxBytes: MAX_XLSX_EXPANDED_BYTES,
+    maxEntries: MAX_XLSX_ENTRIES,
+  },
+): Promise<void> {
+  const zip = await JSZip.loadAsync(data); // reads the directory; inflates nothing yet
+  const entries = Object.values(zip.files).filter((f) => !f.dir);
+  if (entries.length > limits.maxEntries) throw new WorkbookTooLargeError();
+  let total = 0;
+  for (const entry of entries) {
+    await new Promise<void>((resolve, reject) => {
+      const stream = entry.nodeStream('nodebuffer') as Readable;
+      stream
+        .on('data', (chunk: Buffer) => {
+          total += chunk.length;
+          if (total > limits.maxBytes) {
+            stream.destroy(); // JSZip pauses the inflater once nothing reads: the rest is never produced
+            reject(new WorkbookTooLargeError());
+          }
+        })
+        .on('error', reject)
+        .on('end', resolve);
+    });
+  }
+}
+
 export async function loadWorkbook(
   data: Buffer,
   extension: string,
@@ -90,6 +137,7 @@ export async function loadWorkbook(
     );
     return { sheets: [{ name: 'csv', rows }] };
   }
+  await assertWorkbookBounded(data);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(data as unknown as ArrayBuffer);
   return {

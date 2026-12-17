@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { AccountsService } from '@hl/accounts/server';
-import { categorize } from '@hl/categorization';
-import { CategorizationService } from '@hl/categorization/server';
+import { categorize, CategorizationService } from '@hl/categorization/server';
 import { LedgerService } from '@hl/ledger/server';
 import { MessagingService } from '@hl/messaging/server';
 import { Inject, Injectable, Logger } from '@nestjs/common';

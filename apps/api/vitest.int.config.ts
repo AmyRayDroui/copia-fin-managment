@@ -17,6 +17,11 @@ export default defineConfig({
     include: ['src/**/*.int.test.ts'],
     testTimeout: 60_000,
     hookTimeout: 120_000,
-    env: { TZ: 'Pacific/Kiritimati' },
+    env: {
+      TZ: 'Pacific/Kiritimati',
+      // The fake provider is opt-in (the app defaults to Clerk); a throwaway secret for tests only.
+      AUTH_PROVIDER: 'fake',
+      FAKE_AUTH_SECRET: 'test-only-fake-auth-secret-not-used-anywhere-else',
+    },
   },
 });
