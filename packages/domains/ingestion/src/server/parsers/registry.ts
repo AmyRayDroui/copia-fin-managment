@@ -1,10 +1,15 @@
 import type { Workbook } from '../workbook.js';
 import { genericParser } from './generic.js';
 import { maxParser } from './max.js';
+import { otsarParser } from './otsar.js';
 import type { Parser } from './parser.js';
 
 /** Source-specific parsers go before the generic one: the first whose `detect` matches wins. */
-export const parsers: readonly Parser[] = [maxParser, genericParser];
+export const parsers: readonly Parser[] = [
+  maxParser,
+  otsarParser,
+  genericParser,
+];
 
 export class ParserRegistry {
   constructor(private readonly all: readonly Parser[] = parsers) {}

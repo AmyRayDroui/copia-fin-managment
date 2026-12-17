@@ -92,7 +92,7 @@ describe('max parser', () => {
   });
 
   it('is auto-detected ahead of the generic parser, which still takes everything else', async () => {
-    expect(parsers.map((p) => p.id)).toEqual(['max', 'generic']);
+    expect(parsers.map((p) => p.id)).toEqual(['max', 'otsar', 'generic']);
     const registry = new ParserRegistry();
     const max = await load();
     expect(registry.select(max).id).toBe('max');

@@ -24,6 +24,7 @@
   "sources": {
     "auto": "Detect automatically",
     "max": "Max credit card",
+    "otsar": "Bank Otsar Ha-Hayal",
     "generic": "Generic bank / card export"
   },
   "status": {
