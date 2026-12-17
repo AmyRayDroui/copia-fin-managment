@@ -3,7 +3,6 @@ import type { TenantContext } from '@hl/tenancy';
 import { Inject, Injectable } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 import {
-  compilePattern,
   MAX_PATTERN_LENGTH,
   ruleMatches,
   type RuleMatch,
@@ -13,6 +12,7 @@ import {
   type RuleData,
   type RuleView,
 } from './categorization.repository.js';
+import { compilePattern } from './rule-engine.js';
 
 const fail = (code: string) => new GraphQLError(code, { extensions: { code } });
 
