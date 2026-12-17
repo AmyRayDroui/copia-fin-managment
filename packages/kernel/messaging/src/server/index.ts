@@ -57,6 +57,20 @@ export class MessagingService implements OnModuleDestroy {
     return channel;
   }
 
+  /**
+   * Readiness probe: connects if needed, then makes a round trip on the channel. Rejects when the
+   * broker is unreachable or the connection died (and forgets the dead connection so the next call
+   * reconnects).
+   */
+  async ping(): Promise<void> {
+    try {
+      await (await this.ch()).checkExchange(EVENTS_EXCHANGE);
+    } catch (err) {
+      this.ready = undefined;
+      throw err;
+    }
+  }
+
   async publish<T>(routingKey: string, payload: T): Promise<void> {
     const ch = await this.ch();
     ch.publish(

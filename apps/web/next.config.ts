@@ -33,6 +33,10 @@ process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL ||= '/sign-up';
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Self-contained server for the Docker image; the trace root is the monorepo root so the
+  // workspace packages (@hl/*) are included.
+  output: 'standalone',
+  outputFileTracingRoot: resolve(process.cwd(), '../..'),
   // Don't let `next dev` write AGENTS.md files into the repo.
   agentRules: false,
   experimental: { agentUpgrade: false },

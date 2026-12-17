@@ -1,0 +1,46 @@
+# Caddy: automatic HTTPS for {$DOMAIN} (Let's Encrypt; the internal CA for localhost), one origin for
+# web + API. DOMAIN and ACME_EMAIL come from the compose environment.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		# Clickjacking only. A full CSP is deliberately not set: it must be tested against Clerk's
+		# scripts/frames and Next's inline scripts first.
+		Content-Security-Policy "frame-ancestors 'none'"
+		-Server
+		-X-Powered-By
+	}
+
+	# GraphQL over HTTP and graphql-ws. Caddy proxies the WebSocket upgrade automatically and has no
+	# stream timeout by default; stream_close_delay keeps live sockets open across config reloads
+	# instead of cutting them immediately.
+	handle /graphql* {
+		reverse_proxy api:4000 {
+			stream_close_delay 5m
+		}
+	}
+
+	# Uploads: the API caps files at 10 MB; leave headroom for the multipart envelope.
+	handle /imports* {
+		request_body {
+			max_size 11MB
+		}
+		reverse_proxy api:4000
+	}
+
+	# Liveness only. /ready (dependency check) is intentionally not routed publicly.
+	handle /health {
+		reverse_proxy api:4000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

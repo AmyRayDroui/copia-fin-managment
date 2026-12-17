@@ -22,6 +22,7 @@ function fakeBroker() {
       queue: name || 'amq.gen-1',
     })),
     bindQueue: vi.fn(async () => ({})),
+    checkExchange: vi.fn(async () => ({})),
     publish: vi.fn(() => true),
     sendToQueue: vi.fn(() => true),
     prefetch: vi.fn(async () => ({})),
@@ -107,6 +108,20 @@ describe('connection', () => {
     await expect(svc.publish('a', {})).rejects.toThrow('refused');
     await expect(svc.publish('a', {})).resolves.toBeUndefined();
     expect(connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('ping round-trips on the channel and reconnects after a failure', async () => {
+    await expect(svc.ping()).resolves.toBeUndefined();
+    expect(broker.channel.checkExchange).toHaveBeenCalledWith('events');
+    broker.channel.checkExchange.mockRejectedValueOnce(new Error('closed'));
+    await expect(svc.ping()).rejects.toThrow('closed');
+    await expect(svc.ping()).resolves.toBeUndefined();
+    expect(connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('ping rejects when the broker is unreachable', async () => {
+    connect.mockRejectedValueOnce(new Error('refused'));
+    await expect(svc.ping()).rejects.toThrow('refused');
   });
 
   it('closes the connection on destroy, and is a no-op if never connected', async () => {
