@@ -12,7 +12,7 @@ import { useErrorText } from '../../../lib/use-error-text';
 import { precheckFile } from '../lib/upload';
 
 /** Parser ids the API accepts as `source` (empty = detect from the file). */
-export const SOURCES = ['max', 'generic'] as const;
+export const SOURCES = ['max', 'otsar', 'generic'] as const;
 
 /** Drag-and-drop or picker, account + source, client-side precheck, then `POST /imports`. */
 export function UploadForm() {

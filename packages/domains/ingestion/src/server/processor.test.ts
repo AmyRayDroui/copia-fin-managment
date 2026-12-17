@@ -16,7 +16,9 @@ import {
   FAKE_ROWS,
   MAX_FAKE_DOMESTIC,
   MemoryJobs,
+  OTSAR_FAKE_NEXT,
   maxBuffer,
+  otsarBuffer,
   xlsxBuffer,
 } from './testing.js';
 import type { WorkerOptions } from './options.js';
@@ -242,6 +244,43 @@ describe('ImportProcessor.process', () => {
 
     await a.processor.process((await a.job(first)).id); // the same file again
     expect(a.jobs.jobs[2]).toMatchObject({ inserted: 0, duplicates: 8 });
+    expect(a.stored.size).toBe(9);
+  });
+
+  it('auto-detects an Otsar Ha-Hayal export; a re-import inserts nothing and an overlapping export only the new movements', async () => {
+    const first = '55555555-5555-4555-8555-555555555555.xlsx';
+    const second = '66666666-6666-4666-8666-666666666666.xlsx';
+    await writeFile(join(dir, first), await otsarBuffer());
+    await writeFile(join(dir, second), await otsarBuffer(OTSAR_FAKE_NEXT));
+    const a = await setup();
+
+    await a.processor.process((await a.job(first)).id); // no source: detected
+    expect(a.jobs.jobs[0]).toMatchObject({
+      status: 'completed',
+      total: 7,
+      inserted: 7,
+      duplicates: 0,
+      failed: 0,
+      errors: [],
+    });
+    const stored = (description: string) =>
+      [...a.stored.values()].filter((r) => r.description === description);
+    expect(stored('שיק דמה')).toMatchObject([
+      { date: '2026-01-10', amount: -250.1, currency: 'ILS' },
+    ]);
+    expect(stored('שכר עבודה דמה')).toMatchObject([{ amount: 9000 }]);
+    expect(stored('עמלת דמה')).toHaveLength(2); // identical same-day fees both survive
+
+    // The next export repeats the last two movements and adds the next month's salary and card charge.
+    await a.processor.process((await a.job(second)).id);
+    expect(a.jobs.jobs[1]).toMatchObject({ inserted: 2, duplicates: 2 });
+    expect(stored('שכר עבודה דמה').map((r) => r.date)).toEqual([
+      '2026-01-05',
+      '2026-02-05',
+    ]);
+
+    await a.processor.process((await a.job(first)).id); // the same file again
+    expect(a.jobs.jobs[2]).toMatchObject({ inserted: 0, duplicates: 7 });
     expect(a.stored.size).toBe(9);
   });
 
