@@ -159,8 +159,8 @@ describe('cli', () => {
     vi.resetModules();
   });
 
-  async function run(root: string) {
-    process.argv = [argv[0]!, 'cli', root];
+  async function run(root: string, ...more: string[]) {
+    process.argv = [argv[0]!, 'cli', root, ...more];
     const exit = vi
       .spyOn(process, 'exit')
       .mockImplementation((() => {}) as never);
@@ -186,6 +186,31 @@ describe('cli', () => {
     const { exit, err } = await run(root);
     expect(exit).toHaveBeenCalledWith(1);
     expect(err).toHaveBeenCalledWith(expect.stringContaining('he:a.k'));
+  });
+});
+
+describe('cli extra namespaces', () => {
+  it('checks `<namespace>=<dir>` catalogs for parity too', async () => {
+    const root = tmp();
+    put(root, 'a', 'en', '{"k":"v"}');
+    put(root, 'a', 'he', '{"k":"ו"}');
+    const extra = mkdtempSync(join(tmpdir(), 'i18n-extra-'));
+    writeFileSync(join(extra, 'en.json'), '{"only":"en"}');
+    writeFileSync(join(extra, 'he.json'), '{}');
+    const argv = process.argv;
+    process.argv = [argv[0]!, 'cli', root, `mobile=${extra}`];
+    const exit = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => {}) as never);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.resetModules();
+    await import('./cli.js');
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('he:mobile.only'));
+    process.argv = argv;
+    vi.restoreAllMocks();
+    vi.resetModules();
   });
 });
 

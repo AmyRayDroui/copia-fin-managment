@@ -28,6 +28,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test # unit tests + coverage thresholds, no Docker
       - run: pnpm build
+      # Proves the mobile app bundles with Metro for iOS and Android (Hermes bytecode); no native
+      # toolchain, no Expo login, no network. `build` above deliberately does not include it.
+      - run: pnpm turbo run bundle --filter=@hl/mobile
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_OFFLINE: '1'
       - uses: actions/upload-artifact@v7
         if: always()
         with:

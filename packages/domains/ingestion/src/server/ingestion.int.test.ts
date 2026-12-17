@@ -239,6 +239,16 @@ describe('import pipeline E2E (Postgres + RabbitMQ via testcontainers)', () => {
   }, 60_000);
 
   it('rolls back only the rows of that job', async () => {
+    // earlier tests leave uploads in flight; let the worker finish so the row counts are stable
+    for (let i = 0; i < 300; i++) {
+      if (
+        !(await db.importJob.count({
+          where: { status: { in: ['queued', 'processing'] } },
+        }))
+      )
+        break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
     const [first, second] = await db.importJob.findMany({
       where: { householdId: 'hh-a' },
       orderBy: { createdAt: 'asc' },

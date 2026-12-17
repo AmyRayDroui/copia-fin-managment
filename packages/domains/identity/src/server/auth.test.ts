@@ -135,6 +135,24 @@ describe('ClerkAuthProvider (local RSA keypair)', () => {
     ).rejects.toThrow();
   });
 
+  it('accepts a token without `azp` (native Expo session) but still enforces everything else', async () => {
+    const native = { ...aud, azp: undefined };
+    expect(await provider.verify(token(native))).toEqual({
+      externalId: 'user_clerk_1',
+    });
+    await expect(
+      provider.verify(token({ ...native, exp: now() - 3600 })),
+    ).rejects.toThrow();
+    await expect(
+      provider.verify(token(native, other.privateKey)),
+    ).rejects.toThrow();
+    await expect(
+      provider.verify(token({ ...native, aud: 'x' })),
+    ).rejects.toThrow();
+    // An `azp` that is present must still be on the allow-list, even an empty one.
+    await expect(provider.verify(token({ ...aud, azp: '' }))).rejects.toThrow();
+  });
+
   it('rejects garbage, empty and sub-less tokens', async () => {
     await expect(provider.verify('garbage')).rejects.toThrow();
     await expect(provider.verify('')).rejects.toThrow();

@@ -55,6 +55,20 @@ module.exports = {
       to: { path: `${P}domains/[^/]+/src/server/` },
     },
     {
+      name: 'mobile-imports-no-server',
+      severity: 'error',
+      comment:
+        "The mobile app uses the domains' src/shared and src/client entry points (and the catalogs), never their src/server, the database, or NestJS.",
+      from: { path: '(?:^|/)apps/mobile/' },
+      to: {
+        path: [
+          `${P}domains/[^/]+/src/server/`,
+          `${P}db/`,
+          '(?:^|/)node_modules/@nestjs/',
+        ],
+      },
+    },
+    {
       name: 'no-deep-imports',
       severity: 'error',
       comment:
@@ -65,6 +79,8 @@ module.exports = {
         pathNot: [
           `(?:^|/)$1/`,
           `${P}(?:kernel|domains)/[^/]+/src/(?:shared|server|client)/index\\.ts$`,
+          // The i18n catalogs are public (SPEC §11): mobile bundles them as `@hl/<pkg>/locales/<locale>.json`.
+          `${P}(?:kernel|domains)/[^/]+/locales/[a-z]+\\.json$`,
         ],
       },
     },

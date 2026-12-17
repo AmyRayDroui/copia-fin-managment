@@ -12,6 +12,8 @@ allowBuilds:
   cpu-features: false
   protobufjs: false
   ssh2: false
+  browser-tabs-lock: false
+  core-js: false
 minimumReleaseAgeExclude:
   - '@clerk/backend@3.39.1'
   - '@clerk/shared@4.54.0'
