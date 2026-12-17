@@ -11,9 +11,19 @@ import {
 } from 'react';
 import { useColorScheme } from 'react-native';
 import { createI18n, translator, type Translate } from '../lib/i18n/create';
-import { directionChange, resolveLocale } from '../lib/i18n/locale';
-import { switchLocale, type SwitchResult } from '../lib/i18n/switch';
-import { loadPrefs, saveLocale, saveScheme } from '../lib/prefs';
+import { resolveLocale } from '../lib/i18n/locale';
+import {
+  reconcileDirection,
+  switchLocale,
+  type SwitchResult,
+} from '../lib/i18n/switch';
+import {
+  loadPrefs,
+  loadRestart,
+  saveLocale,
+  saveRestart,
+  saveScheme,
+} from '../lib/prefs';
 import {
   resolveScheme,
   type Scheme,
@@ -60,18 +70,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     scheme: SchemePref;
   }>();
   useEffect(() => {
-    void loadPrefs(store).then((prefs) => {
+    void loadPrefs(store).then(async (prefs) => {
       const locale = resolveLocale(
         prefs.locale,
         getLocales().map((l) => l.languageTag),
       );
-      const change = directionChange(locale, isRTL());
-      if (change) {
-        forceDirection(change === 'rtl');
-        void restart();
-        return;
-      }
-      setInitial({ locale, scheme: prefs.scheme });
+      const state = await reconcileDirection(locale, {
+        isRTL: isRTL(),
+        getRestart: () => loadRestart(store),
+        setRestart: (d) => saveRestart(store, d),
+        forceDirection,
+        restart,
+      });
+      if (state === 'ready') setInitial({ locale, scheme: prefs.scheme });
     });
   }, []);
   return initial ? (
@@ -109,6 +120,7 @@ function Ready({
         },
         apply: setLocaleState,
         confirmRestart: () => confirmRestart(t),
+        markRestart: (d) => saveRestart(store, d),
         forceDirection,
         restart,
       }),

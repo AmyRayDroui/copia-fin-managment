@@ -31,3 +31,18 @@ export const saveLocale = (store: KeyValueStore, locale: Locale) =>
 
 export const saveScheme = (store: KeyValueStore, scheme: SchemePref) =>
   store.setItem(SCHEME_KEY, scheme);
+
+export const RESTART_KEY = 'hl-dir-restart';
+
+/** The direction a restart was last attempted for ('' = none). */
+export async function loadRestart(
+  store: KeyValueStore,
+): Promise<'rtl' | 'ltr' | null> {
+  const value = await store.getItem(RESTART_KEY);
+  return value === 'rtl' || value === 'ltr' ? value : null;
+}
+
+export const saveRestart = (
+  store: KeyValueStore,
+  direction: 'rtl' | 'ltr' | null,
+) => store.setItem(RESTART_KEY, direction ?? '');

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   LOCALE_KEY,
   loadPrefs,
+  loadRestart,
+  saveRestart,
   saveLocale,
   saveScheme,
   type KeyValueStore,
@@ -37,5 +39,14 @@ describe('prefs', () => {
     expect(
       await loadPrefs(memory({ [LOCALE_KEY]: 'fr', 'hl-scheme': 'neon' })),
     ).toEqual({ locale: undefined, scheme: 'system' });
+  });
+
+  it('remembers and clears the restart direction', async () => {
+    const store = memory();
+    expect(await loadRestart(store)).toBeNull();
+    await saveRestart(store, 'rtl');
+    expect(await loadRestart(store)).toBe('rtl');
+    await saveRestart(store, null);
+    expect(await loadRestart(store)).toBeNull();
   });
 });
