@@ -47,6 +47,11 @@
     "@hl/graphql#typecheck": {
       "dependsOn": ["^build", "generate"]
     },
+    "@hl/mobile#bundle": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist-bundle/**"],
+      "env": ["EXPO_PUBLIC_*", "CLERK_PUBLISHABLE_KEY"]
+    },
     "@hl/web#build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**"],

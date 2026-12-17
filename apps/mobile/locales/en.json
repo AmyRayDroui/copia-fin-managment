@@ -1,0 +1,43 @@
+{
+  "signIn": {
+    "title": "Welcome back",
+    "subtitle": "Sign in to see your household budget.",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "code": "Verification code",
+    "codeHint": "Enter the code we emailed you to confirm this device.",
+    "verify": "Verify",
+    "unsupported": "This account needs a sign-in step the app does not support yet.",
+    "failed": "We could not sign you in. Check your details and try again."
+  },
+  "config": {
+    "missingKey": "The Clerk publishable key is missing. Set EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY and restart the app."
+  },
+  "dashboard": {
+    "months": "Months",
+    "monthChip": "{month} {year}",
+    "monthOf": "Selected month: {month}"
+  },
+  "transactions": {
+    "allMonths": "All months",
+    "monthFilter": "Filter by month",
+    "uncategorizedOnly": "Uncategorized only",
+    "pickCategory": "Choose a category",
+    "categorize": "Change category for {description}",
+    "close": "Close"
+  },
+  "settings": {
+    "theme": "Theme",
+    "signOut": "Sign out",
+    "restartTitle": "Restart needed",
+    "restartBody": "The app restarts to switch the layout direction. Continue?",
+    "restartConfirm": "Restart",
+    "apiUrl": "API: {url}",
+    "english": "English",
+    "hebrew": "עברית"
+  },
+  "demo": {
+    "banner": "Demo data"
+  }
+}

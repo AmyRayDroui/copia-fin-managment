@@ -3,3 +3,6 @@ pnpm-lock.yaml
 packages/graphql/src/generated
 .next
 next-env.d.ts
+apps/mobile/.expo
+apps/mobile/dist-bundle
+apps/mobile/expo-env.d.ts

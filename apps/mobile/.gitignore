@@ -1,0 +1,5 @@
+.expo/
+dist-bundle/
+expo-env.d.ts
+coverage/
+*.tsbuildinfo

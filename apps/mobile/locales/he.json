@@ -1,0 +1,43 @@
+{
+  "signIn": {
+    "title": "ברוכים השבים",
+    "subtitle": "התחברו כדי לראות את תקציב משק הבית.",
+    "email": "אימייל",
+    "password": "סיסמה",
+    "submit": "התחברות",
+    "code": "קוד אימות",
+    "codeHint": "הזינו את הקוד ששלחנו לאימייל כדי לאשר את המכשיר.",
+    "verify": "אימות",
+    "unsupported": "החשבון הזה דורש שלב התחברות שהאפליקציה עדיין לא תומכת בו.",
+    "failed": "לא הצלחנו להתחבר. בדקו את הפרטים ונסו שוב."
+  },
+  "config": {
+    "missingKey": "מפתח ה-Clerk הציבורי חסר. הגדירו EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY והפעילו את האפליקציה מחדש."
+  },
+  "dashboard": {
+    "months": "חודשים",
+    "monthChip": "{month} {year}",
+    "monthOf": "החודש שנבחר: {month}"
+  },
+  "transactions": {
+    "allMonths": "כל החודשים",
+    "monthFilter": "סינון לפי חודש",
+    "uncategorizedOnly": "ללא קטגוריה בלבד",
+    "pickCategory": "בחירת קטגוריה",
+    "categorize": "שינוי קטגוריה עבור {description}",
+    "close": "סגירה"
+  },
+  "settings": {
+    "theme": "ערכת נושא",
+    "signOut": "התנתקות",
+    "restartTitle": "נדרשת הפעלה מחדש",
+    "restartBody": "האפליקציה תופעל מחדש כדי להחליף את כיוון הפריסה. להמשיך?",
+    "restartConfirm": "הפעלה מחדש",
+    "apiUrl": "API: {url}",
+    "english": "English",
+    "hebrew": "עברית"
+  },
+  "demo": {
+    "banner": "נתוני הדגמה"
+  }
+}

@@ -7,6 +7,7 @@ const expected = [
   'no-circular',
   'client-imports-no-server',
   'web-imports-no-server',
+  'mobile-imports-no-server',
   'no-deep-imports',
   'not-to-unresolvable',
 ];
