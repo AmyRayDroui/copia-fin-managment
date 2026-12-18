@@ -152,6 +152,11 @@ class MemoryRepo extends LedgerRepository {
     );
     return before - this.txs.length;
   }
+  async countByImportJob(hh: string, importJobId: string) {
+    return this.txs.filter(
+      (t) => t.householdId === hh && t.importJobId === importJobId,
+    ).length;
+  }
   aggregateByCategory = vi.fn(async () => []);
 }
 

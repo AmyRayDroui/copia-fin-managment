@@ -294,6 +294,12 @@ export class MemoryJobs extends ImportJobRepository {
   async get(hh: string, id: string): Promise<ImportJobView | null> {
     return this.jobs.find((j) => j.id === id && j.householdId === hh) ?? null;
   }
+  transaction<T>(fn: () => Promise<T>) {
+    return fn();
+  }
+  async setCounts(id: string, c: { inserted: number; duplicates: number }) {
+    Object.assign(this.must(id), c);
+  }
   async markRolledBack(hh: string, id: string) {
     const j = this.jobs.find((x) => x.id === id && x.householdId === hh);
     if (!j || j.rolledBackAt || !['completed', 'failed'].includes(j.status))
