@@ -55,7 +55,7 @@
     "@hl/web#build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**"],
-      "env": ["NEXT_PUBLIC_*", "CLERK_*"]
+      "env": ["NEXT_PUBLIC_*", "CLERK_*", "VERCEL_ENV"]
     }
   }
 }

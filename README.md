@@ -24,12 +24,11 @@ event-driven import pipeline, exact money handling, and a boring, self-hosted de
 
 ```mermaid
 flowchart LR
-  web["Next.js web"] -->|session| clerk["Clerk (identity only)"]
+  web["Next.js web (Vercel)"] -->|session| clerk["Clerk (identity only)"]
   mobile["Expo mobile"] -->|session| clerk
   web -->|HTTPS / WSS + JWT| caddy["Caddy (TLS)"]
   mobile -->|HTTPS / WSS + JWT| caddy
   caddy --> api["NestJS API<br/>GraphQL, uploads, JWT check"]
-  caddy --> web
   api --> pg[("PostgreSQL")]
   api -- "publish" --> mq{{"RabbitMQ"}}
   mq -- "events: per-instance queue,<br/>relayed to subscriptions" --> api
@@ -47,7 +46,7 @@ API relays to the right household's subscribers.
 TypeScript (strict), pnpm workspaces + Turborepo, NestJS + Apollo (code-first GraphQL), Prisma 7 +
 PostgreSQL, RabbitMQ, Clerk, Next.js (App Router) + Tailwind, Expo (React Native), `next-intl` /
 `i18next` with ICU catalogs, Vitest + Testcontainers + Playwright, dependency-cruiser, Docker +
-Caddy, GitHub Actions.
+Caddy, GitHub Actions, Vercel.
 
 ## Repository layout
 
@@ -105,8 +104,9 @@ pnpm build
 
 ## Deployment
 
-One Docker Compose stack behind Caddy (automatic HTTPS) on a single 4 GB VPS; images are built in
-CI and pushed to GHCR, then deployed over SSH. See [`docs/deploy-lightsail.md`](docs/deploy-lightsail.md)
+The web app deploys to Vercel. The backend (API, worker, Postgres, RabbitMQ) is one Docker Compose
+stack behind Caddy (automatic HTTPS) on a single 4 GB VPS; its images are built in CI and pushed to
+GHCR, then deployed over SSH. See [`docs/deploy-lightsail.md`](docs/deploy-lightsail.md)
 (provisioning runbook, Clerk production setup, rollback, monitoring) and
 [`docs/backup-restore.md`](docs/backup-restore.md). Files: [`infra/`](infra), `.github/workflows/deploy.yml`.
 
@@ -114,7 +114,7 @@ CI and pushed to GHCR, then deployed over SSH. See [`docs/deploy-lightsail.md`](
 
 - No real financial data anywhere in the repo, the seed, the demos or screenshots.
 - Clerk keys live in your local `.env` and in the production host's `.env` (mode 600), never in the
-  repo. Only the publishable key (public by design) is baked into the web image.
+  repo. Only the publishable key (public by design) is inlined into the web build on Vercel.
 - Auth fails closed: Clerk by default; the fake provider must be requested by name and is rejected when
   `NODE_ENV=production`. Tenant isolation: every resolver scopes by the household from the auth context.
 - Upload rate limit, GraphQL depth/complexity limits, a CORS allowlist, security headers at the proxy

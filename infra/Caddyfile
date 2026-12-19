@@ -1,5 +1,5 @@
-# Caddy: automatic HTTPS for {$DOMAIN} (Let's Encrypt; the internal CA for localhost), one origin for
-# web + API. DOMAIN and ACME_EMAIL come from the compose environment.
+# Caddy: automatic HTTPS for {$DOMAIN} (Let's Encrypt; the internal CA for localhost). API only, e.g.
+# api.example.com: the web app is on Vercel. DOMAIN and ACME_EMAIL come from the compose environment.
 {
 	email {$ACME_EMAIL}
 }
@@ -40,7 +40,8 @@
 		reverse_proxy api:4000
 	}
 
+	# Nothing else lives on this host (the web app is on Vercel).
 	handle {
-		reverse_proxy web:3000
+		respond 404
 	}
 }

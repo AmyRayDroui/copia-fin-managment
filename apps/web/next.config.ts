@@ -19,6 +19,16 @@ if (process.env.CLERK_PUBLISHABLE_KEY)
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ||=
     process.env.CLERK_PUBLISHABLE_KEY;
 
+// A Vercel production build must never ship the placeholder key or the localhost API default.
+if (process.env.VERCEL_ENV === 'production') {
+  for (const name of [
+    'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY',
+    'NEXT_PUBLIC_API_URL',
+  ])
+    if (!process.env[name])
+      throw new Error(`${name} must be set in Vercel for production builds`);
+}
+
 // Placeholders so CI (and anyone without Clerk keys) can build and render without contacting Clerk.
 // Format check only: `pk_test_` + base64("<frontend-api-host>$"). Sign-in cannot work with these;
 // real deployments must provide real keys at BUILD time (NEXT_PUBLIC_* is inlined). See README.
@@ -33,9 +43,7 @@ process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL ||= '/sign-up';
 
 const config: NextConfig = {
   reactStrictMode: true,
-  // Self-contained server for the Docker image; the trace root is the monorepo root so the
-  // workspace packages (@hl/*) are included.
-  output: 'standalone',
+  // Deployed on Vercel; the trace root is the monorepo root so the workspace packages (@hl/*) ship.
   outputFileTracingRoot: resolve(process.cwd(), '../..'),
   // Don't let `next dev` write AGENTS.md files into the repo.
   agentRules: false,
