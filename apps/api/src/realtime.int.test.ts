@@ -90,6 +90,15 @@ const listen = async (client: Client, query: string) => {
 const settle = () => new Promise((r) => setTimeout(r, 1500));
 
 describe('subscriptions (graphql-ws + RabbitMQ)', () => {
+  it('GET /ready reports the unreachable database and the live RabbitMQ', async () => {
+    const res = await fetch(`http://${host}/ready`);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({
+      status: 'unavailable',
+      checks: { database: 'down', rabbitmq: 'up' },
+    });
+  });
+
   it('delivers events from another process to the same household only', async () => {
     const a = await listen(
       connect('A'),

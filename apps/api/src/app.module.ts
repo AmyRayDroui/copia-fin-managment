@@ -1,3 +1,4 @@
+import { createPrismaClient } from '@hl/db';
 import { RealtimeModule } from '@hl/realtime/server';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -15,6 +16,7 @@ import { identityModule } from './identity.module.js';
 import { ingestionModule } from './ingestion.module.js';
 import { HealthController } from './health.controller.js';
 import { messagingModule } from './messaging.module.js';
+import { READY_DB, ReadyController } from './ready.controller.js';
 
 @Module({
   imports: [
@@ -51,6 +53,14 @@ import { messagingModule } from './messaging.module.js';
     ingestionModule,
     AppGraphQLModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, ReadyController],
+  providers: [
+    {
+      provide: READY_DB,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        createPrismaClient(config.get('DATABASE_URL', { infer: true })),
+    },
+  ],
 })
 export class AppModule {}
