@@ -57,8 +57,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Public values only (repository *variables*, not secrets): NEXT_PUBLIC_* is inlined into the
-      # browser bundle at build time.
       - name: Build and push api
         uses: docker/build-push-action@v6
         with:
@@ -92,20 +90,6 @@ jobs:
             ${{ steps.meta.outputs.registry }}/homeledger-worker:latest
           cache-from: type=gha,scope=worker
           cache-to: type=gha,scope=worker,mode=max
-      - name: Build and push web
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: apps/web/Dockerfile
-          push: true
-          build-args: |
-            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
-            NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-          tags: |
-            ${{ steps.meta.outputs.registry }}/homeledger-web:${{ steps.meta.outputs.sha }}
-            ${{ steps.meta.outputs.registry }}/homeledger-web:latest
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,scope=web,mode=max
 
   deploy:
     name: Deploy to the host
@@ -119,7 +103,7 @@ jobs:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_DIR: ${{ vars.DEPLOY_DIR || 'homeledger' }} # relative to the deploy user's home
-      DOMAIN: ${{ vars.DOMAIN }}
+      DOMAIN: ${{ vars.API_DOMAIN }} # api.example.com; the web app deploys to Vercel on its own
       IMAGE_TAG: ${{ needs.images.outputs.sha }}
       IMAGE_REGISTRY: ${{ needs.images.outputs.registry }}
     steps:

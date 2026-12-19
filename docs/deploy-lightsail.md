@@ -4,9 +4,13 @@ This is a checklist **for you to carry out**. Nothing in it has been run by the 
 compose stack, Dockerfiles and workflow were verified locally only (see "What was and was not
 tested" at the end). `example.com` stands for your domain; every `CHANGE_ME` is a value you generate.
 
-What you end up with: one Ubuntu host running Docker Compose (`caddy`, `web`, `api`, `worker`,
-`migrate`, `postgres`, `rabbitmq`), HTTPS from Let's Encrypt via Caddy, images built by GitHub
-Actions and pulled from GHCR, secrets only in a `.env` on the host.
+What you end up with:
+
+- **Backend on Lightsail** at `api.example.com`: one Ubuntu host running Docker Compose (`caddy`,
+  `api`, `worker`, `migrate`, `postgres`, `rabbitmq`), HTTPS from Let's Encrypt via Caddy, images
+  built by GitHub Actions and pulled from GHCR, secrets only in a `.env` on the host.
+- **Web app on Vercel** at `example.com` (section 8b), calling the API cross-origin. Next.js stays off
+  the small host, so its build and runtime memory are Vercel's problem.
 
 ## 0. Prerequisites
 
@@ -34,8 +38,8 @@ Anything listed must be stopped and disabled (`sudo systemctl disable --now <uni
 
 ## 2. DNS
 
-Create an **A record** `example.com` -> the static IP (and `www` only if you want it; Caddy is set up
-for the single name in `DOMAIN`). Wait until `dig +short example.com` returns the IP. Caddy cannot
+Create an **A record** `api.example.com` -> the static IP (Caddy serves the single name in `DOMAIN`).
+`example.com` itself points at Vercel (section 8b). Wait until `dig +short api.example.com` returns the IP. Caddy cannot
 get a certificate before this resolves.
 
 ## 3. Firewall (Lightsail -> instance -> Networking -> IPv4 firewall)
@@ -111,17 +115,18 @@ you use locally stays separate).
    provider and wait until Clerk shows them verified, then deploy the certificates it requests.
 2. Social providers (Google, etc.) need **your own** OAuth credentials in a production instance.
 3. Keys (API keys page; labels move around, look for these names):
-   - **Publishable key** `pk_live_...` -> GitHub repository _variable_ `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
-     (public; baked into the web image at build time).
-   - **Secret key** `sk_live_...` -> `CLERK_SECRET_KEY` in the host `.env` only.
+   - **Publishable key** `pk_live_...` -> Vercel env `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (section 8b).
+   - **Secret key** `sk_live_...` -> Vercel env `CLERK_SECRET_KEY` (sensitive). Not on the host.
    - **JWT public key** (PEM, "Show JWT public key" under the API keys / Advanced section) ->
      `CLERK_JWT_KEY` in the host `.env`, on one line, single-quoted, with literal `\n` between lines:
      `CLERK_JWT_KEY='-----BEGIN PUBLIC KEY-----\nMIIB...\n...\n-----END PUBLIC KEY-----'`.
 4. Origins: `CLERK_AUTHORIZED_PARTIES=https://example.com` (exact origin, no trailing slash). Tokens issued
-   to any other origin are rejected. Set the Clerk instance's allowed/home URL to the same origin.
-5. `CORS_ORIGINS` stays empty: web and API share one origin behind Caddy.
+   to any other origin are rejected. This is the **web** origin on Vercel, not the API's. Set the Clerk
+   instance's home URL to the same origin.
+5. `CORS_ORIGINS=https://example.com` in the host `.env`: the browser calls `api.example.com`
+   cross-origin (GraphQL, uploads). The WebSocket needs no CORS.
 
-Mobile (later): use the same production keys and point `EXPO_PUBLIC_API_URL` at `https://example.com`.
+Mobile (later): use the same production keys and point `EXPO_PUBLIC_API_URL` at `https://api.example.com`.
 
 ## 8. GitHub configuration
 
@@ -134,12 +139,10 @@ Settings -> Environments -> **New environment `production`**:
 
 Settings -> Secrets and variables -> Actions -> **Variables** (public values, not secrets):
 
-| Variable                            | Value                                                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_API_URL`               | `https://example.com` (absolute origin; the browser derives `wss://example.com/graphql` from it) |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `pk_live_...`                                                                                    |
-| `DOMAIN`                            | `example.com` (used by the post-deploy health check)                                             |
-| `DEPLOY_DIR`                        | optional, default `homeledger` (relative to the deploy user's home)                              |
+| Variable     | Value                                                               |
+| ------------ | ------------------------------------------------------------------- |
+| `API_DOMAIN` | `api.example.com` (used by the post-deploy health check)            |
+| `DEPLOY_DIR` | optional, default `homeledger` (relative to the deploy user's home) |
 
 Also: Settings -> Actions -> General -> "Fork pull request workflows" -> require approval for all
 outside contributors. The deploy workflow never runs on pull requests; it runs after a successful
@@ -147,31 +150,59 @@ outside contributors. The deploy workflow never runs on pull requests; it runs a
 No GHCR token is stored on the host: each deploy logs in with that run's short-lived `GITHUB_TOKEN`
 and logs out again.
 
+## 8b. Web app on Vercel
+
+1. Vercel -> Add New -> Project -> import this GitHub repo.
+2. **Root Directory**: `apps/web`. Keep "Include source files outside of the Root Directory" on (the
+   build needs the workspace packages). `apps/web/vercel.json` sets the install and build commands:
+   `pnpm install --frozen-lockfile` and `turbo run build --filter=@hl/web` from the repo root.
+3. **Node.js version**: 22.x (Settings -> Build and Deployment).
+4. **Environment variables**, scope **Production**:
+
+   | Variable                            | Value                                                             |
+   | ----------------------------------- | ----------------------------------------------------------------- |
+   | `NEXT_PUBLIC_API_URL`               | `https://api.example.com` (the browser derives `wss://…` from it) |
+   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `pk_live_...`                                                     |
+   | `CLERK_SECRET_KEY`                  | `sk_live_...` (mark it Sensitive)                                 |
+   | `ENABLE_EXPERIMENTAL_COREPACK`      | `1` (so Vercel uses the repo's pinned pnpm version)               |
+
+   A production build fails on purpose if either `NEXT_PUBLIC_*` value is missing, instead of
+   shipping the localhost/placeholder defaults.
+
+5. **Domains**: add `example.com` to the project and create the DNS record Vercel shows.
+6. **Preview deployments** (`*.vercel.app`) can't sign in with production Clerk keys, and their origin
+   isn't in `CLERK_AUTHORIZED_PARTIES`/`CORS_ORIGINS`. Leave Preview without env vars (the build
+   then uses placeholders and the pages render signed-out), or disable previews.
+
+Vercel deploys `main` on every push by itself; the GitHub `Deploy` workflow only ships the backend.
+Deploy the backend first when a change needs both (new API fields), since the web app goes live as soon
+as Vercel finishes building.
+
 ## 9. First deploy
 
 1. Make sure CI is green on `main`, then run **Actions -> Deploy -> Run workflow** (branch `main`) or
    push to `main`. Approve the `production` environment.
-2. The workflow builds and pushes `homeledger-{api,migrate,worker,web}` to GHCR, copies
+2. The workflow builds and pushes `homeledger-{api,migrate,worker}` to GHCR, copies
    `docker-compose.prod.yml` and `Caddyfile` to `~/homeledger`, pulls, runs the `migrate` one-shot,
-   `up -d --wait`, and then polls `https://example.com/health`.
+   `up -d --wait`, and then polls `https://api.example.com/health`.
 3. The first HTTPS request triggers certificate issuance (about a minute). Rate limits for Let's Encrypt
    apply: do not repeatedly wipe the `caddy_data` volume.
 
 ## 10. Verification checklist
 
-- [ ] `https://example.com/health` returns `{"status":"ok"}`; `http://example.com` redirects to HTTPS.
+- [ ] `https://api.example.com/health` returns `{"status":"ok"}`; `http://api.example.com` redirects to HTTPS.
 - [ ] On the host: `docker compose -f docker-compose.prod.yml ps` shows everything healthy, and
       `docker compose ... exec api node -e "fetch('http://127.0.0.1:4000/ready').then(r=>r.text()).then(console.log)"`
       prints `{"status":"ok","checks":{"database":"up","rabbitmq":"up"}}` (`/ready` is internal only).
 - [ ] `sudo ss -ltnp` on the host shows only 22, 80, 443 (and nothing on 5432/5672/15672).
-- [ ] Open `https://example.com`, sign in with Clerk; the dashboard loads.
+- [ ] Open `https://example.com` (Vercel), sign in with Clerk; the dashboard loads.
 - [ ] **A Clerk token reaches `me`:** in the browser console on the signed-in site run
-      `await (await fetch('/graphql',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await window.Clerk.session.getToken()},body:JSON.stringify({query:'{ me { id locale } }'})})).json()`
+      `await (await fetch('https://api.example.com/graphql',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await window.Clerk.session.getToken()},body:JSON.stringify({query:'{ me { id locale } }'})})).json()`
       and expect `data.me`, not `UNAUTHENTICATED`.
 - [ ] Upload a small fake `.xlsx`; progress updates live (this exercises the WebSocket through Caddy)
       and rows appear.
 - [ ] `docker compose logs api` shows JSON lines and no `authorization` header values.
-- [ ] A bad token is rejected: `curl -s https://example.com/graphql -H 'content-type: application/json' -H 'authorization: Bearer nope' -d '{"query":"{ me { id } }"}'` returns `UNAUTHENTICATED`.
+- [ ] A bad token is rejected: `curl -s https://api.example.com/graphql -H 'content-type: application/json' -H 'authorization: Bearer nope' -d '{"query":"{ me { id } }"}'` returns `UNAUTHENTICATED`.
 
 ## 11. Rollback
 
