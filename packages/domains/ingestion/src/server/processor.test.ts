@@ -68,6 +68,10 @@ async function setup(
       }
       return n;
     }),
+    countByImportJob: vi.fn(
+      async (_t: unknown, id: string) =>
+        [...stored.values()].filter((r) => r.importJobId === id).length,
+    ),
   };
   const messaging = { publish: vi.fn(over.publish ?? (async () => {})) };
   const accounts = {
@@ -167,6 +171,22 @@ describe('ImportProcessor.process', () => {
       status: 'completed',
       inserted: 0,
       duplicates: 2,
+    });
+  });
+
+  it('a retried run reports what the job really inserted, not its earlier rows as duplicates', async () => {
+    await csv('05/03/2026,Cafe Roma,-12.50', '06/03/2026,Shufersal,-30.00');
+    const { processor, jobs, stored, job } = await setup();
+    const { id } = await job();
+    await processor.process(id);
+    // the first attempt died after its rows were written but before the job completed
+    Object.assign(jobs.jobs[0]!, { status: 'processing' });
+    await processor.process(id);
+    expect(stored.size).toBe(2);
+    expect(jobs.jobs[0]).toMatchObject({
+      status: 'completed',
+      inserted: 2,
+      duplicates: 0,
     });
   });
 

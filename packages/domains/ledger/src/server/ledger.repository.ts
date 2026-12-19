@@ -111,6 +111,11 @@ export abstract class LedgerRepository {
     householdId: string,
     importJobId: string,
   ): Promise<number>;
+  /** How many rows came from one import job. */
+  abstract countByImportJob(
+    householdId: string,
+    importJobId: string,
+  ): Promise<number>;
   /** Exact SQL SUM on NUMERIC, grouped by category, over `from..to` (inclusive, `YYYY-MM-DD`). */
   abstract aggregateByCategory(
     householdId: string,

@@ -293,6 +293,14 @@ export class LedgerService {
     return count;
   }
 
+  /** Rows currently in the ledger that came from one import job. */
+  countByImportJob(
+    tenant: TenantContext,
+    importJobId: string,
+  ): Promise<number> {
+    return this.repo.countByImportJob(tenant.householdId, importJobId);
+  }
+
   /** Exact totals per category: SQL SUM on NUMERIC, never summed as floats in JS. For budgeting / insights. */
   aggregateByCategory(
     tenant: TenantContext,

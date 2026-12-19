@@ -31,6 +31,13 @@ export abstract class ImportJobRepository {
   abstract list(householdId: string, take: number): Promise<ImportJobView[]>;
   abstract get(householdId: string, id: string): Promise<ImportJobView | null>;
   /** True when the job was completed/failed and not yet rolled back. */
+  /** Runs `fn` in one DB transaction; repositories (ledger too) called from it join it. */
+  abstract transaction<T>(fn: () => Promise<T>): Promise<T>;
+  /** Overwrites the inserted/duplicate counters (final reconciliation of a possibly retried run). */
+  abstract setCounts(
+    id: string,
+    c: { inserted: number; duplicates: number },
+  ): Promise<void>;
   abstract markRolledBack(householdId: string, id: string): Promise<boolean>;
 
   // Worker side: the job id comes from our own queue message, and the tenant is read from the row.

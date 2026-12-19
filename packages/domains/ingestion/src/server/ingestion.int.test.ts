@@ -24,8 +24,9 @@ import { connect } from 'amqplib';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { GraphQLError } from 'graphql';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FileCleanupService } from './file-cleanup.service.js';
+import { ImportJobRepository } from './import-job.repository.js';
 import { ImportsService } from './imports.service.js';
 import {
   IngestionApiModule,
@@ -272,6 +273,34 @@ describe('import pipeline E2E (Postgres + RabbitMQ via testcontainers)', () => {
       id: string;
     };
     expect((await waitForJob(id, 'completed')).inserted).toBe(3);
+  }, 60_000);
+
+  it('rollback is atomic: if marking the job fails, the deleted rows come back', async () => {
+    const own = ['Date,Description,Amount', '07/03/2026,Atomic Cafe,"-9,00"'];
+    const { id } = (await (
+      await upload('atomic.csv', own.join('\n'))
+    ).json()) as {
+      id: string;
+    };
+    await waitForJob(id, 'completed');
+    const rows = () => db.transaction.count({ where: { importJobId: id } });
+    expect(await rows()).toBe(1);
+
+    const imports = app.get(ImportsService);
+    // the API module's own job repository (the worker module has another instance)
+    const jobs = (imports as unknown as { jobs: ImportJobRepository }).jobs;
+    const spy = vi
+      .spyOn(jobs, 'markRolledBack')
+      .mockRejectedValueOnce(new Error('boom'));
+    await expect(imports.rollback(A, id)).rejects.toThrow('boom');
+    spy.mockRestore();
+    expect(await rows()).toBe(1);
+    expect(
+      (await db.importJob.findUnique({ where: { id } }))?.rolledBackAt,
+    ).toBeNull();
+
+    await imports.rollback(A, id);
+    expect(await rows()).toBe(0);
   }, 60_000);
 
   it('a poison message is retried 3 times, lands in imports.dlq and the job becomes failed', async () => {

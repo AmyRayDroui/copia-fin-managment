@@ -1,3 +1,4 @@
+import { clientFor, inTransaction } from '@hl/db';
 import type { Prisma, PrismaClient } from '@hl/db';
 import type { OnModuleDestroy } from '@nestjs/common';
 import type { ImportStatus, RowError } from '../shared/index.js';
@@ -73,8 +74,16 @@ export class PrismaImportJobRepository
     return row && toView(toRecord(row));
   }
 
+  transaction<T>(fn: () => Promise<T>): Promise<T> {
+    return inTransaction(this.db, fn);
+  }
+
+  async setCounts(id: string, c: { inserted: number; duplicates: number }) {
+    await this.db.importJob.update({ where: { id }, data: c });
+  }
+
   async markRolledBack(householdId: string, id: string) {
-    const { count } = await this.db.importJob.updateMany({
+    const { count } = await clientFor(this.db).importJob.updateMany({
       where: {
         id,
         householdId,

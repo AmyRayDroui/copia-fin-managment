@@ -113,6 +113,12 @@ export class ImportProcessor {
       await this.emit(IMPORT_PROGRESS, job.householdId, job.id, counts);
     }
 
+    // An earlier attempt may have inserted some rows already (they count as duplicates now), so
+    // take the final counts from the ledger itself.
+    const stored = await this.ledger.countByImportJob(tenant, job.id);
+    counts.inserted = stored;
+    counts.duplicates = rows.length - stored;
+    await this.jobs.setCounts(job.id, counts);
     await this.jobs.complete(job.id, errors.slice(0, MAX_ERROR_REPORT));
     await this.emit(IMPORT_COMPLETED, job.householdId, job.id, counts);
   }

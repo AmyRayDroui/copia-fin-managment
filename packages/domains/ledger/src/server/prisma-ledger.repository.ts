@@ -1,4 +1,4 @@
-import { Prisma, type PrismaClient } from '@hl/db';
+import { clientFor, Prisma, type PrismaClient } from '@hl/db';
 import type { OnModuleDestroy } from '@nestjs/common';
 import type { CategoryKind, CategoryTotal } from '../shared/index.js';
 import {
@@ -204,10 +204,15 @@ export class PrismaLedgerRepository
     householdId: string,
     importJobId: string,
   ): Promise<number> {
-    const { count } = await this.db.transaction.deleteMany({
+    // joins the caller's transaction (ingestion rollback) when there is one
+    const { count } = await clientFor(this.db).transaction.deleteMany({
       where: { householdId, importJobId },
     });
     return count;
+  }
+
+  countByImportJob(householdId: string, importJobId: string): Promise<number> {
+    return this.db.transaction.count({ where: { householdId, importJobId } });
   }
 
   async aggregateByCategory(

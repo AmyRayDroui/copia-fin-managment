@@ -105,8 +105,11 @@ export class ImportsService {
       job.rolledBackAt
     )
       throw fail('IMPORT_NOT_ROLLBACKABLE');
-    await this.ledger.deleteByImportJob(tenant, id);
-    await this.jobs.markRolledBack(tenant.householdId, id);
+    // One transaction: the rows go and the job is marked together, or neither happens.
+    await this.jobs.transaction(async () => {
+      await this.ledger.deleteByImportJob(tenant, id);
+      await this.jobs.markRolledBack(tenant.householdId, id);
+    });
     return this.get(tenant, id);
   }
 }
