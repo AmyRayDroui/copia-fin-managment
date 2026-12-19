@@ -63,6 +63,9 @@ Create a **Production** instance for `example.com`, add the DNS records Clerk as
 - Publishable key `pk_live_...` and secret key `sk_live_...` -> Vercel (section 4).
 - JWT public key -> Coolify `CLERK_JWT_KEY`; `CLERK_AUTHORIZED_PARTIES` and `CORS_ORIGINS` ->
   `https://example.com`.
+- To keep Vercel previews on the development instance, put both PEMs in `CLERK_JWT_KEY` back to back
+  (dev then production, same one-line `\n` form) and list both web origins: the API trusts each key.
+  Dev and production users are separate Clerk users, so they get separate households.
 
 ## 4. Web app on Vercel
 

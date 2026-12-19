@@ -168,6 +168,26 @@ describe('ClerkAuthProvider (local RSA keypair)', () => {
     ).toEqual({ externalId: 'user_clerk_1' });
   });
 
+  it('trusts every PEM in a multi-key CLERK_JWT_KEY (dev + production instances)', async () => {
+    const otherPem = other.publicKey
+      .export({ type: 'spki', format: 'pem' })
+      .toString();
+    const both = createAuthProvider({
+      nodeEnv: 'production',
+      clerk: {
+        jwtKey: `${otherPem}${pem}`.replace(/\n/g, '\\n'),
+        audience: ['api'],
+      },
+    });
+    expect(await both.verify(token(aud))).toEqual({
+      externalId: 'user_clerk_1',
+    });
+    expect(await both.verify(token(aud, other.privateKey))).toEqual({
+      externalId: 'user_clerk_1',
+    });
+    await expect(both.verify(token({ aud: 'x' }))).rejects.toThrow();
+  });
+
   it('is built by createAuthProvider, accepting a one-line PEM', async () => {
     const built = createAuthProvider({
       nodeEnv: 'production',
