@@ -9,6 +9,7 @@
 #   BACKUP_S3_URI       s3://bucket/prefix   (credentials: the instance's IAM role/user, never this repo)
 #   BACKUP_SKIP_UPLOAD  1 = local dump only (tests)
 #   POSTGRES_SERVICE    compose service name (default: postgres)
+#   PG_CONTAINER        container name instead of compose (Coolify: postgres-<resource uuid>)
 #   HEALTHCHECK_PING_URL  optional healthchecks.io-style URL: pinged on success, URL/fail on failure
 # S3 retention: set a bucket lifecycle rule (e.g. expire after 30-90 days); this script does not delete from S3.
 set -euo pipefail
@@ -18,6 +19,8 @@ compose_file="${COMPOSE_FILE:-$here/../docker-compose.prod.yml}"
 backup_dir="${BACKUP_DIR:-/var/backups/homeledger}"
 keep_days="${BACKUP_KEEP_DAYS:-14}"
 service="${POSTGRES_SERVICE:-postgres}"
+# Coolify names containers <service>-<resource uuid>: set PG_CONTAINER to exec into it directly.
+in_pg() { if [ -n "${PG_CONTAINER:-}" ]; then docker exec -i "$PG_CONTAINER" "$@"; else docker compose -f "$compose_file" exec -T "$service" "$@"; fi; }
 
 ping() { [ -n "${HEALTHCHECK_PING_URL:-}" ] && curl -fsS -m 10 --retry 3 -o /dev/null "${HEALTHCHECK_PING_URL}$1" || true; }
 fail() { echo "pg-backup: FAILED: $*" >&2; ping /fail; exit 1; }
@@ -33,7 +36,7 @@ file="$backup_dir/homeledger-$stamp.dump"
 
 # Dump to a temp name first so a failed run never leaves a half-written file that looks like a backup.
 # -T: no TTY. User/db come from the container's own environment, so no password is needed or logged.
-docker compose -f "$compose_file" exec -T "$service" \
+in_pg \
   sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$file.partial"
 [ -s "$file.partial" ] || fail "empty dump"
 mv "$file.partial" "$file"

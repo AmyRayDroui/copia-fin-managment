@@ -1,88 +1,69 @@
-# HomeLedger production stack (single host, ~4 GB RAM). Copied to the host together with Caddyfile,
-# next to a `.env` (see .env.prod.example). Compose reads that .env for the ${VAR} values below.
-#
-#   docker compose -f docker-compose.prod.yml pull
-#   docker compose -f docker-compose.prod.yml run --rm migrate
-#   docker compose -f docker-compose.prod.yml up -d --wait
-#
-# Only Caddy publishes ports (80/443). Postgres and RabbitMQ live on the internal-only `backend`
-# network: no host port, no route to the internet. Each service gets only the variables it needs
-# (explicit `environment:`), not the whole .env.
-name: homeledger
+# HomeLedger backend on Coolify, the same way the other apps there run: Coolify pulls this repo through
+# its GitHub App, builds the Dockerfiles on the server and redeploys on every push to the tracked branch.
+#   Coolify resource: Docker Compose build pack, Base Directory `/`, compose file /infra/docker-compose.prod.yml
+# Coolify's proxy terminates TLS and routes the `api` domain (SERVICE_FQDN_API_4000 makes Coolify
+# generate one; replace it with https://api.example.com when you have a real domain).
+# SERVICE_USER_* / SERVICE_PASSWORD_* are generated and stored by Coolify: no password is typed anywhere.
+# Set the remaining variables in Coolify -> Environment Variables (see infra/.env.prod.example).
+# Nothing publishes a host port: Postgres and RabbitMQ are reachable only inside this stack.
+# `exclude_from_hc` is a Coolify-only key: plain `docker compose` rejects it (drop that line to run locally).
 
-# Images: ${IMAGE_REGISTRY}/${IMAGE_PREFIX}-<service>:${IMAGE_TAG}, e.g. ghcr.io/<owner>/homeledger-api:<git sha>.
+x-db-url: &db-url postgresql://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/homeledger
+x-mq-url: &mq-url amqp://${SERVICE_USER_RABBITMQ}:${SERVICE_PASSWORD_RABBITMQ}@rabbitmq:5672
 
 services:
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    ports:
-      - '80:80'
-      - '443:443'
-      - '443:443/udp' # HTTP/3
-    environment:
-      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
-      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data # certificates: losing this volume means re-issuing (rate limits apply)
-      - caddy_config:/config
-    networks: [edge]
-    depends_on:
-      api: { condition: service_healthy }
-    healthcheck:
-      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:2019/config/']
-      interval: 30s
-      timeout: 5s
-      retries: 3
-    mem_limit: 128m
-
   api:
-    image: ${IMAGE_REGISTRY:?}/${IMAGE_PREFIX:?}-api:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runtime
     restart: unless-stopped
     environment:
+      SERVICE_FQDN_API_4000: '' # Coolify: route a public domain to container port 4000
       NODE_ENV: production
       AUTH_PROVIDER: clerk # the API refuses `fake` when NODE_ENV=production
-      DATABASE_URL: postgresql://${POSTGRES_USER:-hl}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-hl}
-      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:?}:${RABBITMQ_DEFAULT_PASS:?}@rabbitmq:5672
-      CLERK_JWT_KEY: ${CLERK_JWT_KEY:?set CLERK_JWT_KEY in .env}
-      CLERK_AUTHORIZED_PARTIES: ${CLERK_AUTHORIZED_PARTIES:?set CLERK_AUTHORIZED_PARTIES in .env}
-      CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS in .env} # the Vercel web origin(s)
+      DATABASE_URL: *db-url
+      RABBITMQ_URL: *mq-url
+      CLERK_JWT_KEY: ${CLERK_JWT_KEY:?}
+      CLERK_AUTHORIZED_PARTIES: ${CLERK_AUTHORIZED_PARTIES:?} # the web origin(s)
+      CORS_ORIGINS: ${CORS_ORIGINS:?} # the web origin(s)
       UPLOAD_DIR: /data/uploads
       NODE_OPTIONS: --max-old-space-size=384
     volumes:
       - uploads:/data/uploads
-    # edge: Caddy reaches it here (and it keeps normal egress); backend: Postgres + RabbitMQ.
-    networks: [edge, backend]
     depends_on:
       migrate: { condition: service_completed_successfully }
       rabbitmq: { condition: service_healthy }
     mem_limit: 512m
 
   worker:
-    image: ${IMAGE_REGISTRY:?}/${IMAGE_PREFIX:?}-worker:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER:-hl}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-hl}
-      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:?}:${RABBITMQ_DEFAULT_PASS:?}@rabbitmq:5672
+      DATABASE_URL: *db-url
+      RABBITMQ_URL: *mq-url
       UPLOAD_DIR: /data/uploads # same volume as the API
       NODE_OPTIONS: --max-old-space-size=512
     volumes:
       - uploads:/data/uploads
-    networks: [backend]
     depends_on:
       migrate: { condition: service_completed_successfully }
       rabbitmq: { condition: service_healthy }
     mem_limit: 768m
 
-  # One-shot `prisma migrate deploy`; api and worker wait for it to finish.
+  # One-shot `prisma migrate deploy` on every deploy; api and worker wait for it to finish.
   migrate:
-    image: ${IMAGE_REGISTRY:?}/${IMAGE_PREFIX:?}-migrate:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrate
     restart: 'no'
+    exclude_from_hc: true # Coolify: an exited one-shot must not mark the stack unhealthy
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-hl}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-hl}
-    networks: [backend]
+      DATABASE_URL: *db-url
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -90,12 +71,11 @@ services:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-hl}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:-hl}
+      POSTGRES_USER: ${SERVICE_USER_POSTGRES}
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      POSTGRES_DB: homeledger
     volumes:
       - pgdata:/var/lib/postgresql
-    networks: [backend]
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
       interval: 10s
@@ -107,11 +87,10 @@ services:
     image: rabbitmq:4-alpine # no management plugin: nothing to expose; the DLQ check uses rabbitmqctl
     restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?set RABBITMQ_DEFAULT_USER in .env}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?set RABBITMQ_DEFAULT_PASS in .env}
+      RABBITMQ_DEFAULT_USER: ${SERVICE_USER_RABBITMQ}
+      RABBITMQ_DEFAULT_PASS: ${SERVICE_PASSWORD_RABBITMQ}
     volumes:
       - rabbitmq:/var/lib/rabbitmq
-    networks: [backend]
     healthcheck:
       test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
       interval: 15s
@@ -120,14 +99,7 @@ services:
       start_period: 30s
     mem_limit: 512m
 
-networks:
-  edge: {}
-  backend:
-    internal: true
-
 volumes:
   pgdata:
   rabbitmq:
   uploads:
-  caddy_data:
-  caddy_config:
