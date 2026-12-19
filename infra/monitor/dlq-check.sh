@@ -7,6 +7,7 @@
 # Env:
 #   COMPOSE_FILE          compose file (default: docker-compose.prod.yml next to this script's parent dir)
 #   RABBITMQ_SERVICE      compose service name (default: rabbitmq)
+#   RABBITMQ_CONTAINER    container name instead of compose (Coolify: rabbitmq-<resource uuid>)
 #   HEALTHCHECK_PING_URL  optional healthchecks.io-style URL: pinged on success, URL/fail otherwise
 #                         (the service also alerts you if pings STOP arriving, i.e. cron/host is dead)
 set -euo pipefail
@@ -14,10 +15,12 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 compose_file="${COMPOSE_FILE:-$here/../docker-compose.prod.yml}"
 service="${RABBITMQ_SERVICE:-rabbitmq}"
+# Coolify names containers <service>-<resource uuid>: set RABBITMQ_CONTAINER to exec into it directly.
+in_mq() { if [ -n "${RABBITMQ_CONTAINER:-}" ]; then docker exec -i "$RABBITMQ_CONTAINER" "$@"; else docker compose -f "$compose_file" exec -T "$service" "$@"; fi; }
 
 ping() { [ -n "${HEALTHCHECK_PING_URL:-}" ] && curl -fsS -m 10 --retry 3 -o /dev/null "${HEALTHCHECK_PING_URL}$1" || true; }
 
-if ! out="$(docker compose -f "$compose_file" exec -T "$service" rabbitmqctl list_queues -q name messages 2>&1)"; then
+if ! out="$(in_mq rabbitmqctl list_queues -q name messages 2>&1)"; then
   echo "dlq-check: could not query RabbitMQ: $out" >&2
   ping /fail
   exit 1

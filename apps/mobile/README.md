@@ -122,7 +122,7 @@ cd apps/mobile && npx expo-doctor
 
 ## Production builds (EAS)
 
-The app is not hosted on Lightsail: ship it with EAS Build / dev builds pointing at the production API.
+The app is not hosted on the server: ship it with EAS Build / dev builds pointing at the production API.
 Set `EXPO_PUBLIC_API_URL=https://<your domain>` and the **production** Clerk instance's publishable key
 as EAS environment variables; they are inlined at build time. Replace the placeholder identifiers in
 `app.config.ts` (`app.homeledger.mobile`) and add icons/splash assets.

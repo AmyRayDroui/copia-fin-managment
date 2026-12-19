@@ -26,9 +26,9 @@ event-driven import pipeline, exact money handling, and a boring, self-hosted de
 flowchart LR
   web["Next.js web (Vercel)"] -->|session| clerk["Clerk (identity only)"]
   mobile["Expo mobile"] -->|session| clerk
-  web -->|HTTPS / WSS + JWT| caddy["Caddy (TLS)"]
-  mobile -->|HTTPS / WSS + JWT| caddy
-  caddy --> api["NestJS API<br/>GraphQL, uploads, JWT check"]
+  web -->|HTTPS / WSS + JWT| proxy["Coolify proxy (TLS)"]
+  mobile -->|HTTPS / WSS + JWT| proxy
+  proxy --> api["NestJS API<br/>GraphQL, uploads, JWT check"]
   api --> pg[("PostgreSQL")]
   api -- "publish" --> mq{{"RabbitMQ"}}
   mq -- "events: per-instance queue,<br/>relayed to subscriptions" --> api
@@ -46,7 +46,7 @@ API relays to the right household's subscribers.
 TypeScript (strict), pnpm workspaces + Turborepo, NestJS + Apollo (code-first GraphQL), Prisma 7 +
 PostgreSQL, RabbitMQ, Clerk, Next.js (App Router) + Tailwind, Expo (React Native), `next-intl` /
 `i18next` with ICU catalogs, Vitest + Testcontainers + Playwright, dependency-cruiser, Docker +
-Caddy, GitHub Actions, Vercel.
+Coolify, GitHub Actions, Vercel.
 
 ## Repository layout
 
@@ -61,7 +61,7 @@ packages/
   db/                              Prisma multi-file schema (one .prisma per domain) + client
   graphql/                         codegen output shared by web and mobile
   config/                          tsconfig / eslint presets
-infra/                             production compose, Caddyfile, backup and monitoring scripts
+infra/                             production compose (Coolify), backup and monitoring scripts
 docs/                              deployment runbook, backup/restore, ADRs
 ```
 
@@ -105,10 +105,10 @@ pnpm build
 ## Deployment
 
 The web app deploys to Vercel. The backend (API, worker, Postgres, RabbitMQ) is one Docker Compose
-stack behind Caddy (automatic HTTPS) on a single 4 GB VPS; its images are built in CI and pushed to
-GHCR, then deployed over SSH. See [`docs/deploy-lightsail.md`](docs/deploy-lightsail.md)
+stack on a Coolify server, behind Coolify's proxy (automatic HTTPS); Coolify builds it from this repo
+and redeploys on every push to `main`. See [`docs/deploy-coolify.md`](docs/deploy-coolify.md)
 (provisioning runbook, Clerk production setup, rollback, monitoring) and
-[`docs/backup-restore.md`](docs/backup-restore.md). Files: [`infra/`](infra), `.github/workflows/deploy.yml`.
+[`docs/backup-restore.md`](docs/backup-restore.md). Files: [`infra/`](infra).
 
 ## Security notes
 
@@ -117,10 +117,9 @@ GHCR, then deployed over SSH. See [`docs/deploy-lightsail.md`](docs/deploy-light
   repo. Only the publishable key (public by design) is inlined into the web build on Vercel.
 - Auth fails closed: Clerk by default; the fake provider must be requested by name and is rejected when
   `NODE_ENV=production`. Tenant isolation: every resolver scopes by the household from the auth context.
-- Upload rate limit, GraphQL depth/complexity limits, a CORS allowlist, security headers at the proxy
-  (HSTS, `frame-ancestors 'none'`) and zod-validated env at boot; uploaded files get random names and
+- Upload rate limit, GraphQL depth/complexity limits, a CORS allowlist and zod-validated env at boot; uploaded files get random names and
   are deleted after a retention period.
-- Only Caddy publishes ports in production; Postgres and RabbitMQ are on an internal-only network.
+- In production nothing in the stack publishes a host port: only the API is routed by the proxy; Postgres and RabbitMQ are reachable only inside the stack.
 
 ## Architecture decisions
 

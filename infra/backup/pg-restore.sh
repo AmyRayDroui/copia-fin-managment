@@ -6,16 +6,18 @@
 # The live restore asks you to type the database name first, and refuses without a terminal.
 #
 # Env: COMPOSE_FILE (default docker-compose.prod.yml next to this script's parent dir),
-#      POSTGRES_SERVICE (default postgres). User and database come from the container's environment.
+#      POSTGRES_SERVICE (default postgres), or PG_CONTAINER (Coolify: postgres-<resource uuid>). User and database come from the container's environment.
 # For a live restore, stop the writers first: docker compose -f ... stop api worker
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 compose_file="${COMPOSE_FILE:-$here/../docker-compose.prod.yml}"
 service="${POSTGRES_SERVICE:-postgres}"
+# Coolify names containers <service>-<resource uuid>: set PG_CONTAINER to exec into it directly.
+in_pg() { if [ -n "${PG_CONTAINER:-}" ]; then docker exec -i "$PG_CONTAINER" "$@"; else docker compose -f "$compose_file" exec -T "$service" "$@"; fi; }
 dump="${1:-}"
 mode="${2:-scratch}"
-psql_c() { docker compose -f "$compose_file" exec -T "$service" sh -c "$1"; }
+psql_c() { in_pg sh -c "$1"; }
 counts() {
   psql_c "psql -U \"\$POSTGRES_USER\" -d \"$1\" -Atc \"SELECT table_name, (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I', table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1\""
 }
@@ -45,7 +47,7 @@ fi
 
 psql_c "psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d postgres -c 'DROP DATABASE IF EXISTS \"$target\" WITH (FORCE)' -c 'CREATE DATABASE \"$target\"'"
 # pg_restore reads the dump from stdin; --no-owner/--no-acl so it works whatever role made the dump.
-docker compose -f "$compose_file" exec -T "$service" \
+in_pg \
   sh -c "pg_restore --no-owner --no-acl --exit-on-error -U \"\$POSTGRES_USER\" -d \"$target\"" < "$dump"
 echo "restore into '$target' finished"
 
