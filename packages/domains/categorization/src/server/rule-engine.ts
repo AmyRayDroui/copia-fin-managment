@@ -1,11 +1,16 @@
 import { createContext, Script } from 'node:vm';
 import { MAX_PATTERN_LENGTH, type RuleLike } from '../shared/index.js';
 
-// Strip bidi marks (common in Hebrew bank exports), compose, and fold case (a no-op for Hebrew).
+// Strip bidi marks (common in Hebrew bank exports), compose, unify Hebrew quotes/maqaf and
+// whitespace, and fold case (a no-op for Hebrew).
 const norm = (s: string) =>
   s
     .replace(/[‎‏‪-‮]/g, '')
     .normalize('NFC')
+    .replace(/[\u05f4\u201c\u201d]/g, '"') // gershayim / curly -> "
+    .replace(/[\u05f3\u2018\u2019]/g, "'") // geresh / curly -> '
+    .replace(/\u05be/g, '-') // maqaf -> hyphen
+    .replace(/\s+/g, ' ') // includes NBSP
     .toLowerCase();
 
 // Cheap first filter for the classic (a+)+ shape. It is NOT a safety guarantee: (a|a)*$ and many

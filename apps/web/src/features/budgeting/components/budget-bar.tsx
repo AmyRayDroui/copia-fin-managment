@@ -22,7 +22,8 @@ export function BudgetBar({
   const ready = useAfterPaint();
   const status = budgetStatus(planned, actual);
   const money = (v: number) => formatMoney(v, locale);
-  const width = status.kind === 'none' || !ready ? 0 : status.progress * 100;
+  if (status.kind === 'none') return null;
+  const width = !ready ? 0 : status.progress * 100;
   return (
     <>
       <div className="mini" aria-hidden="true">
@@ -35,12 +36,10 @@ export function BudgetBar({
         />
       </div>
       <div className={status.kind === 'over' ? 'st over' : 'st'}>
-        {status.kind === 'none'
-          ? t('budgeting.dashboard.none')
-          : t(`budgeting.dashboard.${status.kind}`, {
-              amount: money(status.amount),
-              planned: money(status.planned),
-            })}
+        {t(`budgeting.dashboard.${status.kind}`, {
+          amount: money(status.amount),
+          planned: money(status.planned),
+        })}
       </div>
     </>
   );

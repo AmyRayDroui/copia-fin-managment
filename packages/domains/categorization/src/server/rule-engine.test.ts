@@ -20,6 +20,20 @@ describe('categorize', () => {
     ).toBeNull();
   });
 
+  it.each([
+    ['בע״מ', 'בע"מ'],
+    ['בע"מ', 'בע״מ'],
+    ['רמי לוי', 'רמי  לוי'],
+    ['רמי לוי', 'רמי\u00a0לוי'],
+    ['רב־קו', 'רב-קו'],
+  ])('matches %j with pattern %j (Hebrew quotes, spaces, maqaf)', (d, p) => {
+    expect(
+      categorize({ description: d }, [
+        rule({ id: 'a', pattern: p, categoryId: 'c' }),
+      ]),
+    ).toBe('c');
+  });
+
   it('matches contains case-insensitively', () => {
     const rules = [rule({ id: 'a', pattern: 'netflix', categoryId: 'ent' })];
     expect(categorize({ description: 'NETFLIX.COM 8.99' }, rules)).toBe('ent');

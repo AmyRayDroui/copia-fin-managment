@@ -129,6 +129,7 @@ type MonthTotals {
 
 type Mutation {
   acceptInvite(token: String!): Household!
+  applyRules: Int!
   bulkCategorize(categoryId: ID, ids: [ID!]!): Int!
   createAccount(input: CreateAccountInput!): Account!
   createCategory(input: CreateCategoryInput!): Category!
