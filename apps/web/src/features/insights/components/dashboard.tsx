@@ -5,7 +5,8 @@ import { BudgetsDocument } from '@hl/budgeting/client';
 import { MonthSummaryDocument } from '@hl/insights/client';
 import { CategoriesDocument } from '@hl/ledger/client';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { cn } from '../../../lib/cn';
 import { errorCode, errorMessageKey } from '../../../lib/errors';
 import { recentMonths } from '../../../lib/format';
 import { categoryLabel } from '../lib/labels';
@@ -45,6 +46,10 @@ export function Dashboard() {
   const summaryData = summary.data ?? summary.previousData;
   const budgetData = budgets.data ?? budgets.previousData;
   const categoryData = categories.data;
+  // The month the shown data belongs to: lags `month` until the new month's data arrives.
+  const shown = useRef(month);
+  if (summary.data) shown.current = month;
+  const stale = !summary.data;
 
   const slices = useMemo(
     () =>
@@ -93,16 +98,19 @@ export function Dashboard() {
   } else {
     const s = summaryData.monthSummary;
     body = (
-      <>
+      <div
+        className={cn('grid gap-5 transition-opacity', stale && 'opacity-60')}
+        aria-busy={stale}
+      >
+        <KpiTiles income={s.income} expense={s.expense} net={s.net} />
         <CategoryChart
-          month={month}
+          month={shown.current}
           total={slices.reduce((a, c) => a + c.amount, 0)}
           slices={slices}
           labelOf={labelOf}
         />
-        <KpiTiles income={s.income} expense={s.expense} net={s.net} />
-        <TrendChart trend={s.trend} month={month} />
-      </>
+        <TrendChart trend={s.trend} month={shown.current} />
+      </div>
     );
   }
 

@@ -227,8 +227,9 @@ export class PrismaLedgerRepository
       WHERE "householdId" = ${householdId}
         AND "date" >= ${r.from}::date AND "date" <= ${r.to}::date
         ${r.accountId ? Prisma.sql`AND "accountId" = ${r.accountId}` : Prisma.empty}
-      GROUP BY "categoryId"
-      ORDER BY "categoryId" NULLS LAST`;
+      -- uncategorized inflows and outflows stay apart, so a salary is not netted away by spending
+      GROUP BY "categoryId", ("categoryId" IS NULL AND "amount" > 0)
+      ORDER BY "categoryId" NULLS LAST, total DESC`;
     return rows.map((x) => ({
       categoryId: x.categoryId,
       total: toMoney(x.total),

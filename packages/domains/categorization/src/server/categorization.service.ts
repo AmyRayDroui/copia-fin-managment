@@ -12,7 +12,8 @@ import {
   type RuleData,
   type RuleView,
 } from './categorization.repository.js';
-import { compilePattern } from './rule-engine.js';
+import { DEFAULT_PRIORITY, DEFAULT_RULES } from './default-rules.js';
+import { categorize, compilePattern } from './rule-engine.js';
 
 const fail = (code: string) => new GraphQLError(code, { extensions: { code } });
 
@@ -37,7 +38,8 @@ export class CategorizationService {
 
   /**
    * For the import pipeline: the household's rules, minus those pointing at a category that
-   * no longer exists (so one stale rule cannot fail a whole import).
+   * no longer exists (so one stale rule cannot fail a whole import), followed by the built-in
+   * keyword rules for the system categories.
    */
   async activeRules(tenant: TenantContext): Promise<RuleView[]> {
     const [rules, categories] = await Promise.all([
@@ -45,7 +47,46 @@ export class CategorizationService {
       this.ledger.categories(tenant),
     ]);
     const ids = new Set(categories.map((c) => c.id));
-    return rules.filter((r) => ids.has(r.categoryId));
+    const bySystemKey = new Map(
+      categories.flatMap((c) => (c.systemKey ? [[c.systemKey, c.id]] : [])),
+    );
+    const defaults = Object.entries(DEFAULT_RULES).flatMap(([key, words]) => {
+      const categoryId = bySystemKey.get(key);
+      return categoryId
+        ? words.map((pattern, i) => ({
+            id: `default:${key}:${i}`,
+            match: 'contains' as const,
+            pattern,
+            categoryId,
+            priority: DEFAULT_PRIORITY,
+          }))
+        : [];
+    });
+    return [...rules.filter((r) => ids.has(r.categoryId)), ...defaults];
+  }
+
+  /** Applies the rules to the household's uncategorized rows; returns how many changed. */
+  async applyRules(tenant: TenantContext): Promise<number> {
+    const rules = await this.activeRules(tenant);
+    const byCategory = new Map<string, string[]>();
+    let after: string | null = null;
+    do {
+      const page = await this.ledger.transactions(tenant, {}, after, 200);
+      for (const { node } of page.edges) {
+        const c = node.categoryId === null ? categorize(node, rules) : null;
+        if (c) byCategory.set(c, [...(byCategory.get(c) ?? []), node.id]);
+      }
+      after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+    } while (after);
+    let n = 0;
+    for (const [categoryId, ids] of byCategory)
+      for (let i = 0; i < ids.length; i += 1000)
+        n += await this.ledger.bulkCategorize(
+          tenant,
+          ids.slice(i, i + 1000),
+          categoryId,
+        );
+    return n;
   }
 
   private async validate(
@@ -86,7 +127,9 @@ export class CategorizationService {
     const data = (await this.validate(tenant, input)) as RuleData;
     if (data.match === 'regex' && !compilePattern(data.pattern))
       throw fail('INVALID_RULE');
-    return this.repo.create(tenant.householdId, data);
+    const rule = await this.repo.create(tenant.householdId, data);
+    await this.applyRules(tenant);
+    return rule;
   }
 
   async update(
@@ -100,7 +143,9 @@ export class CategorizationService {
     const merged = { ...current, ...patch };
     if (merged.match === 'regex' && !compilePattern(merged.pattern))
       throw fail('INVALID_RULE');
-    return (await this.repo.update(tenant.householdId, id, patch))!;
+    const rule = (await this.repo.update(tenant.householdId, id, patch))!;
+    await this.applyRules(tenant);
+    return rule;
   }
 
   async delete(tenant: TenantContext, id: string): Promise<boolean> {

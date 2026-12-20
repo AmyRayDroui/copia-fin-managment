@@ -193,6 +193,12 @@ describe('ledger (real Postgres via testcontainers)', () => {
         dedupeKey: 'u2',
         date: '2025-06-01',
       }),
+      row(0, {
+        accountId: acc.id,
+        amount: -0.4,
+        dedupeKey: 'u3',
+        date: '2025-06-10',
+      }),
     ]);
     const totals = await ledger.aggregateByCategory(A, {
       from: '2025-06-01',
@@ -201,7 +207,8 @@ describe('ledger (real Postgres via testcontainers)', () => {
     });
     expect(totals).toEqual([
       { categoryId: groceries.id, total: -1000, count: 10_000 },
-      { categoryId: null, total: 0.5, count: 2 },
+      { categoryId: null, total: 0.5, count: 2 }, // uncategorized inflow (e.g. a salary)
+      { categoryId: null, total: -0.4, count: 1 }, // uncategorized outflow: not netted with it
     ]);
     const [{ sql }] = await db.$queryRaw<{ sql: { toString(): string } }[]>`
       SELECT SUM(amount) AS sql FROM "Transaction" WHERE "accountId" = ${acc.id} AND "categoryId" = ${groceries.id} AND date <= '2025-06-30'`;

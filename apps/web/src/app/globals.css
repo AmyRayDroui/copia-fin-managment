@@ -257,7 +257,7 @@ button {
   }
   .hero {
     display: grid;
-    grid-template-columns: minmax(260px, 400px) 1fr;
+    grid-template-columns: minmax(260px, 300px) 1fr;
     gap: 34px;
     align-items: center;
   }
@@ -278,7 +278,7 @@ button {
     position: relative;
     aspect-ratio: 1;
     inline-size: 100%;
-    max-inline-size: 400px;
+    max-inline-size: 300px;
     margin-inline: auto;
   }
   .pie svg {
@@ -447,6 +447,7 @@ button {
   .trend svg {
     inline-size: 100%;
     block-size: auto;
+    max-block-size: 220px;
     display: block;
     color: var(--muted);
   }
@@ -864,7 +865,20 @@ button {
     gap: 18px;
   }
   .kpis {
-    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .kpi {
+    padding: 12px 14px;
+  }
+  .kpi b {
+    font-size: 18px;
+  }
+  .mcard {
+    flex-basis: 76px;
+  }
+  .car::before,
+  .car::after {
+    flex-basis: calc(50% - 40px);
   }
   .card {
     padding: 20px;

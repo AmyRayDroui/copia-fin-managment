@@ -115,7 +115,9 @@ export function MonthCarousel({
             onClick={() => select(months.indexOf(m))}
           >
             <b>{monthLabel(m, locale)}</b>
-            <span className="num">{monthYear(m, locale)}</span>
+            {(m.endsWith('-01') || m === months[0]) && (
+              <span className="num">{monthYear(m, locale)}</span>
+            )}
           </button>
         ))}
       </div>

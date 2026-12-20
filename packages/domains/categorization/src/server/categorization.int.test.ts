@@ -26,7 +26,13 @@ describe('categorization (real Postgres via testcontainers)', () => {
       stdio: 'pipe',
     });
     db = createPrismaClient(pg.getConnectionUri());
-    const ledger = { categories: async () => [{ id: 'c1' }] };
+    const ledger = {
+      categories: async () => [{ id: 'c1' }],
+      transactions: async () => ({
+        edges: [],
+        pageInfo: { hasNextPage: false },
+      }),
+    };
     service = new CategorizationService(
       new PrismaCategorizationRepository(db),
       ledger as unknown as LedgerService,

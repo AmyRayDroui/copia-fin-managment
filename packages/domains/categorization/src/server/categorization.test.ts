@@ -53,10 +53,32 @@ const valid = {
   categoryId: 'cat-1',
   priority: 1,
 };
-const setup = (known = ['cat-1']) => {
+type Txn = { id: string; description: string; categoryId: string | null };
+const setup = (
+  known = ['cat-1'],
+  txns: Txn[] = [],
+  systemKeys: Record<string, string> = {},
+) => {
   const repo = new MemoryRepo();
   const ledger = {
-    categories: vi.fn(async () => known.map((id) => ({ id }))),
+    categories: vi.fn(async () =>
+      known.map((id) => ({ id, systemKey: systemKeys[id] ?? null })),
+    ),
+    // two pages, to exercise paging
+    transactions: vi.fn(
+      async (_t: unknown, _f: unknown, after: string | null) => {
+        const from = after ? Number(after) : 0;
+        const page = txns.slice(from, from + 1);
+        return {
+          edges: page.map((node) => ({ node })),
+          pageInfo: {
+            hasNextPage: from + 1 < txns.length,
+            endCursor: String(from + 1),
+          },
+        };
+      },
+    ),
+    bulkCategorize: vi.fn(async (_t: unknown, ids: string[]) => ids.length),
   };
   return {
     repo,
@@ -126,6 +148,44 @@ describe('CategorizationService', () => {
     expect((await service.activeRules(A)).map((r) => r.pattern)).toEqual([
       'ok',
     ]);
+  });
+
+  it('adds built-in keyword rules for system categories, after user rules', async () => {
+    const { service, repo } = setup(['cat-1', 'groc'], [], {
+      groc: 'groceries',
+    });
+    await repo.create('hh-a', {
+      ...valid,
+      match: 'contains',
+      pattern: 'שופרסל',
+    });
+    const rules = await service.activeRules(A);
+    expect(rules[0]).toMatchObject({ pattern: 'שופרסל', categoryId: 'cat-1' });
+    expect(rules.some((r) => r.categoryId === 'groc')).toBe(true);
+    // a default whose system category is missing is skipped
+    expect(rules.every((r) => ['cat-1', 'groc'].includes(r.categoryId))).toBe(
+      true,
+    );
+  });
+
+  it('creating a rule categorizes existing uncategorized rows only', async () => {
+    const { service, ledger } = setup(
+      ['cat-1'],
+      [
+        { id: 't1', description: 'NETFLIX.COM', categoryId: null },
+        { id: 't2', description: 'NETFLIX.COM', categoryId: 'cat-9' },
+        { id: 't3', description: 'other', categoryId: null },
+        { id: 't4', description: 'netflix', categoryId: null },
+      ],
+    );
+    await service.create(A, valid);
+    expect(ledger.bulkCategorize).toHaveBeenCalledOnce();
+    expect(ledger.bulkCategorize).toHaveBeenCalledWith(
+      A,
+      ['t1', 't4'],
+      'cat-1',
+    );
+    expect(await service.applyRules(A)).toBe(2);
   });
 
   it('isolates households (kernel harness) and blocks cross-household writes', async () => {

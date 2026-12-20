@@ -25,7 +25,7 @@ export const SYSTEM_CATEGORIES: readonly {
   { systemKey: 'uncategorized', kind: 'expense', color: '#6b7280' },
 ];
 
-/** Sum and row count of one category (`null` = uncategorized) over a date range. */
+/** Sum and row count of one category over a date range. `null` = uncategorized; uncategorized inflows and outflows are two separate totals. */
 export interface CategoryTotal {
   categoryId: string | null;
   total: Money;

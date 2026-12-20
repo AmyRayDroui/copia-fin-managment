@@ -71,6 +71,12 @@ export class CategorizationResolver {
     return this.service.update(t, id, input);
   }
 
+  /** Re-runs the rules over uncategorized transactions; returns how many were categorized. */
+  @Mutation(() => Int)
+  applyRules(@Tenant() t: TenantContext) {
+    return this.service.applyRules(t);
+  }
+
   @Mutation(() => Boolean)
   deleteRule(
     @Tenant() t: TenantContext,
