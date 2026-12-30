@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { UPLOAD_EXTENSIONS } from '../shared/index.js';
 
@@ -43,10 +43,28 @@ export async function saveUpload(
   return name;
 }
 
+const STORED_NAME = /^[0-9a-f-]{36}\.(xlsx|csv)$/;
+
+/** Stored uploads last written before `before`; nothing else that may lie in the directory. */
+export async function uploadsBefore(
+  dir: string,
+  before: number,
+): Promise<string[]> {
+  const names = await readdir(dir).catch((e: NodeJS.ErrnoException) => {
+    if (e.code === 'ENOENT') return []; // no upload yet
+    throw e;
+  });
+  const old: string[] = [];
+  for (const name of names.filter((n) => STORED_NAME.test(n))) {
+    const file = await stat(join(dir, name)).catch(() => undefined); // just removed
+    if (file && file.mtimeMs < before) old.push(name);
+  }
+  return old;
+}
+
 /** Resolves a stored name inside the uploads dir; refuses anything that is not a plain file name. */
 export function uploadPath(dir: string, name: string): string {
-  if (!/^[0-9a-f-]{36}\.(xlsx|csv)$/.test(name))
-    throw new Error('Invalid stored file name');
+  if (!STORED_NAME.test(name)) throw new Error('Invalid stored file name');
   return join(dir, name);
 }
 

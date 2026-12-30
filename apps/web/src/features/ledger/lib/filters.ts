@@ -23,13 +23,16 @@ export const EMPTY_FILTERS: LedgerFilters = {
 
 export const PAGE_SIZE = 50;
 
-/** `/transactions?month=2026-12&kind=transfer`, as other pages link to it; anything else is ignored. */
+/** `/transactions?month=2026-12&kind=transfer` or `?year=2026`, as other pages link to it; anything else is ignored. */
 export function fromSearch(
   params: Record<string, string | string[] | undefined>,
 ): LedgerFilters {
-  const { month, kind } = params;
+  const { month, year, kind } = params;
   return {
     ...EMPTY_FILTERS,
+    ...(typeof year === 'string' && /^\d{4}$/.test(year)
+      ? { from: `${year}-01-01`, to: `${year}-12-31` }
+      : {}),
     ...(typeof month === 'string' && isMonth(month) ? monthRange(month) : {}),
     kind: transactionKinds.find((k) => k === kind) ?? '',
   };

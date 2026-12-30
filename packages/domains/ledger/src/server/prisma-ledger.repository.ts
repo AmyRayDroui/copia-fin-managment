@@ -9,6 +9,7 @@ import type { OnModuleDestroy } from '@nestjs/common';
 import type {
   CategoryKind,
   CategoryTotal,
+  MonthCategoryTotal,
   TransactionKind,
 } from '../shared/index.js';
 import {
@@ -32,6 +33,9 @@ const categorySelect = {
   systemKey: true,
   name: true,
 } as const;
+
+/** Which rows income, expense and budgets are made of: no transfers. */
+const COUNTED = Prisma.sql`"kind" = 'regular'`;
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const asDate = (s: string) => new Date(s);
@@ -382,13 +386,40 @@ export class PrismaLedgerRepository
     >`
       SELECT "categoryId", SUM("amount") AS total, COUNT(*)::int AS n
       FROM "Transaction"
-      WHERE "householdId" = ${householdId} AND "kind" = 'regular'
+      WHERE "householdId" = ${householdId} AND ${COUNTED}
         AND "date" >= ${r.from}::date AND "date" <= ${r.to}::date
         ${r.accountId ? Prisma.sql`AND "accountId" = ${r.accountId}` : Prisma.empty}
       -- uncategorized inflows and outflows stay apart, so a salary is not netted away by spending
       GROUP BY "categoryId", ("categoryId" IS NULL AND "amount" > 0)
       ORDER BY "categoryId" NULLS LAST, total DESC`;
     return rows.map((x) => ({
+      categoryId: x.categoryId,
+      total: toMoney(x.total),
+      count: x.n,
+    }));
+  }
+
+  async aggregateByMonth(
+    householdId: string,
+    r: { from: string; to: string },
+  ): Promise<MonthCategoryTotal[]> {
+    const rows = await this.client.$queryRaw<
+      {
+        month: string;
+        categoryId: string | null;
+        total: { toString(): string };
+        n: number;
+      }[]
+    >`
+      SELECT to_char("date", 'YYYY-MM') AS month, "categoryId",
+             SUM("amount") AS total, COUNT(*)::int AS n
+      FROM "Transaction"
+      WHERE "householdId" = ${householdId} AND ${COUNTED}
+        AND "date" >= ${r.from}::date AND "date" <= ${r.to}::date
+      GROUP BY month, "categoryId", ("categoryId" IS NULL AND "amount" > 0)
+      ORDER BY month, "categoryId" NULLS LAST, total DESC`;
+    return rows.map((x) => ({
+      month: x.month,
       categoryId: x.categoryId,
       total: toMoney(x.total),
       count: x.n,

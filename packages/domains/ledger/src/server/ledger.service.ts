@@ -11,6 +11,7 @@ import {
   TRANSACTIONS_CHANGED,
   transactionKinds,
   type CategoryTotal,
+  type MonthCategoryTotal,
 } from '../shared/index.js';
 import {
   LedgerRepository,
@@ -611,6 +612,16 @@ export class LedgerService {
     importJobId: string,
   ): Promise<number> {
     return this.repo.countByImportJob(tenant.householdId, importJobId);
+  }
+
+  /** Like `aggregateByCategory`, one row per month and category. */
+  aggregateByMonth(
+    tenant: TenantContext,
+    range: { from: string; to: string },
+  ): Promise<MonthCategoryTotal[]> {
+    if (!isDay(range.from) || !isDay(range.to) || range.from > range.to)
+      return Promise.reject(fail('INVALID_FILTER'));
+    return this.repo.aggregateByMonth(tenant.householdId, range);
   }
 
   /**

@@ -4,4 +4,6 @@ export {
   SummaryChangedDocument,
   type MonthSummaryQuery,
   type MonthSummaryQueryVariables,
+  YearSummaryDocument,
+  type YearSummaryQuery,
 } from '@hl/graphql';

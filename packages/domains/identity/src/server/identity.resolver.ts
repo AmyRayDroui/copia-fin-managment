@@ -94,6 +94,15 @@ export class IdentityResolver {
     return this.identity.leaveHousehold(t);
   }
 
+  /** Owners only; `confirmation` is the word DELETE. There is no way back. */
+  @Mutation(() => Boolean)
+  deleteHousehold(
+    @Tenant() t: AuthTenant,
+    @Args('confirmation', { type: () => String }) confirmation: string,
+  ) {
+    return this.identity.deleteHousehold(t, confirmation);
+  }
+
   @Mutation(() => UserType)
   updateDisplayName(
     @Tenant() t: AuthTenant,

@@ -438,6 +438,96 @@ describe('demo backend: transfer suggestions', () => {
   });
 });
 
+describe('demo backend: the year', () => {
+  const yearOf = (b: ReturnType<typeof make>, year: number) =>
+    call(b, 'YearSummary', { year })['yearSummary'];
+  const cents = (n: number) => Math.round(n * 100);
+
+  it('is its twelve months, next to the same part of the year before', () => {
+    const b = make();
+    const y = yearOf(b, 2026);
+    expect(y.months).toHaveLength(12);
+    for (const m of y.months)
+      expect(m.net).toBe(
+        call(b, 'MonthSummary', { month: m.month })['monthSummary'].net,
+      );
+    expect(cents(y.net)).toBe(
+      y.months.reduce((a: number, m: Any) => a + cents(m.net), 0),
+    );
+    expect(cents(y.expense)).toBe(
+      y.byCategory
+        .filter((c: Any) => c.kind === 'expense')
+        .reduce((a: number, c: Any) => a + cents(c.total), 0),
+    );
+    expect(y.transfersLeftOut).toBeGreaterThan(0);
+    expect(y.previousTo).toBe('2025-12-16');
+    // The demo starts in July 2025, and December only counts up to the 16th.
+    const last = yearOf(b, 2025);
+    expect(y.previous.expense).toBeLessThan(last.expense);
+    expect(last.previous).toBeNull();
+    expect(last.previousTo).toBe('2024-12-31');
+  });
+
+  it('a year without rows has nothing to show', () => {
+    expect(yearOf(make(), 2020)).toMatchObject({
+      income: 0,
+      byCategory: [],
+      previous: null,
+    });
+  });
+});
+
+describe('demo backend: files and deletion', () => {
+  const t = (key: string) => key.split('.').at(-1)!;
+
+  it('writes the rows a filter shows, with names', async () => {
+    const b = make();
+    const filter = { from: '2026-12-01', to: '2026-12-31' };
+    const rows = page(b, { first: 500, filter }).transactions.edges;
+    const text = await b.exportCsv('transactions', filter, t);
+    const [header, ...lines] = text.trimEnd().split('\r\n');
+    expect(header).toContain('date,account,description');
+    expect(lines).toHaveLength(rows.length);
+    expect(lines[0]).toContain('Demo ');
+    expect(lines.join()).toContain('groceries');
+  });
+
+  it.each([
+    ['bills', 'Demo Checking'],
+    ['valuations', 'Demo Apartment'],
+    ['goals', 'Demo Savings Plan'],
+  ] as const)('writes %s', async (kind, content) => {
+    expect(await make().exportCsv(kind, {}, t)).toContain(content);
+  });
+
+  it('deletes everything, for an owner who typed the word', () => {
+    const b = make();
+    const refused = (code: string) => expect.objectContaining({ code });
+    expect(() => call(b, 'DeleteHousehold', { confirmation: 'x' })).toThrow(
+      refused('CONFIRMATION_REQUIRED'),
+    );
+    call(b, 'AcceptInvite'); // now a member of someone else's
+    expect(() =>
+      call(b, 'DeleteHousehold', { confirmation: 'DELETE' }),
+    ).toThrow(refused('FORBIDDEN'));
+    call(b, 'LeaveHousehold');
+    call(b, 'DeleteHousehold', { confirmation: 'DELETE' });
+    expect(page(b).transactions.edges).toEqual([]);
+    for (const [op, field] of [
+      ['Accounts', 'accounts'],
+      ['Rules', 'rules'],
+      ['Bills', 'bills'],
+      ['Holdings', 'holdings'],
+      ['Goals', 'goals'],
+    ] as const)
+      expect(call(b, op)[field]).toEqual([]);
+    expect(call(b, 'Categories')['categories'].length).toBeGreaterThan(5);
+    expect(call(b, 'Budgets', { month: '2026-12' })['budgets']).toEqual([]);
+    const { members } = call(b, 'Household')['household'];
+    expect(members).toMatchObject([{ userId: 'demo-user', role: 'owner' }]);
+  });
+});
+
 describe('demo backend: rows typed in by hand', () => {
   it('adds, edits and deletes one, and the totals follow', () => {
     const b = make();

@@ -8,10 +8,13 @@ export function KpiRow({
   income,
   expense,
   net,
+  notes,
 }: {
   income: number;
   expense: number;
   net: number;
+  /** A line under each amount, such as last year's. */
+  notes?: Record<'income' | 'expense' | 'net', string> | undefined;
 }) {
   const { t, locale, colors } = useApp();
   const tiles = [
@@ -28,7 +31,9 @@ export function KpiRow({
           <View
             key={key}
             accessible
-            accessibilityLabel={`${label}: ${money}`}
+            accessibilityLabel={
+              notes ? `${label}: ${money}, ${notes[key]}` : `${label}: ${money}`
+            }
             style={[styles.tile, { backgroundColor: tint }]}
           >
             <AppText size={13} color={colors.muted} numberOfLines={1}>
@@ -43,6 +48,11 @@ export function KpiRow({
             >
               {money}
             </AppText>
+            {notes ? (
+              <AppText size={12} color={colors.muted}>
+                {notes[key]}
+              </AppText>
+            ) : null}
           </View>
         );
       })}

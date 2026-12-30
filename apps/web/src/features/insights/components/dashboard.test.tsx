@@ -48,6 +48,9 @@ describe('Dashboard (fake demo data)', () => {
       screen.getByRole('heading', { name: 'Where the money went' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Six-month trend')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'See the whole year' }),
+    ).toHaveAttribute('href', '/year');
     expect(screen.getByRole('option', { selected: true })).toHaveAccessibleName(
       'December 2026',
     );

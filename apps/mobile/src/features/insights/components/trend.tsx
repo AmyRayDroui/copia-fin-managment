@@ -6,19 +6,22 @@ import { fontFamily } from '../../../lib/theme/tokens';
 import { useApp } from '../../../providers/app';
 import { TREND_VIEW, trendGeometry, type TrendMonth } from '../lib/trend';
 
-/** Income vs spending for the six months up to the shown one; the shown month is the bold pair. */
+/** Income vs spending per month; the shown month, if any, is the bold pair. */
 export function TrendChart({
+  title,
   trend,
   month,
 }: {
+  title: string;
   trend: TrendMonth[];
-  month: string;
+  month?: string;
 }) {
   const { t, locale, colors } = useApp();
   // The SVG is not mirrored by React Native: the geometry mirrors the time axis for RTL.
-  const geo = trendGeometry(trend, month, I18nManager.isRTL);
+  const geo = trendGeometry(trend, month ?? '', I18nManager.isRTL);
   const { width, height } = TREND_VIEW;
-  const summary = `${t('insights.dashboard.trend')}: ${trend
+  const strong = (selected: boolean) => selected || !month;
+  const summary = `${title}: ${trend
     .map(
       (m) =>
         `${monthLabel(m.month, locale)} ${t('insights.dashboard.income')} ${formatMoney(m.income, locale)}, ${t('insights.dashboard.expense')} ${formatMoney(m.expense, locale)}`,
@@ -27,7 +30,7 @@ export function TrendChart({
   return (
     <Card style={styles.card}>
       <AppText weight="extrabold" size={17}>
-        {t('insights.dashboard.trend')}
+        {title}
       </AppText>
       <Svg
         width="100%"
@@ -54,7 +57,7 @@ export function TrendChart({
             {...b.income}
             rx={3}
             fill={colors.inc}
-            opacity={b.selected ? 1 : 0.5}
+            opacity={strong(b.selected) ? 1 : 0.5}
           />
         ))}
         {geo.bars.map((b) => (
@@ -63,7 +66,7 @@ export function TrendChart({
             {...b.expense}
             rx={3}
             fill={colors.exp}
-            opacity={b.selected ? 1 : 0.5}
+            opacity={strong(b.selected) ? 1 : 0.5}
           />
         ))}
         {geo.bars.map((b) => (

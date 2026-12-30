@@ -1,6 +1,7 @@
 {
   "errors": {
-    "INVALID_MONTH": "The month must be in the form YYYY-MM."
+    "INVALID_MONTH": "The month must be in the form YYYY-MM.",
+    "INVALID_YEAR": "The year is not valid."
   },
   "dashboard": {
     "title": "Where the money went",
@@ -18,5 +19,24 @@
     "empty": "No spending recorded for this month.",
     "transfers": "{count, plural, one {# transfer between your accounts is not counted here.} other {# transfers between your accounts are not counted here.}}",
     "showTransfers": "Show transfers"
+  },
+  "year": {
+    "title": "The year",
+    "open": "See the whole year",
+    "view": "What to show",
+    "byMonth": "Month",
+    "byYear": "Year",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "months": "Month by month",
+    "numbers": "Show the numbers",
+    "month": "Month",
+    "categories": "By category",
+    "category": "Category",
+    "before": "{amount} in {year}",
+    "partial": "{year} is counted up to {date}, to compare the same part of both years.",
+    "first": "There is nothing from {year} to compare with.",
+    "empty": "Nothing was recorded in {year}.",
+    "transactions": "Show the transactions"
   }
 }

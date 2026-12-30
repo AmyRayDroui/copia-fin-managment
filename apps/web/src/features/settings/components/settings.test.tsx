@@ -348,6 +348,68 @@ describe('Settings: household', () => {
   });
 });
 
+describe('Settings: your data', () => {
+  it('offers every file, under a name of its own', async () => {
+    setup();
+    await open('Your data');
+    for (const name of ['Transactions', 'Bills', 'Goals'])
+      expect(
+        screen.getByRole('button', { name: `Download ${name}` }),
+      ).toBeEnabled();
+  });
+
+  it.each([
+    ['en', 'Your data', 'Delete this household', 'DELETE', 'Delete', 'delete '],
+    ['he', 'הנתונים שלכם', 'מחיקת משק הבית', 'מחיקה', 'מחיקה', 'מחיקה'],
+  ] as const)(
+    'deletes the household only once the word is typed (%s)',
+    async (locale, tab, title, word, submit, typed) => {
+      const { backend } = setup(locale);
+      await open(tab);
+      await userEvent.click(await screen.findByRole('button', { name: title }));
+      const d = within(await dialog());
+      const go = d.getByRole('button', { name: submit });
+      expect(go).toBeDisabled();
+      const input = d.getByLabelText(new RegExp(word));
+      await userEvent.type(input, 'x');
+      expect(go).toBeDisabled();
+      await userEvent.clear(input);
+      await userEvent.type(input, typed);
+      await userEvent.click(go);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(backend.resolve('Accounts')).toEqual({ accounts: [] });
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        locale === 'en' ? 'The household was deleted' : 'משק הבית נמחק',
+      );
+    },
+  );
+
+  it('cancelling keeps everything, and only owners are offered it', async () => {
+    const { backend } = setup();
+    await open('Your data');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Delete this household' }),
+    );
+    await userEvent.click(
+      within(await dialog()).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      (backend.resolve('Accounts') as { accounts: unknown[] }).accounts,
+    ).not.toEqual([]);
+
+    cleanup();
+    backend.resolve('AcceptInvite'); // a member there, not an owner
+    renderApp(<Settings />, 'en', { signedIn: true, backend });
+    await open('Your data');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Delete this household' }),
+      ).toBeNull(),
+    );
+  });
+});
+
 describe('Settings: language and RTL', () => {
   it('offers the language switcher', async () => {
     setup();

@@ -47,6 +47,14 @@ export abstract class IdentityRepository {
     memberId: string,
   ): Promise<RemovalRefused | null>;
   /**
+   * Deletes the household and everything in it, for an owner. The users who were in it, or null
+   * when `userId` is not an owner.
+   */
+  abstract deleteHousehold(
+    householdId: string,
+    userId: string,
+  ): Promise<string[] | null>;
+  /**
    * Atomically consumes a valid, unused, unexpired invite, adds the member and makes the household
    * their active one. Returns the household id, or null.
    */

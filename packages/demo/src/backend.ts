@@ -1,4 +1,5 @@
 import { billOperations } from './bills.js';
+import { createExport } from './exports.js';
 import { householdOperations } from './household.js';
 import { createUpload, importOperations } from './imports.js';
 import { ledgerOperations } from './ledger.js';
@@ -53,6 +54,7 @@ export function createDemoBackend({
     emit: (op: string, payload: Record<string, unknown>) =>
       state.emit(op, payload),
     upload: createUpload(state),
+    exportCsv: createExport(state, operations),
   };
 }
 

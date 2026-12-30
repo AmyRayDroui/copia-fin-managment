@@ -14,6 +14,7 @@ import {
   netWorthModule,
 } from './accounts-ledger.module.js';
 import { validateEnv, type Env } from './env.js';
+import { exportsModule } from './exports.module.js';
 import { AppGraphQLModule } from './graphql/graphql.module.js';
 import { identityModule } from './identity.module.js';
 import { ingestionModule } from './ingestion.module.js';
@@ -57,6 +58,7 @@ import { READY_DB, ReadyController } from './ready.controller.js';
     goalsModule,
     insightsModule,
     ingestionModule,
+    exportsModule,
     AppGraphQLModule,
   ],
   controllers: [HealthController, ReadyController],

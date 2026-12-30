@@ -1,6 +1,7 @@
 {
   "errors": {
-    "INVALID_MONTH": "החודש חייב להיות בפורמט YYYY-MM."
+    "INVALID_MONTH": "החודש חייב להיות בפורמט YYYY-MM.",
+    "INVALID_YEAR": "השנה אינה תקינה."
   },
   "dashboard": {
     "title": "לאן הלך הכסף",
@@ -18,5 +19,24 @@
     "empty": "לא נרשמו הוצאות בחודש הזה.",
     "transfers": "{count, plural, one {העברה אחת בין החשבונות שלכם לא נספרת כאן.} other {# העברות בין החשבונות שלכם לא נספרות כאן.}}",
     "showTransfers": "הצגת ההעברות"
+  },
+  "year": {
+    "title": "השנה",
+    "open": "לתמונה השנתית",
+    "view": "מה להציג",
+    "byMonth": "חודש",
+    "byYear": "שנה",
+    "previousYear": "שנה קודמת",
+    "nextYear": "שנה הבאה",
+    "months": "חודש אחר חודש",
+    "numbers": "הצגת המספרים",
+    "month": "חודש",
+    "categories": "לפי קטגוריה",
+    "category": "קטגוריה",
+    "before": "{amount} ב־{year}",
+    "partial": "{year} נספרת עד {date}, כדי להשוות את אותו חלק של שתי השנים.",
+    "first": "אין נתונים מ־{year} להשוואה.",
+    "empty": "לא נרשם דבר ב־{year}.",
+    "transactions": "הצגת התנועות"
   }
 }

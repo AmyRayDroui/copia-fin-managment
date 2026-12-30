@@ -43,6 +43,7 @@
     "budgets": "Budgets",
     "household": "Household",
     "language": "Language",
-    "languageHint": "The language is remembered on this device and saved to your profile."
+    "languageHint": "The language is remembered on this device and saved to your profile.",
+    "data": "Your data"
   }
 }

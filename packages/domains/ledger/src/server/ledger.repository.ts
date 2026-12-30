@@ -2,6 +2,7 @@ import type { Money } from '@hl/money';
 import type {
   CategoryKind,
   CategoryTotal,
+  MonthCategoryTotal,
   TransactionKind,
   TransactionOrigin,
 } from '../shared/index.js';
@@ -208,4 +209,9 @@ export abstract class LedgerRepository {
     householdId: string,
     range: { from: string; to: string; accountId?: string },
   ): Promise<CategoryTotal[]>;
+  /** The same rows, per month. */
+  abstract aggregateByMonth(
+    householdId: string,
+    range: { from: string; to: string },
+  ): Promise<MonthCategoryTotal[]>;
 }

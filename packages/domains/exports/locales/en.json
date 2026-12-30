@@ -1,0 +1,54 @@
+{
+  "errors": {
+    "EXPORT_NOT_FOUND": "There is no such file.",
+    "INVALID_EXPORT": "The file could not be made.",
+    "EXPORT_FAILED": "The download did not finish. Try again."
+  },
+  "title": "Download your data",
+  "intro": "As CSV files, which open in Excel, Numbers and Google Sheets.",
+  "download": "Download CSV",
+  "downloadShown": "Download these as CSV",
+  "files": {
+    "transactions": "Transactions",
+    "bills": "Bills",
+    "valuations": "Assets and debts, with every value",
+    "goals": "Goals"
+  },
+  "yes": "Yes",
+  "no": "No",
+  "kinds": {
+    "regular": "Regular",
+    "transfer": "Transfer"
+  },
+  "origins": {
+    "import": "Imported",
+    "manual": "Added by hand"
+  },
+  "columns": {
+    "date": "Date",
+    "account": "Account",
+    "description": "Description",
+    "merchant": "Merchant",
+    "amount": "Amount",
+    "currency": "Currency",
+    "category": "Category",
+    "kind": "Kind",
+    "otherAccount": "Other account",
+    "origin": "Source",
+    "note": "Note",
+    "name": "Name",
+    "expected": "Expected amount",
+    "estimate": "Amount changes",
+    "everyMonths": "Every (months)",
+    "startsOn": "First due date",
+    "endsOn": "Ends on",
+    "type": "Type",
+    "value": "Value",
+    "closedOn": "Closed on",
+    "target": "Target",
+    "targetDate": "Target date",
+    "saved": "Saved",
+    "follows": "Follows"
+  },
+  "downloadNamed": "Download {name}"
+}

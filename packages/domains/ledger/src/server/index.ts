@@ -11,6 +11,7 @@ export {
   isDay,
   LedgerService,
   MAX_AMOUNT,
+  MAX_PAGE,
   type CategoryInput,
   type LedgerCleanup,
   type TransactionConnection,

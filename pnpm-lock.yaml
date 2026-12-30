@@ -278,6 +278,9 @@ importers:
       '@hl/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@hl/exports':
+        specifier: workspace:*
+        version: link:../../packages/domains/exports
       '@hl/goals':
         specifier: workspace:*
         version: link:../../packages/domains/goals
@@ -423,6 +426,9 @@ importers:
       '@hl/demo':
         specifier: workspace:*
         version: link:../../packages/demo
+      '@hl/exports':
+        specifier: workspace:*
+        version: link:../../packages/domains/exports
       '@hl/goals':
         specifier: workspace:*
         version: link:../../packages/domains/goals
@@ -577,6 +583,9 @@ importers:
       '@hl/demo':
         specifier: workspace:*
         version: link:../../packages/demo
+      '@hl/exports':
+        specifier: workspace:*
+        version: link:../../packages/domains/exports
       '@hl/goals':
         specifier: workspace:*
         version: link:../../packages/domains/goals
@@ -787,12 +796,18 @@ importers:
       '@hl/budgeting':
         specifier: workspace:*
         version: link:../domains/budgeting
+      '@hl/exports':
+        specifier: workspace:*
+        version: link:../domains/exports
       '@hl/goals':
         specifier: workspace:*
         version: link:../domains/goals
       '@hl/graphql':
         specifier: workspace:*
         version: link:../graphql
+      '@hl/identity':
+        specifier: workspace:*
+        version: link:../domains/identity
       '@hl/money':
         specifier: workspace:*
         version: link:../kernel/money
@@ -1002,6 +1017,52 @@ importers:
       testcontainers:
         specifier: ^11.14.0
         version: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.2))(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  packages/domains/exports:
+    dependencies:
+      '@hl/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@hl/bills':
+        specifier: workspace:*
+        version: link:../bills
+      '@hl/goals':
+        specifier: workspace:*
+        version: link:../goals
+      '@hl/i18n':
+        specifier: workspace:*
+        version: link:../../kernel/i18n
+      '@hl/ledger':
+        specifier: workspace:*
+        version: link:../ledger
+      '@hl/networth':
+        specifier: workspace:*
+        version: link:../networth
+      '@hl/tenancy':
+        specifier: workspace:*
+        version: link:../../kernel/tenancy
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core':
+        specifier: ^12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      graphql:
+        specifier: ^16.15.0
+        version: 16.15.0
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+    devDependencies:
+      '@hl/config':
+        specifier: workspace:*
+        version: link:../../config
+      '@vitest/coverage-v8':
+        specifier: 4.1.12
+        version: 4.1.12(vitest@4.1.12)
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.2))(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))

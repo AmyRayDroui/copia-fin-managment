@@ -291,7 +291,7 @@ export function NetWorth() {
 
       {latest ? (
         <>
-          <div className="kpis nw-kpis">
+          <div className="kpis kpis-wide">
             {(
               [
                 ['k-inc', 'assets'],

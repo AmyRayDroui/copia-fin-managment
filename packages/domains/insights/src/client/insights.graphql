@@ -20,6 +20,35 @@ query MonthSummary($month: String!) {
   }
 }
 
+query YearSummary($year: Int!) {
+  yearSummary(year: $year) {
+    year
+    income
+    expense
+    net
+    months {
+      month
+      income
+      expense
+      net
+    }
+    byCategory {
+      categoryId
+      kind
+      total
+      count
+      previous
+    }
+    transfersLeftOut
+    previousTo
+    previous {
+      income
+      expense
+      net
+    }
+  }
+}
+
 subscription SummaryChanged {
   summaryChanged {
     changed

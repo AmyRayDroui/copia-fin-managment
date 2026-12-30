@@ -58,6 +58,8 @@ export function FormDialog({
   onCancel,
   busy,
   error,
+  valid = true,
+  danger = false,
   children,
 }: {
   title: string;
@@ -66,6 +68,10 @@ export function FormDialog({
   onCancel: () => void;
   busy: boolean;
   error?: string | undefined;
+  /** False keeps the submit button off. */
+  valid?: boolean;
+  /** For what cannot be undone. */
+  danger?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations();
@@ -86,7 +92,11 @@ export function FormDialog({
           <button type="button" className="btn" onClick={onCancel}>
             {t('common.action.cancel')}
           </button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button
+            type="submit"
+            className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}
+            disabled={busy || !valid}
+          >
             {submitLabel}
           </button>
         </div>

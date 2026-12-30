@@ -49,6 +49,7 @@ describe('cache updates from subscriptions', () => {
       'transactions',
       'suggestions',
       'monthSummary',
+      'yearSummary',
       'budgets',
       'accountBalances',
       'netWorth',
@@ -66,6 +67,7 @@ describe('cache updates from subscriptions', () => {
     onSummaryChanged(client);
     expect(evict.mock.calls.map(([o]) => o.fieldName)).toEqual([
       'monthSummary',
+      'yearSummary',
       'budgets',
     ]);
     expect(refetch).toHaveBeenCalledWith(['MonthSummary', 'Budgets']);
@@ -109,7 +111,7 @@ describe('refetching only what is mounted', () => {
   it('still evicts everything, but only refetches the queries on screen', () => {
     const { client, evict, refetch } = fakeClient(true, ['Budgets']);
     onTransactionsChanged(client);
-    expect(evict).toHaveBeenCalledTimes(7);
+    expect(evict).toHaveBeenCalledTimes(8);
     expect(refetch).toHaveBeenCalledWith(['Budgets']);
   });
 

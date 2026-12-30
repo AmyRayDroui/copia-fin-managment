@@ -43,6 +43,10 @@ export interface CategoryTotal {
   total: Money;
   count: number;
 }
+/** The same, for one month (`YYYY-MM`). */
+export interface MonthCategoryTotal extends CategoryTotal {
+  month: string;
+}
 
 /**
  * For comparing descriptions: strips bidi marks (common in Hebrew bank exports), composes, unifies

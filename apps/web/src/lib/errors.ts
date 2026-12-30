@@ -20,6 +20,7 @@ const ERROR_NAMESPACES = [
   'bills',
   'networth',
   'goals',
+  'exports',
   'ingestion',
   'insights',
 ];

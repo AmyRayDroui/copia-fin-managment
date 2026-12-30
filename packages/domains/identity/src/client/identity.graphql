@@ -83,3 +83,7 @@ mutation AcceptInvite($token: String!) {
     id
   }
 }
+
+mutation DeleteHousehold($confirmation: String!) {
+  deleteHousehold(confirmation: $confirmation)
+}

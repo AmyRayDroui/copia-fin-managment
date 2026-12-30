@@ -155,6 +155,14 @@ export class PrismaImportJobRepository
     return rows.map((r) => ({ id: r.id, filePath: r.filePath! }));
   }
 
+  async knownFiles(names: string[]) {
+    const rows = await this.db.importJob.findMany({
+      where: { filePath: { in: names } },
+      select: { filePath: true },
+    });
+    return rows.map((r) => r.filePath!);
+  }
+
   async clearFile(id: string) {
     await this.db.importJob.update({ where: { id }, data: { filePath: null } });
   }

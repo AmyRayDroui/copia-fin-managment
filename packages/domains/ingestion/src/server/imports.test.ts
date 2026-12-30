@@ -328,6 +328,40 @@ describe('FileCleanupService', () => {
     expect(await svc.run(100_000)).toBe(0);
   });
 
+  it('deletes files whose job is gone, once they are surely not just being uploaded', async () => {
+    const own = await mkdtemp(join(tmpdir(), 'hl-orphans-'));
+    try {
+      const jobs = new MemoryJobs();
+      const name = (n: number) =>
+        `${String(n).repeat(8)}-0000-4000-8000-000000000000.csv`;
+      await jobs.create('hh-a', {
+        accountId: 'a',
+        source: null,
+        filePath: name(1),
+      });
+      const now = Date.now();
+      for (const [file, hoursAgo] of [
+        [name(1), 5], // still known
+        [name(2), 5],
+        [name(3), 0], // its job may be about to be created
+        ['notes.txt', 5], // not ours
+      ] as const) {
+        await writeFile(join(own, file), 'x');
+        const at = (now - hoursAgo * 3_600_000) / 1000;
+        await utimes(join(own, file), at, at);
+      }
+      const svc = new FileCleanupService(jobs, opts({ uploadDir: own }));
+      expect(await svc.run(now)).toBe(1);
+      expect((await readdir(own)).sort()).toEqual(
+        [name(1), name(3), 'notes.txt'].sort(),
+      );
+      const missing = opts({ uploadDir: join(own, 'none') });
+      expect(await new FileCleanupService(jobs, missing).run(now)).toBe(0);
+    } finally {
+      await rm(own, { recursive: true, force: true });
+    }
+  });
+
   it('runs on a timer, survives errors, and stops on destroy; interval 0 disables it', async () => {
     vi.useFakeTimers();
     try {

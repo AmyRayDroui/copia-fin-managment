@@ -21,6 +21,7 @@
     "@hl/budgeting": "workspace:*",
     "@hl/categorization": "workspace:*",
     "@hl/demo": "workspace:*",
+    "@hl/exports": "workspace:*",
     "@hl/goals": "workspace:*",
     "@hl/graphql": "workspace:*",
     "@hl/i18n": "workspace:*",

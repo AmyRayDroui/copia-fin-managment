@@ -11,7 +11,7 @@ import {
   type Operations,
 } from './state.js';
 
-interface Filter {
+export interface Filter {
   from?: string;
   to?: string;
   accountId?: string;
@@ -20,7 +20,7 @@ interface Filter {
   kind?: string;
 }
 
-function matches(row: Tx, f: Filter): boolean {
+export function matches(row: Tx, f: Filter): boolean {
   if (f.from && row.date < f.from) return false;
   if (f.to && row.date > f.to) return false;
   if (f.accountId && row.accountId !== f.accountId) return false;

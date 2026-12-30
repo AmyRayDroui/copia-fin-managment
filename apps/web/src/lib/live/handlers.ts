@@ -26,13 +26,14 @@ const TRANSACTIONS = {
     'transactions',
     'suggestions',
     'monthSummary',
+    'yearSummary',
     'budgets',
     'accountBalances',
     'netWorth',
     'goals',
   ],
 };
-const SUMMARY = { fields: ['monthSummary', 'budgets'] };
+const SUMMARY = { fields: ['monthSummary', 'yearSummary', 'budgets'] };
 const BILLS = { fields: ['bills', 'billOccurrences', 'billSuggestions'] };
 const NET_WORTH = {
   fields: ['accounts', 'accountBalances', 'holdings', 'netWorth', 'goals'],
@@ -46,6 +47,7 @@ const OPERATIONS: Record<string, string> = {
   transactions: 'Transactions',
   suggestions: 'Suggestions',
   monthSummary: 'MonthSummary',
+  yearSummary: 'YearSummary',
   budgets: 'Budgets',
   bills: 'Bills',
   billOccurrences: 'BillOccurrences',

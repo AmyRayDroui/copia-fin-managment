@@ -348,4 +348,9 @@ export class MemoryJobs extends ImportJobRepository {
   async clearFile(id: string) {
     this.must(id).filePath = null;
   }
+  async knownFiles(names: string[]) {
+    return this.jobs.flatMap((j) =>
+      j.filePath && names.includes(j.filePath) ? [j.filePath] : [],
+    );
+  }
 }
