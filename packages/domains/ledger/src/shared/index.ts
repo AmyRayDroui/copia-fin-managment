@@ -7,8 +7,16 @@ export type CategoryKind = (typeof categoryKinds)[number];
 export const transactionKinds = ['regular', 'transfer'] as const;
 export type TransactionKind = (typeof transactionKinds)[number];
 
+/** Only a manual row can be edited in full or deleted; an imported one belongs to its import. */
+export type TransactionOrigin = 'import' | 'manual';
+
 /** Routing key published (with `{ householdId, count }`) whenever a household's transactions change. */
 export const TRANSACTIONS_CHANGED = 'ledger.transactions.changed';
+
+/** What people type in by hand is mostly cash, so that account comes first when there is one. */
+export const manualAccount = <T extends { type: string }>(
+  accounts: readonly T[],
+): T | undefined => accounts.find((a) => a.type === 'cash') ?? accounts[0];
 
 /** System categories: created per household on first use; their names are translated client-side by `systemKey`. */
 export const SYSTEM_CATEGORIES: readonly {

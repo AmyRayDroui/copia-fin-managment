@@ -20,6 +20,7 @@ fragment TransactionRow on Transaction {
   currency
   categoryId
   importJobId
+  origin
   kind
   counterpartAccountId
   transferPairId
@@ -52,6 +53,25 @@ mutation UpdateTransaction($id: ID!, $input: UpdateTransactionInput!) {
 
 mutation BulkCategorize($ids: [ID!]!, $categoryId: ID) {
   bulkCategorize(ids: $ids, categoryId: $categoryId)
+}
+
+mutation CreateTransaction($input: CreateTransactionInput!) {
+  createTransaction(input: $input) {
+    ...TransactionRow
+  }
+}
+
+mutation UpdateManualTransaction(
+  $id: ID!
+  $input: UpdateManualTransactionInput!
+) {
+  updateManualTransaction(id: $id, input: $input) {
+    ...TransactionRow
+  }
+}
+
+mutation DeleteTransaction($id: ID!) {
+  deleteTransaction(id: $id)
 }
 
 query TransferCandidates($id: ID!) {

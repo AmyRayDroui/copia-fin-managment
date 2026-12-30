@@ -268,6 +268,51 @@ describe('Ledger', () => {
     );
   });
 
+  it('adds a transaction by hand, edits it and deletes it', async () => {
+    await ready();
+    const press = async (name: string) =>
+      userEvent.click(screen.getByRole('button', { name }));
+    const dialog = async () => within(await screen.findByRole('dialog'));
+    const rowOf = (text: string) =>
+      body().find((r) => r.textContent?.includes(text));
+
+    await press('Add transaction');
+    let d = await dialog();
+    await userEvent.type(d.getByLabelText('Amount'), '12.345');
+    await userEvent.click(d.getByRole('button', { name: 'Save' }));
+    expect(d.getByRole('alert')).toHaveTextContent('above zero');
+    await userEvent.clear(d.getByLabelText('Amount'));
+    await userEvent.type(d.getByLabelText('Amount'), '12,5');
+    await userEvent.selectOptions(d.getByLabelText('Category'), 'Health');
+    await userEvent.type(d.getByLabelText('Note'), 'first aid');
+    await userEvent.click(d.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(rowOf('first aid')).toBeTruthy());
+    // No description: the category's name. Money out: negative.
+    expect(rowOf('first aid')).toHaveTextContent('Health');
+    expect(rowOf('first aid')).toHaveTextContent('12.50');
+    expect(rowOf('first aid')!.querySelector('td.out')).toBeInTheDocument();
+
+    await press('Details of Health');
+    d = await dialog();
+    await userEvent.click(d.getByRole('button', { name: 'Edit' }));
+    d = await dialog();
+    expect(d.getByLabelText('Amount')).toHaveValue('12.5');
+    await userEvent.click(d.getByRole('button', { name: 'Money in' }));
+    await userEvent.type(d.getByLabelText('Description'), ' refund');
+    await userEvent.click(d.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(rowOf('Health refund')).toBeTruthy());
+    expect(rowOf('Health refund')!.querySelector('td.in')).toBeInTheDocument();
+
+    await press('Details of Health refund');
+    await userEvent.click(
+      (await dialog()).getByRole('button', { name: 'Delete' }),
+    );
+    d = await dialog();
+    expect(d.getByText(/cannot be undone/)).toBeInTheDocument();
+    await userEvent.click(d.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(rowOf('Health refund')).toBeUndefined());
+  });
+
   it('starts with the filters it is given', async () => {
     renderApp(<Ledger initial={fromSearch({ kind: 'transfer' })} />, 'en', {
       signedIn: true,

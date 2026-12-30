@@ -3,6 +3,7 @@ import type {
   CategoryKind,
   CategoryTotal,
   TransactionKind,
+  TransactionOrigin,
 } from '../shared/index.js';
 
 export interface CategoryView {
@@ -25,6 +26,7 @@ export interface TransactionView {
   categoryId: string | null;
   note: string | null;
   importJobId: string | null;
+  origin: TransactionOrigin;
   kind: TransactionKind;
   /** Transfers only: the other account, when known. */
   counterpartAccountId: string | null;
@@ -58,7 +60,9 @@ export interface NewTransaction {
   description: string;
   merchant?: string | null;
   categoryId?: string | null;
+  note?: string | null;
   importJobId?: string | null;
+  origin?: TransactionOrigin;
   dedupeKey: string;
 }
 export interface TransactionPatch {
@@ -66,6 +70,14 @@ export interface TransactionPatch {
   merchant?: string | null;
   note?: string | null;
 }
+/** What else can change on a manual row. */
+export type ManualPatch = TransactionPatch &
+  Partial<
+    Pick<
+      TransactionView,
+      'accountId' | 'date' | 'amount' | 'currency' | 'description'
+    >
+  >;
 export interface CategoryData {
   kind: CategoryKind;
   color: string;
@@ -117,8 +129,12 @@ export abstract class LedgerRepository {
   abstract updateTransaction(
     householdId: string,
     id: string,
-    patch: TransactionPatch,
+    patch: ManualPatch,
   ): Promise<TransactionView | null>;
+  abstract createTransaction(
+    householdId: string,
+    row: NewTransaction,
+  ): Promise<TransactionView>;
   /**
    * Number of rows updated (ids outside the household are ignored). With `onlyUncategorized`, rows
    * that have a category by the time of the write keep it.
@@ -151,13 +167,17 @@ export abstract class LedgerRepository {
     range: { from: string; to: string },
   ): Promise<TransactionView[]>;
   /**
-   * Deletes the rows that came from one import job (ingestion rollback); returns the deleted count.
-   * The other side of a pair stays a transfer, but no longer points at a row that is gone.
+   * Returns the deleted count. The other side of a pair stays a transfer, but no longer points at a
+   * row that is gone.
    */
-  abstract deleteByImportJob(
+  abstract deleteTransactions(
+    householdId: string,
+    ids: string[],
+  ): Promise<number>;
+  abstract idsOfImportJob(
     householdId: string,
     importJobId: string,
-  ): Promise<number>;
+  ): Promise<string[]>;
   /** How many rows came from one import job. */
   abstract countByImportJob(
     householdId: string,

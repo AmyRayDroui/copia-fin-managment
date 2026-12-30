@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery } from '@apollo/client/react';
+import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import type { Locale } from '@hl/i18n';
 import {
   MarkTransferDocument,
@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Field, FormDialog } from '../../../components/dialog';
 import { formatAmount, formatDay } from '../../../lib/format';
+import { onTransactionsChanged } from '../../../lib/live/handlers';
 import { useErrorText } from '../../../lib/use-error-text';
 import { accountValue, pairValue, transferTarget } from '../lib/transfer';
 import type { Option } from './filters';
@@ -20,15 +21,21 @@ import type { Option } from './filters';
 export function TransactionDialog({
   tx,
   accounts,
+  onEdit,
+  onDelete,
   onClose,
 }: {
   tx: TransactionRowFragment;
   accounts: Option[];
+  /** Offered for a row that was added by hand. */
+  onEdit: () => void;
+  onDelete: () => void;
   onClose: () => void;
 }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const errorText = useErrorText();
+  const client = useApolloClient();
   const isTransfer = tx.kind === 'transfer';
   const candidates = useQuery(TransferCandidatesDocument, {
     variables: { id: tx.id },
@@ -51,7 +58,13 @@ export function TransactionDialog({
       isTransfer
         ? unmark({ variables: { id: tx.id } })
         : mark({ variables: { id: tx.id, ...transferTarget(value) } })
-    ).then(onClose, () => undefined); // a failure shows in the dialog
+    ).then(
+      () => {
+        onTransactionsChanged(client); // the other side of a pair changed too
+        onClose();
+      },
+      () => undefined, // a failure shows in the dialog
+    );
 
   return (
     <FormDialog
@@ -68,6 +81,17 @@ export function TransactionDialog({
         {formatDay(tx.date, locale)} · {accountName(tx.accountId)} ·{' '}
         <bdi>{formatAmount(tx.amount, locale, tx.currency)}</bdi>
       </p>
+      {tx.origin === 'manual' ? (
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-muted">{t('ledger.entry.manual')}</span>
+          <button type="button" className="btn btn-sm" onClick={onEdit}>
+            {t('common.action.edit')}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={onDelete}>
+            {t('common.action.delete')}
+          </button>
+        </div>
+      ) : null}
       <p>{t('ledger.transfer.explain')}</p>
       {isTransfer ? (
         tx.transferPairId ? (

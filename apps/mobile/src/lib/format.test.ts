@@ -9,6 +9,7 @@ import {
   monthLabel,
   monthYear,
   recentMonths,
+  today,
 } from './format';
 
 describe('format', () => {
@@ -43,5 +44,12 @@ describe('format', () => {
     expect(currentMonth(now)).toBe('2026-01');
     expect(recentMonths(now, 3)).toEqual(['2025-11', '2025-12', '2026-01']);
     expect(recentMonths(now, 12)).toHaveLength(12);
+  });
+});
+
+describe('today', () => {
+  it('is the calendar day on the device, not in UTC', () => {
+    expect(today(new Date(2026, 0, 5, 0, 30))).toBe('2026-01-05');
+    expect(today(new Date(2026, 11, 31, 23, 30))).toBe('2026-12-31');
   });
 });

@@ -29,6 +29,11 @@ enum TransactionKind {
   transfer // between the household's own accounts: neither income nor expense
 }
 
+enum TransactionOrigin {
+  import
+  manual // typed in by a person, who can also change and delete it
+}
+
 model Transaction {
   id          String   @id @default(uuid())
   householdId String
@@ -43,6 +48,8 @@ model Transaction {
   importJobId String? // owned by ingestion; deliberately no relation
   dedupeKey   String
   createdAt   DateTime @default(now())
+
+  origin TransactionOrigin @default(import)
 
   // A CHECK in the migration keeps the next two NULL unless kind = transfer.
   kind                 TransactionKind @default(regular)

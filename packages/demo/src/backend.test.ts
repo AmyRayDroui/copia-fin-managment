@@ -205,6 +205,57 @@ describe('demo backend: totals and transfers', () => {
   });
 });
 
+describe('demo backend: rows typed in by hand', () => {
+  it('adds, edits and deletes one, and the totals follow', () => {
+    const b = make();
+    const spent = () =>
+      Math.round(
+        call(b, 'MonthSummary', { month: '2026-12' })['monthSummary'].expense *
+          100,
+      );
+    const before = spent();
+    const row = call(b, 'CreateTransaction', {
+      input: {
+        accountId: 'demo-acc-checking',
+        date: '2026-12-16',
+        description: 'Kiosk',
+        amount: -12.5,
+        categoryId: 'demo-cat-dining',
+      },
+    })['createTransaction'];
+    expect(row).toMatchObject({ origin: 'manual', currency: 'ILS' });
+    expect(spent()).toBe(before + 1250);
+    const { id } = row;
+    call(b, 'UpdateManualTransaction', { id, input: { amount: -10 } });
+    expect(spent()).toBe(before + 1000);
+
+    // Paired rows keep matching; the other side survives the deletion, unpaired.
+    const other = call(b, 'CreateTransaction', {
+      input: { ...row, accountId: 'demo-acc-card', amount: 10 },
+    })['createTransaction'];
+    call(b, 'MarkTransfer', { id, pairWithId: other.id });
+    expect(() =>
+      call(b, 'UpdateManualTransaction', { id, input: { amount: -1 } }),
+    ).toThrow('TRANSACTION_PAIRED');
+    call(b, 'DeleteTransaction', { id });
+    expect(spent()).toBe(before);
+    const left = page(b, { filter: { text: 'kiosk' } }).transactions.edges;
+    expect(left.map((e) => e.node)).toMatchObject([
+      { id: other.id, kind: 'transfer', transferPairId: null },
+    ]);
+  });
+
+  it('refuses to edit or delete an imported row', () => {
+    const b = make();
+    const id = page(b, { filter: { text: 'rentals' }, first: 1 }).transactions
+      .edges[0]!.node['id'];
+    for (const op of ['UpdateManualTransaction', 'DeleteTransaction'])
+      expect(() => call(b, op, { id, input: {} })).toThrow(
+        'TRANSACTION_IMPORTED',
+      );
+  });
+});
+
 describe('demo backend: settings state', () => {
   it('creates, updates and deletes accounts; an account with transactions is protected', () => {
     const b = make();

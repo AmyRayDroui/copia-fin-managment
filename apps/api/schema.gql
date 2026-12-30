@@ -55,6 +55,15 @@ input CreateRuleInput {
   priority: Int!
 }
 
+input CreateTransactionInput {
+  accountId: ID!
+  amount: Money!
+  categoryId: ID
+  date: String!
+  description: String!
+  note: String
+}
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
@@ -136,9 +145,11 @@ type Mutation {
   createAccount(input: CreateAccountInput!): Account!
   createCategory(input: CreateCategoryInput!): Category!
   createRule(input: CreateRuleInput!): Rule!
+  createTransaction(input: CreateTransactionInput!): Transaction!
   deleteAccount(id: ID!): Boolean!
   deleteCategory(id: ID!): Boolean!
   deleteRule(id: ID!): Boolean!
+  deleteTransaction(id: ID!): Boolean!
   inviteMember: Invite!
   leaveHousehold: Boolean!
   makeOwner(memberId: ID!): Household!
@@ -152,6 +163,7 @@ type Mutation {
   updateCategory(id: ID!, input: UpdateCategoryInput!): Category!
   updateDisplayName(displayName: String!): User!
   updateLocale(locale: String!): User!
+  updateManualTransaction(id: ID!, input: UpdateManualTransactionInput!): Transaction!
   updateRule(id: ID!, input: UpdateRuleInput!): Rule!
   updateTransaction(id: ID!, input: UpdateTransactionInput!): Transaction!
 }
@@ -214,6 +226,7 @@ type Transaction {
   kind: String!
   merchant: String
   note: String
+  origin: String!
   transferPairId: ID
 }
 
@@ -251,6 +264,15 @@ input UpdateCategoryInput {
   color: String
   name: String
   parentId: ID
+}
+
+input UpdateManualTransactionInput {
+  accountId: ID
+  amount: Money
+  categoryId: ID
+  date: String
+  description: String
+  note: String
 }
 
 input UpdateRuleInput {

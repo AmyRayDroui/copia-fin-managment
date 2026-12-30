@@ -1,4 +1,4 @@
-import { addTransactions, removeImported } from './ledger.js';
+import { addTransactions, remove } from './ledger.js';
 import { newTx } from './seed.js';
 import {
   find,
@@ -35,7 +35,7 @@ export const importOperations = (s: DemoState): Operations => ({
   RollbackImport: (v) => {
     const job = find(s.jobs, v['id']);
     job['rolledBack'] = true;
-    removeImported(s, job.id);
+    remove(s, (t) => t.importJobId === job.id);
     s.touched();
     return { rollbackImport: typed('ImportJob', job) };
   },

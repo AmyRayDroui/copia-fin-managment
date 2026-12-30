@@ -9,15 +9,19 @@ import {
 } from '@nestjs/graphql';
 import { printSchema } from 'graphql';
 import { describe, expect, it, vi } from 'vitest';
-import { SYSTEM_CATEGORIES, TRANSACTIONS_CHANGED } from '../shared/index.js';
+import {
+  manualAccount,
+  SYSTEM_CATEGORIES,
+  TRANSACTIONS_CHANGED,
+} from '../shared/index.js';
 import {
   LedgerRepository,
   type CategoryData,
   type CategoryView,
+  type ManualPatch,
   type NewTransaction,
   type PageCursor,
   type TransactionFilter,
-  type TransactionPatch,
   type TransactionView,
   type TransferPatch,
 } from './ledger.repository.js';
@@ -120,7 +124,7 @@ class MemoryRepo extends LedgerRepository {
   async findTransaction(hh: string, id: string) {
     return this.txs.find((x) => x.householdId === hh && x.id === id) ?? null;
   }
-  async updateTransaction(hh: string, id: string, p: TransactionPatch) {
+  async updateTransaction(hh: string, id: string, p: ManualPatch) {
     const t = await this.findTransaction(hh, id);
     return t ? Object.assign(t, p) : null;
   }
@@ -183,6 +187,7 @@ class MemoryRepo extends LedgerRepository {
         categoryId: null,
         importJobId: null,
         note: null,
+        origin: 'import',
         kind: 'regular',
         counterpartAccountId: null,
         transferPairId: null,
@@ -192,12 +197,21 @@ class MemoryRepo extends LedgerRepository {
     }
     return inserted;
   }
-  async deleteByImportJob(hh: string, importJobId: string) {
+  async createTransaction(hh: string, row: NewTransaction) {
+    await this.insertMany(hh, [row]);
+    return this.txs.at(-1)!;
+  }
+  async deleteTransactions(hh: string, ids: string[]) {
     const before = this.txs.length;
     this.txs = this.txs.filter(
-      (t) => !(t.householdId === hh && t.importJobId === importJobId),
+      (t) => !(t.householdId === hh && ids.includes(t.id)),
     );
     return before - this.txs.length;
+  }
+  async idsOfImportJob(hh: string, importJobId: string) {
+    return this.txs
+      .filter((t) => t.householdId === hh && t.importJobId === importJobId)
+      .map((t) => t.id);
   }
   async countByImportJob(hh: string, importJobId: string) {
     return this.txs.filter(
@@ -222,6 +236,9 @@ function setup() {
       if (!ids.every((i) => owned.get(t.householdId)?.has(i)))
         throw Object.assign(new Error('x'), code('ACCOUNT_NOT_FOUND'));
     }),
+    list: vi.fn(async (t: { householdId: string }) =>
+      [...owned.get(t.householdId)!].map((id) => ({ id, currency: 'ILS' })),
+    ),
   };
   const messaging = { publish: vi.fn(async () => {}) };
   const service = new LedgerService(
@@ -585,6 +602,146 @@ describe('writes emit ledger.transactions.changed', () => {
     const { service, messaging, row } = setup();
     messaging.publish.mockRejectedValueOnce(new Error('broker down'));
     expect(await service.insertMany(A, [row(1)])).toBe(1);
+  });
+});
+
+describe('rows typed in by hand', () => {
+  it('suggests the cash account, else the first one', () => {
+    const [bank, cashAccount] = [{ type: 'bank' }, { type: 'cash' }];
+    expect(manualAccount([bank!, cashAccount!])).toBe(cashAccount);
+    expect(manualAccount([bank!])).toBe(bank);
+    expect(manualAccount([])).toBeUndefined();
+  });
+
+  const cash = {
+    accountId: 'acc-a',
+    date: '2026-03-10',
+    amount: -25.5,
+    description: ' Kiosk ',
+    note: ' ',
+  };
+
+  it('creates, edits and deletes one, telling clients each time', async () => {
+    const { service, repo, messaging } = setup();
+    const cat = (await service.categories(A))[0]!;
+    const row = await service.createTransaction(A, {
+      ...cash,
+      categoryId: cat.id,
+    });
+    expect(row).toMatchObject({
+      origin: 'manual',
+      kind: 'regular',
+      description: 'Kiosk',
+      amount: -25.5,
+      currency: 'ILS',
+      note: null,
+      categoryId: cat.id,
+    });
+    // The same purchase twice is two purchases.
+    await service.createTransaction(A, cash);
+    expect(repo.txs.map((t) => t.dedupeKey.slice(0, 7))).toEqual([
+      'manual:',
+      'manual:',
+    ]);
+    expect(
+      await service.updateManualTransaction(A, row.id, {
+        accountId: 'card-a',
+        date: '2026-03-11',
+        amount: 30,
+        description: 'Refund',
+        note: 'x',
+        categoryId: null,
+      }),
+    ).toMatchObject({
+      accountId: 'card-a',
+      date: '2026-03-11',
+      amount: 30,
+      description: 'Refund',
+      note: 'x',
+      categoryId: null,
+    });
+    expect(
+      await service.updateManualTransaction(A, row.id, {
+        amount: null as never, // GraphQL's explicit null: a required field stays as it is
+        note: null,
+      }),
+    ).toMatchObject({ amount: 30, note: null, description: 'Refund' });
+    expect(await service.deleteTransaction(A, row.id)).toBe(true);
+    expect(repo.txs).toHaveLength(1);
+    expect(messaging.publish).toHaveBeenCalledTimes(5);
+  });
+
+  it.each([
+    { amount: 0 },
+    { amount: 1.005 },
+    { amount: 1e12 },
+    { date: '2026-02-30' },
+    { description: '  ' },
+    { description: 'x'.repeat(201) },
+    { note: 'x'.repeat(1001) },
+  ])('refuses %j', async (bad) => {
+    const { service, repo } = setup();
+    await expect(
+      service.createTransaction(A, { ...cash, ...bad }),
+    ).rejects.toMatchObject(code('INVALID_TRANSACTION'));
+    expect(repo.txs).toEqual([]);
+  });
+
+  it('refuses an account or category of another household', async () => {
+    const { service } = setup();
+    await expect(
+      service.createTransaction(A, { ...cash, accountId: 'acc-b' }),
+    ).rejects.toMatchObject(code('ACCOUNT_NOT_FOUND'));
+    const foreign = (await service.categories(B))[0]!.id;
+    await expect(
+      service.createTransaction(A, { ...cash, categoryId: foreign }),
+    ).rejects.toMatchObject(code('CATEGORY_NOT_FOUND'));
+  });
+
+  it('an imported row, or one of another household, can be neither edited nor deleted', async () => {
+    const { service, repo, row } = setup();
+    await service.insertMany(A, [row(1)]);
+    const mine = await service.createTransaction(A, cash);
+    for (const [tenant, id, why] of [
+      [A, repo.txs[0]!.id, 'TRANSACTION_IMPORTED'],
+      [B, mine.id, 'TRANSACTION_NOT_FOUND'],
+    ] as const) {
+      await expect(
+        service.updateManualTransaction(tenant, id, { amount: 5 }),
+      ).rejects.toMatchObject(code(why));
+      await expect(service.deleteTransaction(tenant, id)).rejects.toMatchObject(
+        code(why),
+      );
+    }
+    expect(repo.txs).toHaveLength(2);
+  });
+
+  it('keeps the two sides of a pair matching', async () => {
+    const { service } = setup();
+    const out = await service.createTransaction(A, cash);
+    const into = await service.createTransaction(A, {
+      ...cash,
+      accountId: 'card-a',
+      amount: 25.5,
+    });
+    await service.markTransfer(A, out.id, { pairWithId: into.id });
+    const change = (patch: object) =>
+      service.updateManualTransaction(A, out.id, patch);
+    await expect(change({ amount: -1 })).rejects.toMatchObject(
+      code('TRANSACTION_PAIRED'),
+    );
+    await expect(change({ accountId: 'card-a' })).rejects.toMatchObject(
+      code('TRANSACTION_PAIRED'),
+    );
+    // Saying the same thing again, or fixing the day, is fine.
+    expect(
+      await change({ amount: -25.5, accountId: 'acc-a', date: '2026-03-12' }),
+    ).toMatchObject({ date: '2026-03-12', kind: 'transfer' });
+    await service.unmarkTransfer(A, out.id);
+    await service.markTransfer(A, out.id, { counterpartAccountId: 'card-a' });
+    await expect(change({ accountId: 'card-a' })).rejects.toMatchObject(
+      code('INVALID_TRANSFER'),
+    );
   });
 });
 

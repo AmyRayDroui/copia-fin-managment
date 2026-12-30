@@ -16,6 +16,7 @@ const tx = {
   currency: 'ILS',
   categoryId: null,
   importJobId: null,
+  origin: 'import',
   kind: 'regular',
   counterpartAccountId: null,
   transferPairId: null,

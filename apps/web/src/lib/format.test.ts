@@ -10,6 +10,7 @@ import {
   monthLabel,
   monthYear,
   recentMonths,
+  today,
 } from './format';
 
 describe('formatMoney', () => {
@@ -69,5 +70,12 @@ describe('ledger formats', () => {
 
   it('formatDateTime renders a timestamp', () => {
     expect(formatDateTime('2026-12-01T10:00:00.000Z', 'en')).toMatch(/2026/);
+  });
+});
+
+describe('today', () => {
+  it('is the calendar day on the device, not in UTC', () => {
+    expect(today(new Date(2026, 0, 5, 0, 30))).toBe('2026-01-05');
+    expect(today(new Date(2026, 11, 31, 23, 30))).toBe('2026-12-31');
   });
 });
