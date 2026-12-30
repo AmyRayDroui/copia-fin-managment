@@ -24,6 +24,11 @@ model Category {
   @@index([householdId])
 }
 
+enum TransactionKind {
+  regular
+  transfer // between the household's own accounts: neither income nor expense
+}
+
 model Transaction {
   id          String   @id @default(uuid())
   householdId String
@@ -39,10 +44,19 @@ model Transaction {
   dedupeKey   String
   createdAt   DateTime @default(now())
 
-  account  Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  // A CHECK in the migration keeps the next two NULL unless kind = transfer.
+  kind                 TransactionKind @default(regular)
+  counterpartAccountId String? // the other account, when known
+  transferPairId       String? // same value on both sides of a pair
+
+  account            Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  counterpartAccount Account?  @relation("TransferCounterpart", fields: [counterpartAccountId], references: [id], onDelete: SetNull)
+  category           Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([accountId, dedupeKey])
+  // The two sides of a pair are in different accounts (NULLs never collide).
+  @@unique([transferPairId, accountId])
   @@index([householdId, date])
+  @@index([householdId, kind, date])
   @@index([categoryId])
 }

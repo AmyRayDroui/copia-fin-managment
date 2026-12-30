@@ -2,8 +2,8 @@ import { MAX_UPLOAD_BYTES } from '@hl/ingestion';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { createDemoBackend } from '@hl/demo';
 import { LiveUpdates } from '../../../components/live-updates';
-import { createDemoBackend } from '../../../lib/demo/backend';
 import { renderApp } from '../../../testing/render';
 import { UploadError } from '../lib/upload';
 import { ImportPage } from './import-page';
@@ -196,8 +196,8 @@ describe('Import page', () => {
     renderApp(<ImportPage />, 'en', {
       backend: {
         ...backend,
-        resolve: (op, v, f) =>
-          op === 'Accounts' ? { accounts: [] } : resolve(op, v, f),
+        resolve: (op, v) =>
+          op === 'Accounts' ? { accounts: [] } : resolve(op, v),
       },
       signedIn: true,
     });

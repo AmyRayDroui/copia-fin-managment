@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDemoBackend, parseCsv } from './backend';
-import { resolveDemo } from './link';
+import { createDemoBackend } from './backend.js';
+import { parseCsv } from './imports.js';
+import { DEMO_MONTHS, seeded } from './seed.js';
 
 // Responses are plain JSON the tests poke at; typing every shape would be noise.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -12,7 +13,7 @@ const call = (
   b: ReturnType<typeof make>,
   op: string,
   v: Record<string, unknown> = {},
-) => b.resolve(op, v, resolveDemo) as Record<string, Any>;
+) => b.resolve(op, v) as Record<string, Any>;
 
 type Conn = {
   transactions: {
@@ -43,10 +44,10 @@ describe('demo backend: transactions', () => {
     let guard = 0;
     while (
       page(b, { first: 40, after }).transactions.pageInfo.hasNextPage &&
-      guard++ < 10
+      guard++ < 30
     )
       after = page(b, { first: 40, after }).transactions.pageInfo.endCursor;
-    expect(guard).toBeLessThan(10);
+    expect(guard).toBeLessThan(30);
   });
 
   it('filters by date range, account, category and text', () => {
@@ -63,8 +64,8 @@ describe('demo backend: transactions', () => {
         (r) => r['accountId'] === 'demo-acc-card',
       ),
     ).toBe(true);
-    expect(all({ categoryId: 'demo-cat-salary' }).length).toBe(12);
-    expect(all({ text: 'SALARY' }).length).toBe(12);
+    expect(all({ categoryId: 'demo-cat-salary' }).length).toBe(DEMO_MONTHS);
+    expect(all({ text: 'SALARY' }).length).toBe(DEMO_MONTHS);
     expect(all({ text: 'no such merchant' })).toEqual([]);
   });
 
@@ -87,6 +88,120 @@ describe('demo backend: transactions', () => {
     expect(() =>
       call(b, 'UpdateTransaction', { id: 'nope', input: {} }),
     ).toThrow();
+  });
+});
+
+describe('demo backend: totals and transfers', () => {
+  const cents = (n: number) => Math.round(n * 100);
+  const summary = (b: ReturnType<typeof make>, month: string) =>
+    call(b, 'MonthSummary', { month })['monthSummary'];
+
+  it('is the same on every load, differs per month, and nothing is dated after today', () => {
+    expect(summary(make(), '2026-05')).toEqual(summary(make(), '2026-05'));
+    expect(summary(make(), '2026-05').expense).not.toBe(
+      summary(make(), '2026-06').expense,
+    );
+    expect(seeded(1)()).toBe(seeded(1)());
+    const [newest] = page(make(), { first: 1 }).transactions.edges;
+    expect(newest!.node['date'] <= '2026-12-16').toBe(true);
+  });
+
+  it('adds up to the cent, from the rows themselves', () => {
+    const b = make();
+    const s = summary(b, '2026-12');
+    const of = (kind: string) =>
+      s.byCategory
+        .filter((c: Any) => c.kind === kind)
+        .reduce((a: number, c: Any) => a + cents(c.total), 0);
+    expect(cents(s.income)).toBe(of('income'));
+    expect(cents(s.expense)).toBe(of('expense'));
+    const rows = page(b, {
+      first: 500,
+      filter: { from: '2026-12-01', to: '2026-12-31', kind: 'regular' },
+    }).transactions.edges.map((e) => cents(e.node['amount']));
+    expect(cents(s.net)).toBe(rows.reduce((a, c) => a + c, 0));
+    expect(s.trend.map((m: Any) => m.month)).toEqual([
+      '2026-07',
+      '2026-08',
+      '2026-09',
+      '2026-10',
+      '2026-11',
+      '2026-12',
+    ]);
+    // The oldest month on the dashboard has a full trend too.
+    for (const m of summary(b, '2026-01').trend)
+      expect(m.expense).toBeGreaterThan(0);
+  });
+
+  it('leaves the card payment out, until someone says it is not a transfer', () => {
+    const b = make();
+    const before = summary(b, '2026-11');
+    expect(before.transfersLeftOut).toBe(1);
+    const [{ node: payment }] = page(b, {
+      filter: { kind: 'transfer', from: '2026-11-01', to: '2026-11-30' },
+    }).transactions.edges as [Any];
+    call(b, 'UnmarkTransfer', { id: payment.id });
+    const doubled = summary(b, '2026-11');
+    expect(cents(doubled.expense)).toBe(
+      cents(before.expense) - cents(payment.amount),
+    );
+    call(b, 'MarkTransfer', {
+      id: payment.id,
+      counterpartAccountId: 'demo-acc-card',
+    });
+    expect(summary(b, '2026-11')).toEqual(before);
+  });
+
+  it('pairs two rows, unmarks both, and a rollback leaves no half pair', async () => {
+    vi.useFakeTimers();
+    const b = make();
+    const bank = page(b, { filter: { text: 'rentals' }, first: 1 }).transactions
+      .edges[0]!.node as Any;
+    const { id: job } = await b.upload({
+      file: new File(
+        [`h\n${bank.date},Other side,${-bank.amount}\n${bank.date},Same,1`],
+        'x.csv',
+      ),
+      accountId: 'demo-acc-card',
+    });
+    await vi.advanceTimersByTimeAsync(40);
+    vi.useRealTimers();
+    const [side] = call(b, 'TransferCandidates', { id: bank.id })[
+      'transferCandidates'
+    ];
+    const other = page(b, { filter: { text: 'same' } }).transactions.edges[0]!
+      .node['id'];
+    const row = call(b, 'MarkTransfer', { id: bank.id, pairWithId: side.id })[
+      'markTransfer'
+    ];
+    expect(row).toMatchObject({
+      kind: 'transfer',
+      counterpartAccountId: 'demo-acc-card',
+    });
+    expect(() =>
+      call(b, 'MarkTransfer', { id: bank.id, pairWithId: other }),
+    ).toThrow('TRANSFER_ALREADY_PAIRED');
+    expect(() =>
+      call(b, 'MarkTransfer', {
+        id: other,
+        counterpartAccountId: 'demo-acc-card',
+      }),
+    ).toThrow('INVALID_TRANSFER');
+    const kinds = () =>
+      [bank.id, side.id].map(
+        (id) =>
+          page(b, { first: 999 }).transactions.edges.find(
+            (e) => e.node['id'] === id,
+          )?.node['kind'],
+      );
+    call(b, 'UnmarkTransfer', { id: side.id });
+    expect(kinds()).toEqual(['regular', 'regular']);
+    call(b, 'MarkTransfer', { id: bank.id, pairWithId: side.id });
+    call(b, 'RollbackImport', { id: job });
+    expect(kinds()).toEqual(['transfer', undefined]);
+    expect(
+      call(b, 'UnmarkTransfer', { id: bank.id })['unmarkTransfer'].kind,
+    ).toBe('regular');
   });
 });
 

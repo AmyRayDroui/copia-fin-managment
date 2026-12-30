@@ -19,6 +19,7 @@ import {
   type TransactionFilter,
   type TransactionPatch,
   type TransactionView,
+  type TransferPatch,
 } from './ledger.repository.js';
 import { LedgerModule } from './ledger.module.js';
 import { LedgerResolver } from './ledger.resolver.js';
@@ -34,6 +35,7 @@ class MemoryRepo extends LedgerRepository {
   txs: Tx[] = [];
   private n = 0;
   transaction = <T>(fn: () => Promise<T>) => fn();
+  afterCommit = (fn: () => Promise<void>) => fn();
   async ensureSystemCategories(
     hh: string,
     defs: readonly {
@@ -102,6 +104,7 @@ class MemoryRepo extends LedgerRepository {
           (!f.accountId || t.accountId === f.accountId) &&
           (!f.categoryId || t.categoryId === f.categoryId) &&
           (!f.uncategorized || t.categoryId === null) &&
+          (!f.kind || t.kind === f.kind) &&
           (!f.from || t.date >= f.from) &&
           (!f.to || t.date <= f.to) &&
           (!text || t.description.toLowerCase().includes(text)) &&
@@ -114,10 +117,41 @@ class MemoryRepo extends LedgerRepository {
       )
       .slice(0, take);
   }
+  async findTransaction(hh: string, id: string) {
+    return this.txs.find((x) => x.householdId === hh && x.id === id) ?? null;
+  }
   async updateTransaction(hh: string, id: string, p: TransactionPatch) {
-    const t = this.txs.find((x) => x.householdId === hh && x.id === id);
+    const t = await this.findTransaction(hh, id);
     return t ? Object.assign(t, p) : null;
   }
+  async lockWithPairs(hh: string, ids: string[]) {
+    const mine = this.txs.filter((t) => t.householdId === hh);
+    const pairs = mine
+      .filter((t) => ids.includes(t.id) && t.transferPairId)
+      .map((t) => t.transferPairId);
+    return mine
+      .filter((t) => ids.includes(t.id) || pairs.includes(t.transferPairId))
+      .map((t) => ({ ...t }));
+  }
+  async setTransfer(hh: string, id: string, p: TransferPatch) {
+    Object.assign((await this.findTransaction(hh, id))!, p);
+  }
+  async oppositeRows(
+    tx: TransactionView,
+    hh: string,
+    r: { from: string; to: string },
+  ) {
+    return this.txs.filter(
+      (t) =>
+        t.householdId === hh &&
+        t.accountId !== tx.accountId &&
+        t.amount === -tx.amount &&
+        !t.transferPairId &&
+        t.date >= r.from &&
+        t.date <= r.to,
+    );
+  }
+  countKind = vi.fn(async () => 2);
   async setCategory(
     hh: string,
     ids: string[],
@@ -149,6 +183,9 @@ class MemoryRepo extends LedgerRepository {
         categoryId: null,
         importJobId: null,
         note: null,
+        kind: 'regular',
+        counterpartAccountId: null,
+        transferPairId: null,
         ...r,
       });
       inserted++;
@@ -177,7 +214,7 @@ const code = (c: string) => ({ extensions: { code: c } });
 function setup() {
   const repo = new MemoryRepo();
   const owned = new Map<string, Set<string>>([
-    ['hh-a', new Set(['acc-a'])],
+    ['hh-a', new Set(['acc-a', 'card-a'])],
     ['hh-b', new Set(['acc-b'])],
   ]);
   const accounts = {
@@ -416,6 +453,7 @@ describe('transactions query', () => {
   it.each([
     [{ from: '2026-13-01' }, undefined, undefined],
     [{ to: 'yesterday' }, undefined, undefined],
+    [{ kind: 'loan' as never }, undefined, undefined],
     [{}, undefined, 0],
     [{}, undefined, 201],
     [{}, undefined, 1.5],
@@ -547,6 +585,148 @@ describe('writes emit ledger.transactions.changed', () => {
     const { service, messaging, row } = setup();
     messaging.publish.mockRejectedValueOnce(new Error('broker down'));
     expect(await service.insertMany(A, [row(1)])).toBe(1);
+  });
+});
+
+describe('transfers', () => {
+  /** A bank payment, its card side, and rows that must not be offered as the other side. */
+  const seed = async () => {
+    const ctx = setup();
+    const add = async (over: Partial<NewTransaction>) => {
+      await ctx.service.insertMany(A, [
+        ctx.row(1, { dedupeKey: `t${ctx.repo.txs.length}`, ...over }),
+      ]);
+      return ctx.repo.txs.at(-1)!;
+    };
+    const bank = await add({ amount: -300, date: '2026-03-10' });
+    const later = await add({
+      amount: 300,
+      accountId: 'card-a',
+      date: '2026-03-15',
+    });
+    const near = await add({
+      amount: 300,
+      accountId: 'card-a',
+      date: '2026-03-09',
+    });
+    await add({ amount: 300, accountId: 'card-a', date: '2026-04-10' }); // too far
+    await add({ amount: 300, date: '2026-03-10' }); // same account
+    const other = await add({ amount: 299, accountId: 'card-a' });
+    ctx.messaging.publish.mockClear();
+    return { ...ctx, bank, near, later, other };
+  };
+
+  it('offers rows of other accounts with the opposite amount, nearest first', async () => {
+    const { service, bank, near, later } = await seed();
+    expect(await service.transferCandidates(A, bank.id)).toEqual([near, later]);
+    bank.amount = 0;
+    expect(await service.transferCandidates(A, bank.id)).toEqual([]);
+    await expect(service.transferCandidates(B, bank.id)).rejects.toMatchObject(
+      code('TRANSACTION_NOT_FOUND'),
+    );
+  });
+
+  it('marks one row, with or without the other account, and lists by kind', async () => {
+    const { service, messaging, bank, other } = await seed();
+    expect(await service.markTransfer(A, bank.id, {})).toMatchObject({
+      id: bank.id,
+      kind: 'transfer',
+      counterpartAccountId: null,
+      transferPairId: null,
+    });
+    await service.markTransfer(A, other.id, { counterpartAccountId: 'acc-a' });
+    expect(other).toMatchObject({
+      kind: 'transfer',
+      counterpartAccountId: 'acc-a',
+    });
+    expect(messaging.publish).toHaveBeenLastCalledWith(TRANSACTIONS_CHANGED, {
+      householdId: 'hh-a',
+      count: 1,
+    });
+    const kinds = async (kind: 'regular' | 'transfer') =>
+      (await service.transactions(A, { kind })).edges.length;
+    expect([await kinds('transfer'), await kinds('regular')]).toEqual([2, 4]);
+  });
+
+  it('pairs two rows, refuses to pair them again, and unmarks both sides', async () => {
+    const { service, messaging, bank, near, later } = await seed();
+    const row = await service.markTransfer(A, bank.id, { pairWithId: near.id });
+    expect(row.transferPairId).toBeTruthy();
+    expect(near).toMatchObject({
+      kind: 'transfer',
+      counterpartAccountId: 'acc-a',
+      transferPairId: row.transferPairId,
+    });
+    expect(bank.counterpartAccountId).toBe('card-a');
+    for (const [id, to] of [
+      [bank.id, {}],
+      [near.id, { counterpartAccountId: 'acc-a' }],
+      [bank.id, { pairWithId: later.id }],
+      [later.id, { pairWithId: bank.id }],
+    ] as const)
+      await expect(service.markTransfer(A, id, to)).rejects.toMatchObject(
+        code('TRANSFER_ALREADY_PAIRED'),
+      );
+    messaging.publish.mockClear();
+    await service.unmarkTransfer(A, near.id);
+    for (const t of [bank, near])
+      expect(t).toMatchObject({
+        kind: 'regular',
+        counterpartAccountId: null,
+        transferPairId: null,
+      });
+    expect(messaging.publish).toHaveBeenCalledExactlyOnceWith(
+      TRANSACTIONS_CHANGED,
+      { householdId: 'hh-a', count: 2 },
+    );
+  });
+
+  it('refuses rows that cannot be two sides of one transfer', async () => {
+    const { service, repo, bank, near, other } = await seed();
+    const same = repo.txs.find((t) => t.accountId === 'acc-a' && t !== bank)!;
+    const refused = (id: string, to: object) =>
+      expect(service.markTransfer(A, id, to)).rejects;
+    await refused(bank.id, { pairWithId: other.id }).toMatchObject(
+      code('INVALID_TRANSFER'), // different amounts
+    );
+    await refused(bank.id, { pairWithId: same.id }).toMatchObject(
+      code('INVALID_TRANSFER'), // same account
+    );
+    await refused(bank.id, { pairWithId: bank.id }).toMatchObject(
+      code('INVALID_TRANSFER'),
+    );
+    await refused(bank.id, { counterpartAccountId: 'acc-a' }).toMatchObject(
+      code('INVALID_TRANSFER'), // to itself
+    );
+    near.currency = 'USD';
+    await refused(bank.id, { pairWithId: near.id }).toMatchObject(
+      code('INVALID_TRANSFER'),
+    );
+    await refused(bank.id, { counterpartAccountId: 'acc-b' }).toMatchObject(
+      code('ACCOUNT_NOT_FOUND'),
+    );
+    expect(repo.txs.every((t) => t.kind === 'regular')).toBe(true);
+  });
+
+  it('another household can neither mark, pair nor unmark', async () => {
+    const { service, repo, row, bank } = await seed();
+    await repo.insertMany('hh-b', [
+      row(1, { accountId: 'acc-b', amount: 300, dedupeKey: 'b' }),
+    ]);
+    const foreign = repo.txs.at(-1)!;
+    for (const act of [
+      service.markTransfer(B, bank.id, {}),
+      service.markTransfer(A, bank.id, { pairWithId: foreign.id }),
+      service.unmarkTransfer(B, bank.id),
+    ])
+      await expect(act).rejects.toMatchObject(code('TRANSACTION_NOT_FOUND'));
+  });
+
+  it('counts transfers of a range', async () => {
+    const { service, repo } = setup();
+    const range = { from: '2026-01-01', to: '2026-01-31' };
+    expect(await service.countTransfers(A, range)).toBe(2);
+    expect(repo.countKind).toHaveBeenCalledWith('hh-a', 'transfer', range);
   });
 });
 

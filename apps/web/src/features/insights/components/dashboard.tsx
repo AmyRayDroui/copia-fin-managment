@@ -5,6 +5,7 @@ import { BudgetsDocument } from '@hl/budgeting/client';
 import { MonthSummaryDocument } from '@hl/insights/client';
 import { CategoriesDocument } from '@hl/ledger/client';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
 import { cn } from '../../../lib/cn';
 import { errorCode, errorMessageKey } from '../../../lib/errors';
@@ -103,6 +104,17 @@ export function Dashboard() {
         aria-busy={stale}
       >
         <KpiTiles income={s.income} expense={s.expense} net={s.net} />
+        {s.transfersLeftOut ? (
+          <p className="text-sm text-muted">
+            {t('insights.dashboard.transfers', { count: s.transfersLeftOut })}{' '}
+            <Link
+              className="font-bold underline"
+              href={`/transactions?month=${s.month}&kind=transfer`}
+            >
+              {t('insights.dashboard.showTransfers')}
+            </Link>
+          </p>
+        ) : null}
         <CategoryChart
           month={shown.current}
           total={slices.reduce((a, c) => a + c.amount, 0)}

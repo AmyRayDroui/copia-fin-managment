@@ -37,6 +37,8 @@ export class MonthTotalsObject {
 @ObjectType('MonthSummary')
 export class MonthSummaryObject extends MonthTotalsObject {
   @Field(() => [CategorySummaryObject]) byCategory!: CategorySummaryObject[];
+  /** Transfers dated this month: not part of any total here. */
+  @Field(() => Int) transfersLeftOut!: number;
   /** The 6 months ending at `month`, oldest first. */
   @Field(() => [MonthTotalsObject]) trend!: MonthTotalsObject[];
 }

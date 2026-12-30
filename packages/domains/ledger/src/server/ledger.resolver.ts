@@ -12,6 +12,7 @@ import {
   Query,
   Resolver,
 } from '@nestjs/graphql';
+import type { TransactionKind } from '../shared/index.js';
 import { LedgerService } from './ledger.service.js';
 
 @ObjectType('Category')
@@ -39,6 +40,12 @@ export class TransactionObject {
   @Field(() => ID, { nullable: true }) categoryId!: string | null;
   @Field(() => String, { nullable: true }) note!: string | null;
   @Field(() => ID, { nullable: true }) importJobId!: string | null;
+  /** regular | transfer; transfers count as neither income nor expense. */
+  @Field(() => String) kind!: string;
+  /** Transfers: the other account, when known. */
+  @Field(() => ID, { nullable: true }) counterpartAccountId!: string | null;
+  /** Transfers: the same value on both sides of a pair. */
+  @Field(() => ID, { nullable: true }) transferPairId!: string | null;
 }
 
 @ObjectType('TransactionEdge')
@@ -66,6 +73,8 @@ export class TransactionFilterInput {
   @Field(() => ID, { nullable: true }) accountId?: string;
   @Field(() => ID, { nullable: true }) categoryId?: string;
   @Field(() => String, { nullable: true }) text?: string;
+  /** regular | transfer; omitted = both. */
+  @Field(() => String, { nullable: true }) kind?: TransactionKind;
 }
 
 @InputType()
@@ -148,6 +157,39 @@ export class LedgerResolver {
     input: UpdateTransactionInput,
   ) {
     return this.ledger.updateTransaction(t, id, input);
+  }
+
+  /** Transactions that could be the other side of a transfer, nearest date first. */
+  @Query(() => [TransactionObject])
+  transferCandidates(
+    @Tenant() t: TenantContext,
+    @Args('id', { type: () => ID }) id: string,
+  ) {
+    return this.ledger.transferCandidates(t, id);
+  }
+
+  @Mutation(() => TransactionObject)
+  markTransfer(
+    @Tenant() t: TenantContext,
+    @Args('id', { type: () => ID }) id: string,
+    @Args('counterpartAccountId', { type: () => ID, nullable: true })
+    counterpartAccountId?: string | null,
+    @Args('pairWithId', { type: () => ID, nullable: true })
+    pairWithId?: string | null,
+  ) {
+    return this.ledger.markTransfer(t, id, {
+      counterpartAccountId,
+      pairWithId,
+    });
+  }
+
+  /** Also turns the other side of a pair back into regular income or expense. */
+  @Mutation(() => TransactionObject)
+  unmarkTransfer(
+    @Tenant() t: TenantContext,
+    @Args('id', { type: () => ID }) id: string,
+  ) {
+    return this.ledger.unmarkTransfer(t, id);
   }
 
   @Mutation(() => Int)

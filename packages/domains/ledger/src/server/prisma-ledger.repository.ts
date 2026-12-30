@@ -1,6 +1,16 @@
-import { clientFor, inTransaction, Prisma, type PrismaClient } from '@hl/db';
+import {
+  afterCommit,
+  clientFor,
+  inTransaction,
+  Prisma,
+  type PrismaClient,
+} from '@hl/db';
 import type { OnModuleDestroy } from '@nestjs/common';
-import type { CategoryKind, CategoryTotal } from '../shared/index.js';
+import type {
+  CategoryKind,
+  CategoryTotal,
+  TransactionKind,
+} from '../shared/index.js';
 import {
   LedgerRepository,
   type CategoryData,
@@ -10,6 +20,7 @@ import {
   type TransactionFilter,
   type TransactionPatch,
   type TransactionView,
+  type TransferPatch,
 } from './ledger.repository.js';
 import { toMoney } from './money.js';
 
@@ -37,6 +48,9 @@ const toView = (r: TxRow): TransactionView => ({
   categoryId: r.categoryId,
   note: r.note,
   importJobId: r.importJobId,
+  kind: r.kind,
+  counterpartAccountId: r.counterpartAccountId,
+  transferPairId: r.transferPairId,
 });
 
 // Covered by ledger.int.test.ts (real Postgres), not by the unit run.
@@ -48,6 +62,11 @@ export class PrismaLedgerRepository
     super();
   }
 
+  /** Joins the caller's transaction (e.g. an import rollback) when there is one. */
+  private get client() {
+    return clientFor(this.db);
+  }
+
   onModuleDestroy() {
     return this.db.$disconnect();
   }
@@ -56,18 +75,22 @@ export class PrismaLedgerRepository
     return inTransaction(this.db, fn);
   }
 
+  afterCommit(fn: () => Promise<void>): Promise<void> {
+    return afterCommit(fn);
+  }
+
   async ensureSystemCategories(
     householdId: string,
     defs: readonly { systemKey: string; kind: CategoryKind; color: string }[],
   ): Promise<void> {
-    await this.db.category.createMany({
+    await this.client.category.createMany({
       data: defs.map((d) => ({ ...d, householdId })),
       skipDuplicates: true,
     });
   }
 
   listCategories(householdId: string): Promise<CategoryView[]> {
-    return this.db.category.findMany({
+    return this.client.category.findMany({
       where: { householdId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: categorySelect,
@@ -75,14 +98,14 @@ export class PrismaLedgerRepository
   }
 
   findCategory(householdId: string, id: string): Promise<CategoryView | null> {
-    return this.db.category.findFirst({
+    return this.client.category.findFirst({
       where: { id, householdId },
       select: categorySelect,
     });
   }
 
   async ownedCategoryIds(householdId: string, ids: string[]) {
-    const rows = await this.db.category.findMany({
+    const rows = await this.client.category.findMany({
       where: { householdId, id: { in: ids } },
       select: { id: true },
     });
@@ -93,7 +116,7 @@ export class PrismaLedgerRepository
     householdId: string,
     data: CategoryData,
   ): Promise<CategoryView> {
-    return this.db.category.create({
+    return this.client.category.create({
       data: { ...data, householdId },
       select: categorySelect,
     });
@@ -104,7 +127,7 @@ export class PrismaLedgerRepository
     id: string,
     patch: Partial<Pick<CategoryData, 'name' | 'color' | 'parentId'>>,
   ): Promise<CategoryView | null> {
-    const { count } = await this.db.category.updateMany({
+    const { count } = await this.client.category.updateMany({
       where: { id, householdId },
       data: patch,
     });
@@ -113,7 +136,7 @@ export class PrismaLedgerRepository
 
   async deleteCategory(householdId: string, id: string): Promise<boolean> {
     // FKs: transactions and child categories fall back to NULL.
-    const { count } = await clientFor(this.db).category.deleteMany({
+    const { count } = await this.client.category.deleteMany({
       where: { id, householdId },
     });
     return count > 0;
@@ -125,12 +148,13 @@ export class PrismaLedgerRepository
     after: PageCursor | null,
     take: number,
   ): Promise<TransactionView[]> {
-    const rows = await this.db.transaction.findMany({
+    const rows = await this.client.transaction.findMany({
       where: {
         householdId,
         ...(f.accountId && { accountId: f.accountId }),
         ...(f.categoryId && { categoryId: f.categoryId }),
         ...(f.uncategorized && { categoryId: null }),
+        ...(f.kind && { kind: f.kind }),
         ...((f.from || f.to) && {
           date: {
             ...(f.from && { gte: asDate(f.from) }),
@@ -160,20 +184,26 @@ export class PrismaLedgerRepository
     return rows.map(toView);
   }
 
+  async findTransaction(
+    householdId: string,
+    id: string,
+  ): Promise<TransactionView | null> {
+    const row = await this.client.transaction.findFirst({
+      where: { id, householdId },
+    });
+    return row && toView(row);
+  }
+
   async updateTransaction(
     householdId: string,
     id: string,
     patch: TransactionPatch,
   ): Promise<TransactionView | null> {
-    const { count } = await this.db.transaction.updateMany({
+    const { count } = await this.client.transaction.updateMany({
       where: { id, householdId },
       data: patch,
     });
-    if (count === 0) return null;
-    const row = await this.db.transaction.findFirst({
-      where: { id, householdId },
-    });
-    return row && toView(row);
+    return count === 0 ? null : this.findTransaction(householdId, id);
   }
 
   async setCategory(
@@ -182,7 +212,7 @@ export class PrismaLedgerRepository
     categoryId: string | null,
     onlyUncategorized = false,
   ): Promise<number> {
-    const { count } = await this.db.transaction.updateMany({
+    const { count } = await this.client.transaction.updateMany({
       where: {
         householdId,
         id: { in: ids },
@@ -198,7 +228,7 @@ export class PrismaLedgerRepository
     rows: NewTransaction[],
   ): Promise<number> {
     // skipDuplicates compiles to INSERT ... ON CONFLICT DO NOTHING; count = rows actually inserted.
-    const { count } = await this.db.transaction.createMany({
+    const { count } = await this.client.transaction.createMany({
       data: rows.map((r) => ({
         ...r,
         householdId,
@@ -210,31 +240,104 @@ export class PrismaLedgerRepository
     return count;
   }
 
+  async lockWithPairs(
+    householdId: string,
+    ids: string[],
+  ): Promise<TransactionView[]> {
+    // Always in id order, so two people working on the two sides of a pair cannot deadlock.
+    const locked = await this.client.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Transaction"
+      WHERE "householdId" = ${householdId} AND (
+        "id" IN (${Prisma.join(ids)}) OR "transferPairId" IN (
+          SELECT "transferPairId" FROM "Transaction"
+          WHERE "householdId" = ${householdId} AND "id" IN (${Prisma.join(ids)})
+        ))
+      ORDER BY "id" FOR UPDATE`;
+    const rows = await this.client.transaction.findMany({
+      where: { householdId, id: { in: locked.map((r) => r.id) } },
+    });
+    return rows.map(toView);
+  }
+
+  async setTransfer(
+    householdId: string,
+    id: string,
+    patch: TransferPatch,
+  ): Promise<void> {
+    await this.client.transaction.updateMany({
+      where: { id, householdId },
+      data: patch,
+    });
+  }
+
+  async oppositeRows(
+    tx: TransactionView,
+    householdId: string,
+    range: { from: string; to: string },
+  ): Promise<TransactionView[]> {
+    const rows = await this.client.transaction.findMany({
+      where: {
+        householdId,
+        accountId: { not: tx.accountId },
+        amount: (-tx.amount).toFixed(2),
+        currency: tx.currency,
+        transferPairId: null,
+        date: { gte: asDate(range.from), lte: asDate(range.to) },
+      },
+      orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      take: 100,
+    });
+    return rows.map(toView);
+  }
+
+  countKind(
+    householdId: string,
+    kind: TransactionKind,
+    range: { from: string; to: string },
+  ): Promise<number> {
+    return this.client.transaction.count({
+      where: {
+        householdId,
+        kind,
+        date: { gte: asDate(range.from), lte: asDate(range.to) },
+      },
+    });
+  }
+
   async deleteByImportJob(
     householdId: string,
     importJobId: string,
   ): Promise<number> {
-    // joins the caller's transaction (ingestion rollback) when there is one
-    const { count } = await clientFor(this.db).transaction.deleteMany({
+    await this.client.$executeRaw`
+      UPDATE "Transaction" SET "transferPairId" = NULL
+      WHERE "householdId" = ${householdId}
+        AND "importJobId" IS DISTINCT FROM ${importJobId}
+        AND "transferPairId" IN (
+          SELECT "transferPairId" FROM "Transaction"
+          WHERE "householdId" = ${householdId} AND "importJobId" = ${importJobId}
+        )`;
+    const { count } = await this.client.transaction.deleteMany({
       where: { householdId, importJobId },
     });
     return count;
   }
 
   countByImportJob(householdId: string, importJobId: string): Promise<number> {
-    return this.db.transaction.count({ where: { householdId, importJobId } });
+    return this.client.transaction.count({
+      where: { householdId, importJobId },
+    });
   }
 
   async aggregateByCategory(
     householdId: string,
     r: { from: string; to: string; accountId?: string },
   ): Promise<CategoryTotal[]> {
-    const rows = await this.db.$queryRaw<
+    const rows = await this.client.$queryRaw<
       { categoryId: string | null; total: { toString(): string }; n: number }[]
     >`
       SELECT "categoryId", SUM("amount") AS total, COUNT(*)::int AS n
       FROM "Transaction"
-      WHERE "householdId" = ${householdId}
+      WHERE "householdId" = ${householdId} AND "kind" = 'regular'
         AND "date" >= ${r.from}::date AND "date" <= ${r.to}::date
         ${r.accountId ? Prisma.sql`AND "accountId" = ${r.accountId}` : Prisma.empty}
       -- uncategorized inflows and outflows stay apart, so a salary is not netted away by spending

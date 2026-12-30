@@ -5,14 +5,16 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { Observable } from 'rxjs';
 import { describe, expect, it } from 'vitest';
+import { createDemoBackend, createDemoLink, DEMO_MONTHS } from '@hl/demo';
 import { ToastProvider } from '../../../components/toaster';
 import { createApolloClient } from '../../../lib/apollo/client';
-import { createDemoBackend } from '../../../lib/demo/backend';
-import { createDemoLink } from '../../../lib/demo/link';
 import { catalogs, renderApp } from '../../../testing/render';
+import { fromSearch } from '../lib/filters';
 import { Ledger } from './ledger';
 
 const body = () => screen.getAllByRole('row').slice(1);
+/** Rows with a category to choose: everything but transfers. */
+const spending = () => body().filter((r) => within(r).queryByRole('combobox'));
 async function ready(locale: 'en' | 'he' = 'en') {
   const utils = renderApp(<Ledger />, locale, { signedIn: true });
   await screen.findAllByRole('row');
@@ -60,7 +62,9 @@ describe('Ledger', () => {
       screen.getByRole('searchbox', { name: 'Search' }),
       'salary',
     );
-    await waitFor(() => expect(body()).toHaveLength(12), { timeout: 2000 });
+    await waitFor(() => expect(body()).toHaveLength(DEMO_MONTHS), {
+      timeout: 2000,
+    });
     expect(body().every((r) => /Salary/.test(r.textContent ?? ''))).toBe(true);
 
     await userEvent.click(
@@ -72,7 +76,7 @@ describe('Ledger', () => {
       screen.getByRole('combobox', { name: 'Category' }),
       'Salary',
     );
-    await waitFor(() => expect(body()).toHaveLength(12));
+    await waitFor(() => expect(body()).toHaveLength(DEMO_MONTHS));
   });
 
   it('shows an empty state when nothing matches, with a way back', async () => {
@@ -105,7 +109,7 @@ describe('Ledger', () => {
 
   it('re-categorizes a row inline and the change persists across a refetch', async () => {
     const { client } = await ready();
-    const row = body()[0]!;
+    const row = spending()[0]!;
     const select = within(row).getByRole('combobox', {
       name: /^Category for /,
     });
@@ -114,7 +118,9 @@ describe('Ledger', () => {
     await client.refetchQueries({ include: 'all' });
     await waitFor(() =>
       expect(
-        within(body()[0]!).getByRole('combobox', { name: /^Category for / }),
+        within(spending()[0]!).getByRole('combobox', {
+          name: /^Category for /,
+        }),
       ).toHaveValue('demo-cat-health'),
     );
   });
@@ -122,7 +128,7 @@ describe('Ledger', () => {
   it('selects rows, bulk-categorizes them, and clears the selection', async () => {
     await ready();
     expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
-    const boxes = body()
+    const boxes = spending()
       .slice(0, 3)
       .map((r) => within(r).getByRole('checkbox'));
     for (const box of boxes) await userEvent.click(box);
@@ -142,7 +148,7 @@ describe('Ledger', () => {
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull(),
     );
-    for (const r of body().slice(0, 3))
+    for (const r of spending().slice(0, 3))
       expect(
         within(r).getByRole('combobox', { name: /^Category for / }),
       ).toHaveValue('demo-cat-transport');
@@ -160,6 +166,125 @@ describe('Ledger', () => {
       screen.getByRole('button', { name: 'Clear selection' }),
     );
     expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
+  });
+
+  it('marks a row as a transfer to another account, and back', async () => {
+    await ready();
+    const search = screen.getByRole('searchbox', { name: 'Search' });
+    await userEvent.type(search, 'rentals');
+    await waitFor(() => expect(body()).toHaveLength(DEMO_MONTHS), {
+      timeout: 2000,
+    });
+    const open = async () => {
+      await userEvent.click(
+        within(body()[0]!).getByRole('button', {
+          name: 'Details of Demo Rentals',
+        }),
+      );
+      return within(await screen.findByRole('dialog'));
+    };
+    let dialog = await open();
+    await userEvent.selectOptions(
+      dialog.getByRole('combobox', { name: 'The other side' }),
+      'Demo Credit Card',
+    );
+    const mark = dialog.getByRole('button', { name: 'Mark as transfer' });
+    await waitFor(() => expect(mark).toBeEnabled());
+    await userEvent.click(mark);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(body()[0]).toHaveTextContent('TransferTo Demo Credit Card');
+    expect(within(body()[0]!).queryByRole('combobox')).toBeNull();
+
+    dialog = await open();
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Not a transfer' }),
+    );
+    await waitFor(() =>
+      expect(within(body()[0]!).getByRole('combobox')).toHaveValue(
+        'demo-cat-housing',
+      ),
+    );
+  });
+
+  it('offers the matching transaction first, and shows a refusal in the dialog', async () => {
+    const backend = createDemoBackend({ stepMs: 0 });
+    const rent = (
+      backend.resolve('Transactions', {
+        first: 1,
+        filter: { text: 'rentals' },
+      }) as {
+        transactions: { edges: [{ node: { date: string; amount: number } }] };
+      }
+    ).transactions.edges[0].node;
+    await backend.upload({
+      file: new File(
+        [`h\n${rent.date},Landlord side,${-rent.amount}`],
+        'fake.csv',
+      ),
+      accountId: 'demo-acc-card',
+    });
+    await waitFor(() =>
+      expect(
+        backend.resolve('Transactions', { filter: { text: 'landlord' } }),
+      ).toMatchObject({ transactions: { edges: [{}] } }),
+    );
+    renderApp(<Ledger />, 'en', { signedIn: true, backend });
+    await screen.findAllByRole('row');
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: 'Search' }),
+      'rentals',
+    );
+    await waitFor(() => expect(body()).toHaveLength(DEMO_MONTHS), {
+      timeout: 2000,
+    });
+    await userEvent.click(
+      within(body()[0]!).getByRole('button', { name: /^Details of/ }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    const other = dialog.getByRole('combobox', { name: 'The other side' });
+    await waitFor(() => expect(other).toHaveTextContent('Landlord side'));
+    expect((other as HTMLSelectElement).value).toMatch(/^pair:/);
+    const { resolve } = backend;
+    backend.resolve = (op, v) => {
+      if (op === 'MarkTransfer')
+        throw Object.assign(new Error(), { code: 'TRANSFER_ALREADY_PAIRED' });
+      return resolve(op, v);
+    };
+    const mark = dialog.getByRole('button', { name: 'Mark as transfer' });
+    await userEvent.click(mark);
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'already paired',
+    );
+    backend.resolve = resolve;
+    await userEvent.click(mark);
+    await waitFor(() =>
+      expect(body()[0]).toHaveTextContent('TransferTo Demo Credit Card'),
+    );
+    await userEvent.click(
+      within(body()[0]!).getByRole('button', { name: /^Details of/ }),
+    );
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
+      'Both sides of this transfer are linked.',
+    );
+  });
+
+  it('starts with the filters it is given', async () => {
+    renderApp(<Ledger initial={fromSearch({ kind: 'transfer' })} />, 'en', {
+      signedIn: true,
+    });
+    await waitFor(() => expect(body()).toHaveLength(DEMO_MONTHS - 1));
+    const choose = (name: string, option: string) =>
+      userEvent.selectOptions(screen.getByRole('combobox', { name }), option);
+    expect(screen.getByRole('combobox', { name: 'Type' })).toHaveValue(
+      'transfer',
+    );
+    await choose('Account', 'Demo Credit Card'); // paid from the bank side only
+    expect(
+      await screen.findByText('No transactions match these filters.'),
+    ).toBeInTheDocument();
+    await choose('Type', 'Income and expenses');
+    await waitFor(() => expect(body()).toHaveLength(50));
+    expect(body()[0]).toHaveTextContent('Demo Credit Card');
   });
 
   it('is keyboard operable: Space toggles a row checkbox', async () => {
@@ -233,7 +358,7 @@ describe('Ledger', () => {
       </NextIntlClientProvider>,
     );
     await waitFor(() => expect(body().length).toBeGreaterThan(5));
-    const select = within(body()[0]!).getByRole('combobox', {
+    const select = within(spending()[0]!).getByRole('combobox', {
       name: /^Category for /,
     });
     const before = (select as HTMLSelectElement).value;
@@ -247,7 +372,9 @@ describe('Ledger', () => {
     );
     await waitFor(() =>
       expect(
-        within(body()[0]!).getByRole('combobox', { name: /^Category for / }),
+        within(spending()[0]!).getByRole('combobox', {
+          name: /^Category for /,
+        }),
       ).toHaveValue(before),
     );
   });

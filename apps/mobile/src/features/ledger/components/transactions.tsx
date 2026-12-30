@@ -1,8 +1,12 @@
 import { NetworkStatus } from '@apollo/client';
 import { useMutation, useQuery } from '@apollo/client/react';
+import { AccountsDocument } from '@hl/accounts/client';
 import {
   CategoriesDocument,
+  MarkTransferDocument,
   TransactionsDocument,
+  TransferCandidatesDocument,
+  UnmarkTransferDocument,
   UpdateTransactionDocument,
   type TransactionRowFragment,
 } from '@hl/ledger/client';
@@ -39,7 +43,8 @@ import {
   type LedgerFilters,
 } from '../lib/filters';
 import { optimisticCategorize } from '../lib/optimistic';
-import { CategorySheet } from './category-sheet';
+import { transferOptions, type TransferTarget } from '../lib/transfer';
+import { PickSheet } from './pick-sheet';
 
 const MONTHS = 12;
 
@@ -49,6 +54,8 @@ export function Transactions() {
   const errorText = useErrorText();
   const [filters, setFilters] = useState<LedgerFilters>(EMPTY_FILTERS);
   const [editing, setEditing] = useState<TransactionRowFragment | null>(null);
+  /** The row on the "what is the other side" sheet. */
+  const [moving, setMoving] = useState<TransactionRowFragment | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const months = useMemo(() => recentMonths(new Date(), MONTHS).reverse(), []);
 
@@ -58,7 +65,15 @@ export function Transactions() {
     notifyOnNetworkStatusChange: true,
   });
   const categories = useQuery(CategoriesDocument);
+  const accounts = useQuery(AccountsDocument);
+  const candidates = useQuery(TransferCandidatesDocument, {
+    variables: { id: moving?.id ?? '' },
+    skip: !moving,
+    fetchPolicy: 'network-only',
+  });
   const [update] = useMutation(UpdateTransactionDocument);
+  const [mark] = useMutation(MarkTransferDocument);
+  const [unmark] = useMutation(UnmarkTransferDocument);
 
   // Keep the previous rows while a new filter loads.
   const data = list.data ?? list.previousData;
@@ -88,16 +103,42 @@ export function Transactions() {
       void list.fetchMore({ variables: { after: pageInfo.endCursor } });
   }, [list, pageInfo, fetchingMore]);
 
+  const close = () => {
+    setEditing(null);
+    setMoving(null);
+    setNotice(null);
+  };
+  const failed = (error: unknown) => setNotice(errorText(error));
+
   const categorize = (
     tx: TransactionRowFragment,
     categoryId: string | null,
   ) => {
-    setEditing(null);
-    setNotice(null);
+    close();
     update({
       variables: { id: tx.id, input: { categoryId } },
       optimisticResponse: optimisticCategorize(tx, categoryId),
-    }).catch((error: unknown) => setNotice(errorText(error)));
+    }).catch(failed);
+  };
+  const markTransfer = (tx: TransactionRowFragment, target: TransferTarget) => {
+    close();
+    mark({ variables: { id: tx.id, ...target } }).catch(failed);
+  };
+  const unmarkTransfer = (tx: TransactionRowFragment) => {
+    close();
+    unmark({ variables: { id: tx.id } }).catch(failed);
+  };
+
+  /** What a row's second line says: its category, or where the transfer went. */
+  const purpose = (tx: TransactionRowFragment) => {
+    if (tx.kind !== 'transfer') return labelFor(tx.categoryId);
+    const account = accounts.data?.accounts.find(
+      (a) => a.id === tx.counterpartAccountId,
+    )?.name;
+    const marker = t('ledger.transfer.marker');
+    if (!account) return marker;
+    const where = tx.amount < 0 ? 'to' : 'from';
+    return `${marker} · ${t(`ledger.transfer.${where}`, { account })}`;
   };
 
   const filterBar = (
@@ -249,7 +290,7 @@ export function Transactions() {
         }
         renderItem={({ item }) => {
           const amount = formatAmount(item.amount, locale);
-          const category = labelFor(item.categoryId);
+          const category = purpose(item);
           const day = formatDay(item.date, locale);
           return (
             <Pressable
@@ -271,7 +312,13 @@ export function Transactions() {
               </View>
               <AppText
                 weight="extrabold"
-                color={item.amount < 0 ? colors.exp : colors.inc}
+                color={
+                  item.kind === 'transfer'
+                    ? colors.muted
+                    : item.amount < 0
+                      ? colors.exp
+                      : colors.inc
+                }
               >
                 {amount}
               </AppText>
@@ -279,13 +326,56 @@ export function Transactions() {
           );
         }}
       />
-      <CategorySheet
+      <PickSheet
         visible={editing !== null}
-        title={editing?.description ?? ''}
-        current={editing?.categoryId ?? null}
-        options={options}
+        title={t('mobile.transactions.pickCategory')}
+        subtitle={editing?.description ?? ''}
+        options={[
+          { id: null, label: t('ledger.categories.uncategorized') },
+          ...options,
+        ].map((o) => ({
+          key: o.id ?? 'none',
+          label: o.label,
+          value: o.id,
+          selected: o.id === (editing?.categoryId ?? null),
+        }))}
         onPick={(id) => editing && categorize(editing, id)}
-        onClose={() => setEditing(null)}
+        onClose={close}
+      >
+        {editing?.kind === 'transfer' ? (
+          <Button
+            label={t('ledger.transfer.unmark')}
+            onPress={() => unmarkTransfer(editing)}
+          />
+        ) : (
+          <Button
+            label={t('ledger.transfer.mark')}
+            onPress={() => {
+              setMoving(editing);
+              setEditing(null);
+            }}
+          />
+        )}
+      </PickSheet>
+      <PickSheet
+        visible={moving !== null}
+        title={t('ledger.transfer.otherSide')}
+        subtitle={t('ledger.transfer.explain')}
+        options={
+          moving
+            ? transferOptions(
+                moving,
+                candidates.data?.transferCandidates ?? [],
+                accounts.data?.accounts ?? [],
+                {
+                  day: (d) => formatDay(d, locale),
+                  unknown: t('ledger.transfer.unknown'),
+                },
+              )
+            : []
+        }
+        onPick={(target) => moving && markTransfer(moving, target)}
+        onClose={close}
       />
     </>
   );

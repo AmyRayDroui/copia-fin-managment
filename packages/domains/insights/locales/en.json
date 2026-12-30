@@ -15,6 +15,8 @@
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
     "other": "Other",
-    "empty": "No spending recorded for this month."
+    "empty": "No spending recorded for this month.",
+    "transfers": "{count, plural, one {# transfer between your accounts is not counted here.} other {# transfers between your accounts are not counted here.}}",
+    "showTransfers": "Show transfers"
   }
 }

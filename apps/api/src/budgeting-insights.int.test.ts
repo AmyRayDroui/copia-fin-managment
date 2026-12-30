@@ -188,6 +188,52 @@ describe('budgeting + insights math (real Postgres)', () => {
     });
   });
 
+  it('card month: a card payment marked as a transfer is not counted on top of the purchases', async () => {
+    const E = { householdId: 'hh-card-month' };
+    const account = (name: string, type: string) =>
+      accounts.create(E, { name, type, currency: 'ILS' });
+    const bank = await account('Bank', 'bank');
+    const card = await account('Card', 'card');
+    const shopping = (await ledger.categories(E)).find(
+      (c) => c.systemKey === 'shopping',
+    )!.id;
+    const row = (accountId: string, amount: number, over = {}) => ({
+      accountId,
+      date: '2026-05-10',
+      amount,
+      currency: 'ILS',
+      description: 'x',
+      dedupeKey: `${accountId}${amount}`,
+      ...over,
+    });
+    await ledger.insertMany(E, [
+      row(bank.id, 9000),
+      row(bank.id, -3000, { categoryId: shopping, description: 'Payment' }),
+      row(card.id, -1000, { categoryId: shopping }),
+      row(card.id, -1999.5, { categoryId: shopping }),
+      row(card.id, -0.5),
+    ]);
+    await budgeting.setBudget(E, {
+      categoryId: shopping,
+      month: '2026-05',
+      planned: 3500,
+    });
+    const month = async () => {
+      const s = await insights.monthSummary(E, '2026-05');
+      const [budget] = await budgeting.budgets(E, '2026-05');
+      return [s.income, s.expense, s.net, budget!.actual, s.transfersLeftOut];
+    };
+    expect(await month()).toEqual([9000, 6000, 3000, 5999.5, 0]);
+
+    const { edges } = await ledger.transactions(E, { text: 'Payment' });
+    const payment = edges[0]!.node.id;
+    await ledger.markTransfer(E, payment, { counterpartAccountId: card.id });
+    expect(await month()).toEqual([9000, 3000, 6000, 2999.5, 1]);
+
+    await ledger.unmarkTransfer(E, payment);
+    expect(await month()).toEqual([9000, 6000, 3000, 5999.5, 0]);
+  });
+
   it('deleting a category deletes its budgets and rules with it, or nothing at all', async () => {
     const D = { householdId: 'hh-delete-category' };
     const { id: categoryId } = await ledger.createCategory(D, {

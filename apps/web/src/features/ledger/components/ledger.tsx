@@ -23,6 +23,7 @@ import {
   hasFilters,
   invalidRange,
   toVariables,
+  type LedgerFilters,
 } from '../lib/filters';
 import {
   applyCategory,
@@ -32,17 +33,22 @@ import {
 } from '../lib/optimistic';
 import { prune, toggle, toggleAll, type Selection } from '../lib/selection';
 import { FiltersBar } from './filters';
+import { TransactionDialog } from './transaction-dialog';
 import { TransactionTable } from './transaction-table';
 
 const NONE = '__none__';
 
 /** Transactions: filters, cursor-paginated table with infinite scroll, inline + bulk categorize. */
-export function Ledger() {
+export function Ledger({
+  initial = EMPTY_FILTERS,
+}: {
+  initial?: LedgerFilters;
+}) {
   const t = useTranslations();
   const toast = useToast();
   const errorText = useErrorText();
 
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState(initial);
   const text = useDebounced(filters.text, 300);
   const applied = useMemo(() => ({ ...filters, text }), [filters, text]);
   const badRange = invalidRange(applied);
@@ -102,6 +108,7 @@ export function Ledger() {
     [picked, rows],
   );
   const [bulkCategory, setBulkCategory] = useState('');
+  const [open, setOpen] = useState<TransactionRowFragment | null>(null);
 
   const [update] = useMutation(UpdateTransactionDocument);
   const [bulk, bulkState] = useMutation(BulkCategorizeDocument);
@@ -182,6 +189,7 @@ export function Ledger() {
             )
           }
           onCategorize={categorize}
+          onOpen={setOpen}
         />
         <div ref={sentinel} className="grid justify-items-center gap-2 py-2">
           <p role="status" className="text-sm text-muted">
@@ -257,6 +265,13 @@ export function Ledger() {
         </div>
       ) : null}
       {body}
+      {open ? (
+        <TransactionDialog
+          tx={open}
+          accounts={accountOptions}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
     </div>
   );
 }

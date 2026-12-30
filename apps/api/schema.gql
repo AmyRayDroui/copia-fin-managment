@@ -118,6 +118,7 @@ type MonthSummary {
   income: Money!
   month: String!
   net: Money!
+  transfersLeftOut: Int!
   trend: [MonthTotals!]!
 }
 
@@ -141,10 +142,12 @@ type Mutation {
   inviteMember: Invite!
   leaveHousehold: Boolean!
   makeOwner(memberId: ID!): Household!
+  markTransfer(counterpartAccountId: ID, id: ID!, pairWithId: ID): Transaction!
   removeMember(memberId: ID!): Household!
   rollbackImport(id: ID!): ImportJob!
   setBudget(input: SetBudgetInput!): BudgetLine!
   switchHousehold(id: ID!): Household!
+  unmarkTransfer(id: ID!): Transaction!
   updateAccount(id: ID!, input: UpdateAccountInput!): Account!
   updateCategory(id: ID!, input: UpdateCategoryInput!): Category!
   updateDisplayName(displayName: String!): User!
@@ -171,6 +174,7 @@ type Query {
   ping: String!
   rules: [Rule!]!
   transactions(after: String, filter: TransactionFilterInput, first: Int): TransactionConnection!
+  transferCandidates(id: ID!): [Transaction!]!
 }
 
 type Rule {
@@ -201,13 +205,16 @@ type Transaction {
   accountId: ID!
   amount: Money!
   categoryId: ID
+  counterpartAccountId: ID
   currency: String!
   date: String!
   description: String!
   id: ID!
   importJobId: ID
+  kind: String!
   merchant: String
   note: String
+  transferPairId: ID
 }
 
 type TransactionConnection {
@@ -224,6 +231,7 @@ input TransactionFilterInput {
   accountId: ID
   categoryId: ID
   from: String
+  kind: String
   text: String
   to: String
 }

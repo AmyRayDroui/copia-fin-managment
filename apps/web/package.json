@@ -19,6 +19,7 @@
     "@hl/accounts": "workspace:*",
     "@hl/budgeting": "workspace:*",
     "@hl/categorization": "workspace:*",
+    "@hl/demo": "workspace:*",
     "@hl/graphql": "workspace:*",
     "@hl/i18n": "workspace:*",
     "@hl/identity": "workspace:*",

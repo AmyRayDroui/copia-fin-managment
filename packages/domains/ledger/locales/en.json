@@ -6,7 +6,9 @@
     "TRANSACTION_NOT_FOUND": "This transaction does not exist.",
     "INVALID_TRANSACTION": "The transaction details are not valid.",
     "INVALID_FILTER": "The filter is not valid.",
-    "INVALID_CURSOR": "The page cursor is not valid."
+    "INVALID_CURSOR": "The page cursor is not valid.",
+    "INVALID_TRANSFER": "These cannot be the two sides of one transfer.",
+    "TRANSFER_ALREADY_PAIRED": "This transaction is already paired with another one."
   },
   "categories": {
     "salary": "Salary",
@@ -35,7 +37,9 @@
     "empty": "No transactions yet. Import a statement to get started.",
     "noMatch": "No transactions match these filters.",
     "loaded": "{count, plural, one {# transaction loaded} other {# transactions loaded}}",
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "details": "Details",
+    "detailsFor": "Details of {description}"
   },
   "filters": {
     "label": "Filter transactions",
@@ -48,7 +52,11 @@
     "category": "Category",
     "anyCategory": "All categories",
     "clear": "Clear filters",
-    "badRange": "The start date is after the end date."
+    "badRange": "The start date is after the end date.",
+    "kind": "Type",
+    "anyKind": "Everything",
+    "regular": "Income and expenses",
+    "transfer": "Transfers"
   },
   "bulk": {
     "label": "Bulk actions",
@@ -71,5 +79,18 @@
     "builtIn": "Built-in",
     "deleteTitle": "Delete category",
     "deleteMessage": "Delete “{name}”? Its transactions become uncategorized, and its budgets and rules are deleted."
+  },
+  "transfer": {
+    "marker": "Transfer",
+    "to": "To {account}",
+    "from": "From {account}",
+    "explain": "A transfer moves money between your own accounts, such as paying the card bill or moving money to savings. It counts as neither income nor spending.",
+    "otherSide": "The other side",
+    "matches": "Matching transactions",
+    "accounts": "Only the account",
+    "unknown": "Not listed here",
+    "mark": "Mark as transfer",
+    "unmark": "Not a transfer",
+    "paired": "Both sides of this transfer are linked. Undoing it changes both."
   }
 }

@@ -4,7 +4,7 @@ import { MonthSummaryDocument } from '@hl/insights/client';
 import { CategoriesDocument } from '@hl/ledger/client';
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
-import { ErrorBox, Skeleton } from '../../../components/ui';
+import { AppText, ErrorBox, Skeleton } from '../../../components/ui';
 import { recentMonths } from '../../../lib/format';
 import { useErrorText } from '../../../lib/use-error-text';
 import { useApp } from '../../../providers/app';
@@ -85,6 +85,11 @@ export function Dashboard() {
           labelOf={labelOf}
         />
         <KpiRow income={s.income} expense={s.expense} net={s.net} />
+        {s.transfersLeftOut ? (
+          <AppText size={13} color={colors.muted}>
+            {t('insights.dashboard.transfers', { count: s.transfersLeftOut })}
+          </AppText>
+        ) : null}
         <TrendChart trend={s.trend} month={month} />
       </>
     );

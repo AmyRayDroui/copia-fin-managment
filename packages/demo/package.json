@@ -1,0 +1,32 @@
+{
+  "name": "@hl/demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@hl/config": "workspace:*",
+    "@vitest/coverage-v8": "4.1.12",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@apollo/client": "^4.3.11",
+    "@hl/budgeting": "workspace:*",
+    "@hl/graphql": "workspace:*",
+    "@hl/money": "workspace:*",
+    "graphql": "^16.15.0",
+    "rxjs": "^7.8.2"
+  }
+}

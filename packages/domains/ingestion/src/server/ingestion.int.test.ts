@@ -11,7 +11,7 @@ import {
 } from '@hl/categorization/server';
 import { createPrismaClient, type PrismaClient } from '@hl/db';
 import { LedgerModule, LedgerService } from '@hl/ledger/server';
-import { MessagingModule } from '@hl/messaging/server';
+import { MessagingModule, MessagingService } from '@hl/messaging/server';
 import {
   PostgreSqlContainer,
   type StartedPostgreSqlContainer,
@@ -275,7 +275,7 @@ describe('import pipeline E2E (Postgres + RabbitMQ via testcontainers)', () => {
     expect((await waitForJob(id, 'completed')).inserted).toBe(3);
   }, 60_000);
 
-  it('rollback is atomic: if marking the job fails, the deleted rows come back', async () => {
+  it('rollback is atomic: if marking the job fails, the rows and their transfer pair come back', async () => {
     const own = ['Date,Description,Amount', '07/03/2026,Atomic Cafe,"-9,00"'];
     const { id } = (await (
       await upload('atomic.csv', own.join('\n'))
@@ -286,21 +286,55 @@ describe('import pipeline E2E (Postgres + RabbitMQ via testcontainers)', () => {
     const rows = () => db.transaction.count({ where: { importJobId: id } });
     expect(await rows()).toBe(1);
 
+    // Pair the imported row with one that was not part of the import.
+    const ledger = app.get(LedgerService);
+    const card = await app.get(AccountsService).create(A, {
+      name: 'Atomic card',
+      type: 'card',
+      currency: 'ILS',
+    });
+    await ledger.insertMany(A, [
+      {
+        accountId: card.id,
+        date: '2026-03-08',
+        amount: 9,
+        currency: 'ILS',
+        description: 'Other side',
+        dedupeKey: 'atomic-other-side',
+      },
+    ]);
+    const other = { dedupeKey: 'atomic-other-side' };
+    const imported = await db.transaction.findFirstOrThrow({
+      where: { importJobId: id },
+    });
+    const { transferPairId } = await ledger.markTransfer(A, imported.id, {
+      pairWithId: (await db.transaction.findFirstOrThrow({ where: other })).id,
+    });
+    const paired = () => db.transaction.count({ where: { transferPairId } });
+    expect(await paired()).toBe(2);
+
     const imports = app.get(ImportsService);
     // the API module's own job repository (the worker module has another instance)
     const jobs = (imports as unknown as { jobs: ImportJobRepository }).jobs;
     const spy = vi
       .spyOn(jobs, 'markRolledBack')
       .mockRejectedValueOnce(new Error('boom'));
+    const publish = vi.spyOn(app.get(MessagingService), 'publish');
     await expect(imports.rollback(A, id)).rejects.toThrow('boom');
     spy.mockRestore();
     expect(await rows()).toBe(1);
+    expect(await paired()).toBe(2);
+    expect(publish).not.toHaveBeenCalled(); // nothing happened, so nobody is told
     expect(
       (await db.importJob.findUnique({ where: { id } }))?.rolledBackAt,
     ).toBeNull();
 
     await imports.rollback(A, id);
+    publish.mockRestore();
     expect(await rows()).toBe(0);
+    expect(
+      await db.transaction.findFirstOrThrow({ where: other }),
+    ).toMatchObject({ kind: 'transfer', transferPairId: null });
   }, 60_000);
 
   it('a poison message is retried 3 times, lands in imports.dlq and the job becomes failed', async () => {

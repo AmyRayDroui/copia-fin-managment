@@ -4,9 +4,8 @@
 // NEXT_PUBLIC_HL_DEMO=1; production builds never bundle it (README "Demo mode").
 import { ApolloProvider } from '@apollo/client/react';
 import { useState, type ReactNode } from 'react';
+import { createDemoBackend, createDemoLink } from '@hl/demo';
 import { createApolloClient } from '../lib/apollo/client';
-import { createDemoBackend } from '../lib/demo/backend';
-import { createDemoLink } from '../lib/demo/link';
 import { SessionContext, UploadContext } from './session';
 
 export function DemoProviders({ children }: { children: ReactNode }) {

@@ -229,7 +229,7 @@ describe('Settings: household', () => {
 
   it('names members, hands over ownership, removes, switches and leaves', async () => {
     const { backend } = setup();
-    backend.resolve('AcceptInvite', { token: 't' }, () => undefined);
+    backend.resolve('AcceptInvite', { token: 't' });
     await open('Household');
     await screen.findByText('Gil’s household');
     // A plain member manages nobody and cannot invite.
@@ -282,6 +282,48 @@ describe('Settings: household', () => {
     expect(await screen.findAllByText('Owner')).toHaveLength(2);
     // An owner can leave now, but can no longer be removed.
     expect(screen.queryByRole('button', { name: 'Remove Noa' })).toBeNull();
+  });
+
+  it('explains a refusal, and cancelling changes nothing', async () => {
+    const { backend } = setup();
+    const { resolve } = backend;
+    const refuse = (operation: string, code: string) => {
+      backend.resolve = (op, v) => {
+        if (op === operation) throw Object.assign(new Error(code), { code });
+        return resolve(op, v);
+      };
+    };
+    await open('Household');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Leave household' }),
+    );
+    let d = within(await dialog());
+    await userEvent.click(d.getByRole('button', { name: 'Leave household' }));
+    expect(await d.findByRole('alert')).toHaveTextContent(/owner/);
+    await userEvent.click(d.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Noa')).toBeInTheDocument();
+
+    const join = async (answer: string) => {
+      await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+      d = within(await dialog());
+      await userEvent.click(d.getByRole('button', { name: answer }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    refuse('AcceptInvite', 'INVITE_EXPIRED');
+    await userEvent.type(screen.getByLabelText('Invite token or link'), 'old');
+    await join('Cancel');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await join('Join');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('You joined the household.')).toBeNull();
+
+    refuse('InviteMember', 'FORBIDDEN');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Invite someone' }),
+    );
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    expect(screen.queryByTestId('invite')).toBeNull();
   });
 
   it('opens on the household section with the token from an invite link', async () => {

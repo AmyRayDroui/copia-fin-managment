@@ -5,11 +5,10 @@ import { render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { resolve } from 'node:path';
 import type { ReactElement } from 'react';
+import { type DemoBackend, createDemoBackend, createDemoLink } from '@hl/demo';
 import { createApolloClient } from '../lib/apollo/client';
 import { SessionContext, UploadContext } from '../components/session';
 import { ToastProvider } from '../components/toaster';
-import { createDemoBackend, type DemoBackend } from '../lib/demo/backend';
-import { createDemoLink } from '../lib/demo/link';
 
 const ROOT = resolve(__dirname, '../../../..');
 export const catalogs = loadCatalogs(resolve(ROOT, 'packages/domains'), {

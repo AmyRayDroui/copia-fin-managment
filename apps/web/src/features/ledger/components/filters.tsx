@@ -1,5 +1,6 @@
 'use client';
 
+import { transactionKinds } from '@hl/ledger';
 import { useTranslations } from 'next-intl';
 import { Field } from '../../../components/dialog';
 import {
@@ -34,7 +35,7 @@ export function FiltersBar({
     <form
       role="search"
       aria-label={t('ledger.filters.label')}
-      className="card grid grid-cols-2 gap-3.5 lg:grid-cols-6"
+      className="card grid grid-cols-2 gap-3.5 lg:grid-cols-4"
       onSubmit={(e) => e.preventDefault()}
     >
       <div className="col-span-2">
@@ -96,13 +97,29 @@ export function FiltersBar({
           ))}
         </select>
       </Field>
+      <Field label={t('ledger.filters.kind')}>
+        <select
+          className="input"
+          value={value.kind}
+          onChange={(e) =>
+            set({ kind: e.target.value as LedgerFilters['kind'] })
+          }
+        >
+          <option value="">{t('ledger.filters.anyKind')}</option>
+          {transactionKinds.map((k) => (
+            <option key={k} value={k}>
+              {t(`ledger.filters.${k}`)}
+            </option>
+          ))}
+        </select>
+      </Field>
       {bad ? (
-        <p role="alert" className="font-bold text-exp col-span-2 lg:col-span-6">
+        <p role="alert" className="font-bold text-exp col-span-2 lg:col-span-4">
           {t('ledger.filters.badRange')}
         </p>
       ) : null}
       {hasFilters(value) ? (
-        <div className="col-span-2 lg:col-span-6">
+        <div className="col-span-2 lg:col-span-4">
           <button
             type="button"
             className="btn btn-sm"

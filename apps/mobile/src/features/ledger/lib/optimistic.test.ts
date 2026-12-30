@@ -16,6 +16,9 @@ const tx = {
   currency: 'ILS',
   categoryId: null,
   importJobId: null,
+  kind: 'regular',
+  counterpartAccountId: null,
+  transferPairId: null,
 };
 
 describe('optimistic responses', () => {
