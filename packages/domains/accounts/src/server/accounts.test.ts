@@ -109,11 +109,35 @@ describe('AccountsService CRUD', () => {
     );
   });
 
+  it('keeps a household in one currency: that of its oldest account', async () => {
+    const { service, repo } = setup();
+    const a = await service.create(A, valid);
+    const usd = { ...valid, currency: 'USD' };
+    await expect(service.create(A, usd)).rejects.toMatchObject(
+      code('CURRENCY_MISMATCH'),
+    );
+    await expect(
+      service.update(A, a.id, { currency: 'USD' }),
+    ).rejects.toMatchObject(code('CURRENCY_MISMATCH'));
+    await service.create(B, usd); // another household chooses for itself
+    // A second currency from before this rule: renaming works, and so does moving to the shared one.
+    const old = await repo.create('hh-a', { ...usd, type: 'bank' });
+    await service.update(A, old.id, { name: 'Old', currency: 'USD' });
+    await expect(
+      service.update(A, old.id, { currency: 'EUR' }),
+    ).rejects.toMatchObject(code('CURRENCY_MISMATCH'));
+    expect(await service.update(A, old.id, { currency: 'ILS' })).toMatchObject({
+      name: 'Old',
+      currency: 'ILS',
+    });
+  });
+
   it('fails with ACCOUNT_NOT_FOUND for unknown ids', async () => {
     const { service } = setup();
-    await expect(service.update(A, 'nope', {})).rejects.toMatchObject(
-      code('ACCOUNT_NOT_FOUND'),
-    );
+    for (const patch of [{}, { currency: 'ILS' }])
+      await expect(service.update(A, 'nope', patch)).rejects.toMatchObject(
+        code('ACCOUNT_NOT_FOUND'),
+      );
     await expect(service.delete(A, 'nope')).rejects.toMatchObject(
       code('ACCOUNT_NOT_FOUND'),
     );

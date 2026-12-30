@@ -70,6 +70,6 @@
     "color": "Colour",
     "builtIn": "Built-in",
     "deleteTitle": "Delete category",
-    "deleteMessage": "Delete “{name}”? Its transactions become uncategorized."
+    "deleteMessage": "Delete “{name}”? Its transactions become uncategorized, and its budgets and rules are deleted."
   }
 }

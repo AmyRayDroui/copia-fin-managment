@@ -1,4 +1,4 @@
-import { clientFor, Prisma, type PrismaClient } from '@hl/db';
+import { clientFor, inTransaction, Prisma, type PrismaClient } from '@hl/db';
 import type { OnModuleDestroy } from '@nestjs/common';
 import type { CategoryKind, CategoryTotal } from '../shared/index.js';
 import {
@@ -50,6 +50,10 @@ export class PrismaLedgerRepository
 
   onModuleDestroy() {
     return this.db.$disconnect();
+  }
+
+  transaction<T>(fn: () => Promise<T>): Promise<T> {
+    return inTransaction(this.db, fn);
   }
 
   async ensureSystemCategories(
@@ -109,7 +113,7 @@ export class PrismaLedgerRepository
 
   async deleteCategory(householdId: string, id: string): Promise<boolean> {
     // FKs: transactions and child categories fall back to NULL.
-    const { count } = await this.db.category.deleteMany({
+    const { count } = await clientFor(this.db).category.deleteMany({
       where: { id, householdId },
     });
     return count > 0;
@@ -126,6 +130,7 @@ export class PrismaLedgerRepository
         householdId,
         ...(f.accountId && { accountId: f.accountId }),
         ...(f.categoryId && { categoryId: f.categoryId }),
+        ...(f.uncategorized && { categoryId: null }),
         ...((f.from || f.to) && {
           date: {
             ...(f.from && { gte: asDate(f.from) }),
@@ -175,9 +180,14 @@ export class PrismaLedgerRepository
     householdId: string,
     ids: string[],
     categoryId: string | null,
+    onlyUncategorized = false,
   ): Promise<number> {
     const { count } = await this.db.transaction.updateMany({
-      where: { householdId, id: { in: ids } },
+      where: {
+        householdId,
+        id: { in: ids },
+        ...(onlyUncategorized && { categoryId: null }),
+      },
       data: { categoryId },
     });
     return count;

@@ -1,3 +1,4 @@
+import { DEFAULT_RULES, defaultRules } from './default-rules.js';
 import { describe, expect, it } from 'vitest';
 import type { RuleLike } from '../shared/index.js';
 import { categorize, compilePattern } from './rule-engine.js';
@@ -32,6 +33,33 @@ describe('categorize', () => {
         rule({ id: 'a', pattern: p, categoryId: 'c' }),
       ]),
     ).toBe('c');
+  });
+
+  // Built-in keywords are short, so they must hit whole words (a trailing * is a stem).
+  const builtIn = defaultRules(
+    Object.keys(DEFAULT_RULES).map((k) => ({ id: k, systemKey: k })),
+  );
+  it.each([
+    ['דלק מנטה', 'transport'],
+    ['תחנת דלק', 'transport'],
+    ['GETT TAXI', 'transport'],
+    ['הוט מובייל', 'utilities'],
+    ['מסעדת הדגמה', 'dining'],
+    ['קפה', 'dining'],
+    ['NETFLIX.COM', 'entertainment'],
+    ['כללית שירותי בריאות', 'health'],
+    ['נדלקה תאורה', null],
+    ['נדלן בע"מ דלקים', null],
+    ['TOGETHER LTD', null],
+    ['הוטל הדגמה', null],
+    ['קנייה בהקפה', null],
+    ['הוצאה כללית', null],
+    ['תאגיד הדגמה', null],
+  ])('built-in keywords: %j -> %j', (description, category) => {
+    expect(categorize({ description }, builtIn)).toBe(category);
+  });
+  it('finds a whole word after the same letters inside another word', () => {
+    expect(categorize({ description: 'נדלק דלק' }, builtIn)).toBe('transport');
   });
 
   it('matches contains case-insensitively', () => {

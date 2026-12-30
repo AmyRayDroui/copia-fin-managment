@@ -106,7 +106,14 @@ export function CategoriesSection() {
   const t = useTranslations();
   const errorText = useErrorText();
   const categories = useQuery(CategoriesDocument);
-  const [remove, removeState] = useMutation(DeleteCategoryDocument, REFETCH);
+  const [remove, removeState] = useMutation(DeleteCategoryDocument, {
+    ...REFETCH,
+    // The category's budgets and rules went with it: their sections must not show cached rows.
+    update: (cache) => {
+      cache.evict({ fieldName: 'rules' });
+      cache.evict({ fieldName: 'budgets' });
+    },
+  });
   const [dialog, setDialog] = useState<Dialog>();
   const close = () => {
     setDialog(undefined);

@@ -20,4 +20,9 @@ export abstract class CategorizationRepository {
     patch: Partial<RuleData>,
   ): Promise<RuleView | null>;
   abstract delete(householdId: string, id: string): Promise<boolean>;
+  /** Every rule that assigns one category. Joins the caller's transaction. */
+  abstract deleteByCategory(
+    householdId: string,
+    categoryId: string,
+  ): Promise<void>;
 }

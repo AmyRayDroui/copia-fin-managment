@@ -25,9 +25,11 @@ const REFETCH = { refetchQueries: ['Accounts'], awaitRefetchQueries: true };
 
 function AccountForm({
   account,
+  householdCurrency,
   onClose,
 }: {
   account?: Account;
+  householdCurrency: string;
   onClose: () => void;
 }) {
   const t = useTranslations();
@@ -36,7 +38,9 @@ function AccountForm({
   const [update, updateState] = useMutation(UpdateAccountDocument, REFETCH);
   const [name, setName] = useState(account?.name ?? '');
   const [type, setType] = useState(account?.type ?? accountTypes[0]);
-  const [currency, setCurrency] = useState(account?.currency ?? 'ILS');
+  const [currency, setCurrency] = useState(
+    account?.currency ?? householdCurrency,
+  );
   const [source, setSource] = useState(account?.importSource ?? '');
   const [invalid, setInvalid] = useState<string>();
   const state = account ? updateState : createState;
@@ -92,7 +96,10 @@ function AccountForm({
           ))}
         </select>
       </Field>
-      <Field label={t('accounts.form.currency')}>
+      <Field
+        label={t('accounts.form.currency')}
+        hint={t('accounts.form.currencyHint')}
+      >
         <input
           className="input"
           value={currency}
@@ -182,7 +189,11 @@ export function AccountsSection() {
         ))}
       </ul>
       {dialog?.kind === 'form' ? (
-        <AccountForm account={dialog.account} onClose={close} />
+        <AccountForm
+          account={dialog.account}
+          householdCurrency={list[0]?.currency ?? 'ILS'}
+          onClose={close}
+        />
       ) : null}
       {dialog?.kind === 'delete' ? (
         <ConfirmDialog

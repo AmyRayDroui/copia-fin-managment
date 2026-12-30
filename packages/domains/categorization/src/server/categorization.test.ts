@@ -42,6 +42,11 @@ class MemoryRepo extends CategorizationRepository {
     if (i >= 0) this.rows.splice(i, 1);
     return i >= 0;
   }
+  async deleteByCategory(hh: string, categoryId: string) {
+    this.rows = this.rows.filter(
+      (r) => r.householdId !== hh || r.categoryId !== categoryId,
+    );
+  }
 }
 
 const A = { householdId: 'hh-a' };
@@ -61,6 +66,7 @@ const setup = (
 ) => {
   const repo = new MemoryRepo();
   const ledger = {
+    registerCleanup: vi.fn(),
     categories: vi.fn(async () =>
       known.map((id) => ({ id, systemKey: systemKeys[id] ?? null })),
     ),
@@ -68,11 +74,12 @@ const setup = (
     transactions: vi.fn(
       async (_t: unknown, _f: unknown, after: string | null) => {
         const from = after ? Number(after) : 0;
-        const page = txns.slice(from, from + 1);
+        const open = txns.filter((t) => t.categoryId === null);
+        const page = open.slice(from, from + 1);
         return {
           edges: page.map((node) => ({ node })),
           pageInfo: {
-            hasNextPage: from + 1 < txns.length,
+            hasNextPage: from + 1 < open.length,
             endCursor: String(from + 1),
           },
         };
@@ -137,6 +144,17 @@ describe('CategorizationService', () => {
     );
   });
 
+  it('drops the rules of a deleted category, in that household only', async () => {
+    const { service, repo, ledger } = setup();
+    service.onModuleInit();
+    for (const hh of ['hh-a', 'hh-b'])
+      for (const categoryId of ['cat-1', 'cat-2'])
+        await repo.create(hh, { ...valid, match: 'contains', categoryId });
+    await ledger.registerCleanup.mock.calls[0]![0].categoryDeleted(A, 'cat-1');
+    expect((await service.list(A)).map((r) => r.categoryId)).toEqual(['cat-2']);
+    expect(await service.list(B)).toHaveLength(2);
+  });
+
   it('activeRules drops rules whose category was deleted', async () => {
     const { service, repo } = setup(['cat-1']);
     await repo.create('hh-a', {
@@ -184,6 +202,7 @@ describe('CategorizationService', () => {
       A,
       ['t1', 't4'],
       'cat-1',
+      { onlyUncategorized: true }, // someone may set a category while the rules run
     );
     expect(await service.applyRules(A)).toBe(2);
   });

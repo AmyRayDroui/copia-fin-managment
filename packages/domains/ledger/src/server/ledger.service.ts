@@ -57,15 +57,29 @@ export interface CategoryInput {
   parentId?: string | null;
 }
 
+/**
+ * Lets a domain that depends on ledger tidy up its own rows when ledger data goes away (ledger may
+ * not know about it, SPEC §5). Hooks run inside ledger's database transaction: use `clientFor`.
+ */
+export interface LedgerCleanup {
+  categoryDeleted(tenant: TenantContext, categoryId: string): Promise<void>;
+}
+
 @Injectable()
 export class LedgerService {
   private readonly log = new Logger(LedgerService.name);
+  private readonly cleanups: LedgerCleanup[] = [];
 
   constructor(
     @Inject(LedgerRepository) private readonly repo: LedgerRepository,
     @Inject(AccountsService) private readonly accounts: AccountsService,
     @Inject(MessagingService) private readonly messaging: MessagingService,
   ) {}
+
+  /** Called once per dependent domain, when its module starts. */
+  registerCleanup(cleanup: LedgerCleanup): void {
+    this.cleanups.push(cleanup);
+  }
 
   /** A failed publish must not fail (or roll back) a write that already committed. */
   private async changed(tenant: TenantContext, count: number) {
@@ -163,11 +177,18 @@ export class LedgerService {
     return (await this.repo.updateCategory(tenant.householdId, id, data))!;
   }
 
-  /** Transactions of a deleted category become uncategorized (FK ON DELETE SET NULL). */
+  /**
+   * Transactions of a deleted category become uncategorized (FK ON DELETE SET NULL); its budgets
+   * and rules go with it (see `registerCleanup`), all or nothing.
+   */
   async deleteCategory(tenant: TenantContext, id: string): Promise<boolean> {
     if ((await this.requireCategory(tenant, id)).systemKey)
       throw fail('CATEGORY_SYSTEM_LOCKED');
-    await this.repo.deleteCategory(tenant.householdId, id);
+    await this.repo.transaction(async () => {
+      for (const c of this.cleanups) await c.categoryDeleted(tenant, id);
+      await this.repo.deleteCategory(tenant.householdId, id);
+    });
+    await this.changed(tenant, 1);
     return true;
   }
 
@@ -228,11 +249,15 @@ export class LedgerService {
     return updated;
   }
 
-  /** Returns how many transactions were updated; ids outside the household are ignored. */
+  /**
+   * Returns how many transactions were updated; ids outside the household are ignored.
+   * `onlyUncategorized` (automatic rules) never replaces a category someone set in the meantime.
+   */
   async bulkCategorize(
     tenant: TenantContext,
     ids: string[],
     categoryId: string | null,
+    { onlyUncategorized = false } = {},
   ): Promise<number> {
     if (ids.length === 0 || ids.length > MAX_BULK)
       throw fail('INVALID_TRANSACTION');
@@ -241,6 +266,7 @@ export class LedgerService {
       tenant.householdId,
       ids,
       categoryId,
+      onlyUncategorized,
     );
     await this.changed(tenant, count);
     return count;

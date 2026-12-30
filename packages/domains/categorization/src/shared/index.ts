@@ -12,4 +12,9 @@ export interface RuleLike {
   categoryId: string;
   /** Lower runs first. */
   priority: number;
+  /**
+   * Built-in keywords only: `contains` must hit a whole word, or (`stem`) the start of one, so a
+   * short keyword does not match inside an unrelated word.
+   */
+  whole?: 'word' | 'stem';
 }
