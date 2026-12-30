@@ -1,4 +1,4 @@
-import type { ImportJobsQuery } from '@hl/ingestion/client';
+import type { ImportJobsQuery } from '@hl/graphql';
 
 export type ImportJob = ImportJobsQuery['importJobs'][number];
 

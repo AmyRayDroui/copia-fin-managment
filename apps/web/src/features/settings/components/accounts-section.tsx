@@ -9,11 +9,11 @@ import {
   type AccountsQuery,
 } from '@hl/accounts/client';
 import { accountTypes } from '@hl/accounts';
+import { IMPORT_SOURCES } from '@hl/ingestion';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { ConfirmDialog, Field, FormDialog } from '../../../components/dialog';
 import { useErrorText } from '../../../lib/use-error-text';
-import { SOURCES } from '../../ingestion/components/upload-form';
 import { isCurrency } from '../lib/forms';
 import { Section } from './section';
 
@@ -117,7 +117,7 @@ function AccountForm({
           onChange={(e) => setSource(e.target.value)}
         >
           <option value="">{t('ingestion.sources.auto')}</option>
-          {SOURCES.map((s) => (
+          {IMPORT_SOURCES.map((s) => (
             <option key={s} value={s}>
               {t(`ingestion.sources.${s}`)}
             </option>

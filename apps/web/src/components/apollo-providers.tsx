@@ -2,11 +2,10 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { ApolloProvider } from '@apollo/client/react';
+import { uploadImport, type UploadFn } from '@hl/ingestion/client';
 import { useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { downloadCsv, type ExportFn } from '../features/exports/lib/download';
-import type { UploadFn } from '../features/ingestion/lib/upload';
-import { createApolloClient } from '../lib/apollo/client';
-import { uploadImport } from '../features/ingestion/lib/upload';
+import { createApolloClient, DEFAULT_API_URL } from '../lib/apollo/client';
 import { onReconnect } from '../lib/live/handlers';
 import { ExportContext, SessionContext, UploadContext } from './session';
 
@@ -27,7 +26,7 @@ export function ClerkApolloProvider({ children }: { children: ReactNode }) {
   const upload = useCallback<UploadFn>(
     (input) =>
       uploadImport(input, {
-        apiUrl: process.env.NEXT_PUBLIC_API_URL,
+        apiUrl: process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL,
         getToken: () => latest.current(),
       }),
     [],

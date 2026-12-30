@@ -1,7 +1,8 @@
 'use client';
 
 import { AccountsDocument } from '@hl/accounts/client';
-import { UPLOAD_EXTENSIONS } from '@hl/ingestion';
+import { IMPORT_SOURCES, UPLOAD_EXTENSIONS } from '@hl/ingestion';
+import { precheckFile } from '@hl/ingestion/client';
 import { useQuery } from '@apollo/client/react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -9,10 +10,6 @@ import { useId, useRef, useState, type DragEvent } from 'react';
 import { Field } from '../../../components/dialog';
 import { useSession, useUpload } from '../../../components/session';
 import { useErrorText } from '../../../lib/use-error-text';
-import { precheckFile } from '../lib/upload';
-
-/** Parser ids the API accepts as `source` (empty = detect from the file). */
-export const SOURCES = ['max', 'otsar', 'generic'] as const;
 
 /** Drag-and-drop or picker, account + source, client-side precheck, then `POST /imports`. */
 export function UploadForm() {
@@ -106,7 +103,7 @@ export function UploadForm() {
             onChange={(e) => setSource(e.target.value)}
           >
             <option value="">{t('ingestion.sources.auto')}</option>
-            {SOURCES.map((s) => (
+            {IMPORT_SOURCES.map((s) => (
               <option key={s} value={s}>
                 {t(`ingestion.sources.${s}`)}
               </option>

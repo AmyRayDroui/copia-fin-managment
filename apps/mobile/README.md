@@ -77,18 +77,37 @@ language is Hebrew restarts once on first launch to get RTL.
   `en`/`he` is installed when it is missing (`src/lib/i18n/locale.ts`). Number and date formatting use
   `Intl.NumberFormat` / `DateTimeFormat` basics only.
 
+## Import and reminders
+
+**Import** (from Transactions) uses the phone's file picker (`expo-document-picker`) and the same upload
+and checks as the web app (`@hl/ingestion/client`). The app's copy of the statement is deleted once it
+was sent, replaced or the screen closes.
+
+**Bill reminders** (Settings) are local notifications that the phone schedules for itself
+(`expo-notifications`): at 9:00 the chosen number of days before, and once more when a bill is 3 days
+late. No push service, no token, nothing leaves the phone. They show the bill's name, never the amount.
+
+- Off by default; the permission is asked for when someone turns them on. The choice belongs to the
+  phone, not to the household.
+- The schedule follows the bills whenever the app is open (`features/bills/lib/reminders.ts`). A bill paid
+  or changed elsewhere is noticed the next time the app is opened, so a reminder can be out of date.
+- Android may deliver them some minutes late: exact alarms need a permission of their own.
+- `app.config.ts` turns remote notifications off. Otherwise the iOS app would ask for the push
+  entitlement, which needs a paid Apple developer account.
+- Both packages are native: an existing development build has to be built again.
+
 ## Live updates
 
 While the app is in the foreground (`AppState` `active`), the controller
-(`src/lib/live/controller.ts`, plain TypeScript) opens the `transactionsChanged` and `summaryChanged`
-subscriptions over graphql-ws (token in `connectionParams`); on `background` it disposes them, and the
+(`src/lib/live/controller.ts`, plain TypeScript) opens the live subscriptions (transactions, summary,
+bills, import progress) over graphql-ws (token in `connectionParams`); on `background` it disposes them, and the
 lazy socket closes with the last one. Coming back refetches what is on screen (events published
 meanwhile were missed). `inactive` (iOS app switcher) changes nothing.
 
 ## Layout
 
 ```
-app/                expo-router routes: _layout (providers, auth gate), sign-in, (tabs)/index|transactions|settings
+app/                expo-router routes: _layout (providers, auth gate), sign-in, (tabs)/index|transactions|…, import
 src/features/<d>/   components/ (tsx) + lib/ (pure ts), per domain
 src/lib/            Apollo client + cache policy, live controller/handlers, i18n, theme, prefs, formatting
 src/platform/       the only .ts files that import React Native / Expo (excluded from coverage)

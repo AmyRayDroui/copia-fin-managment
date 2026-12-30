@@ -1,3 +1,4 @@
+import type { ImportEvent } from '@hl/ingestion/client';
 import { describe, expect, it, vi } from 'vitest';
 import {
   onBillsChanged,
@@ -6,7 +7,6 @@ import {
   onReconnect,
   onSummaryChanged,
   onTransactionsChanged,
-  type ImportEvent,
   type LiveClient,
 } from './handlers';
 import { importToast } from './import-toast';

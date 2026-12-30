@@ -8,6 +8,7 @@ import { DemoRoot } from '../../../demo/enabled';
 import { schemes, type SchemePref } from '../../../lib/theme/scheme';
 import { useApp } from '../../../providers/app';
 import { useSession } from '../../../providers/session';
+import { RemindersCard } from '../../bills/components/reminders-card';
 import { DeleteHousehold } from './delete-household';
 import { HouseholdCard } from './household-card';
 
@@ -62,6 +63,7 @@ export function Settings() {
           onChange={setSchemePref}
         />
       </Card>
+      <RemindersCard />
       <DeleteHousehold />
       {canSignOut ? (
         <Button

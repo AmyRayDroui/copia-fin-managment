@@ -1,5 +1,5 @@
 import { errorMessageKey } from '../errors';
-import type { ImportEvent } from './handlers';
+import type { ImportEvent } from '@hl/ingestion/client';
 
 type T = {
   (key: string, values?: Record<string, string | number>): string;

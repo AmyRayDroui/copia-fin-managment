@@ -7,7 +7,7 @@ import {
   progressOf,
   sortJobs,
   type ImportJob,
-} from './jobs';
+} from './jobs.js';
 
 const job = (over: Partial<ImportJob> = {}): ImportJob => ({
   id: 'j',

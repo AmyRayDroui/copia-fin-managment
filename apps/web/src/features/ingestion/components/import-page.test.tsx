@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createDemoBackend } from '@hl/demo';
 import { LiveUpdates } from '../../../components/live-updates';
 import { renderApp } from '../../../testing/render';
-import { UploadError } from '../lib/upload';
+import { UploadError } from '@hl/ingestion/client';
 import { ImportPage } from './import-page';
 
 const user = () => userEvent.setup({ applyAccept: false });

@@ -9,7 +9,9 @@ import {
 import { BudgetsDocument } from '@hl/budgeting/client';
 import { createDemoBackend, createDemoLink } from '@hl/demo';
 import { describe, expect, it, vi } from 'vitest';
+import { ImportJobsDocument } from '@hl/ingestion/client';
 import { createApolloClient } from '../lib/apollo/client';
+import { startSubscriptions } from '../lib/live/subscribe';
 
 const NOW = new Date(2026, 11, 16);
 
@@ -130,5 +132,38 @@ describe('demo backend + link (fake data, no network)', () => {
     await update();
     await Promise.resolve();
     expect(received).toHaveBeenCalledTimes(1);
+  });
+
+  it('imports a statement and follows it to the end, with the rows that failed', async () => {
+    const backend = createDemoBackend({ now: NOW, stepMs: 5 });
+    const client = createApolloClient({
+      getToken: async () => null,
+      link: createDemoLink(0, backend),
+    });
+    const jobs = client.watchQuery({ query: ImportJobsDocument });
+    const seen: string[] = [];
+    const watching = jobs.subscribe(({ data }) => {
+      const job = data?.importJobs?.[0];
+      if (job?.status && seen.at(-1) !== job.status) seen.push(job.status);
+    });
+    const stop = startSubscriptions(client);
+    const text = [
+      'date,description,amount',
+      '2026-12-01,Demo Shop,-10',
+      '2026-12-01,Demo Shop,-10',
+      '2026-12-02,,-5',
+    ].join('\n');
+    const file = Object.assign(new Blob([text]), { name: 'fake.csv' });
+    await backend.upload({ file, accountId: 'demo-acc-card' });
+    await vi.waitFor(() => expect(seen.at(-1)).toBe('completed'));
+    stop();
+    watching.unsubscribe();
+    expect(jobs.getCurrentResult().data?.importJobs?.[0]).toMatchObject({
+      total: 3,
+      inserted: 1,
+      duplicates: 1,
+      failed: 1,
+      errors: [{ row: 4, code: 'ROW_MISSING_DESCRIPTION' }],
+    });
   });
 });

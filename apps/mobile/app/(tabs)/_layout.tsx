@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import { LiveUpdates } from '../../src/components/live-updates';
+import { BillReminders } from '../../src/features/bills/components/bill-reminders';
 import { fontFamily } from '../../src/lib/theme/tokens';
 import { useApp } from '../../src/providers/app';
 
@@ -18,6 +19,7 @@ export default function TabsLayout() {
   return (
     <>
       <LiveUpdates />
+      <BillReminders />
       <Tabs
         screenOptions={{
           sceneStyle: { backgroundColor: colors.bg },

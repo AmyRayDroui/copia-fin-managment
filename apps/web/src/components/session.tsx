@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from 'react';
 import type { ExportFn } from '../features/exports/lib/download';
-import type { UploadFn } from '../features/ingestion/lib/upload';
+import type { UploadFn } from '@hl/ingestion/client';
 
 /** Whether a Clerk session exists (always true in dev-only demo mode). */
 export const SessionContext = createContext({ signedIn: false });
