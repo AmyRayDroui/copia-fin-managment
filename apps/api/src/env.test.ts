@@ -18,6 +18,24 @@ describe('validateEnv', () => {
     });
   });
 
+  it('takes a connections key of 32 bytes and an HTTPS address, or none', () => {
+    const key = Buffer.alloc(32, 7).toString('base64');
+    const url = 'https://api.example.com';
+    expect(
+      validateEnv({ CONNECTIONS_KEY: key, PUBLIC_API_URL: url }),
+    ).toMatchObject({ CONNECTIONS_KEY: key, PUBLIC_API_URL: url });
+    const off = validateEnv({ CONNECTIONS_KEY: '', PUBLIC_API_URL: '' });
+    expect([off.CONNECTIONS_KEY, off.PUBLIC_API_URL]).toEqual([
+      undefined,
+      undefined,
+    ]);
+    for (const bad of [
+      { CONNECTIONS_KEY: 'too-short' },
+      { PUBLIC_API_URL: 'http://api.example.com' },
+    ])
+      expect(() => validateEnv(bad)).toThrow(/Invalid environment/);
+  });
+
   describe('auth fails closed', () => {
     const secret = 'x'.repeat(FAKE_AUTH_SECRET_MIN);
 

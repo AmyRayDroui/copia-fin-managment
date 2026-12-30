@@ -343,6 +343,77 @@ describe('Ledger', () => {
     await gone();
   });
 
+  describe('purchases waiting for the bank', () => {
+    const card = async () =>
+      within(
+        await screen.findByRole('region', { name: 'Waiting for the bank' }),
+      );
+    const gone = () =>
+      waitFor(() =>
+        expect(
+          screen.queryByRole('region', { name: 'Waiting for the bank' }),
+        ).toBeNull(),
+      );
+    const inTable = () =>
+      body().filter((r) => r.textContent?.includes('184.90'));
+
+    it('takes a category, and joins the list once it was paid in cash', async () => {
+      await ready();
+      expect(inTable()).toEqual([]);
+      const region = await card();
+      const category = region.getByRole('combobox', {
+        name: 'Category for Demo Market',
+      });
+      await userEvent.selectOptions(category, 'Health');
+      await waitFor(() => expect(category).toHaveDisplayValue('Health'));
+      await userEvent.click(
+        region.getByRole('button', { name: 'Demo Market: paid in cash' }),
+      );
+      await gone();
+      await waitFor(() => expect(inTable()).toHaveLength(1));
+    });
+
+    it('can be removed, after asking', async () => {
+      await ready();
+      await userEvent.click(
+        (await card()).getByRole('button', { name: 'Remove Demo Market' }),
+      );
+      const dialog = within(await screen.findByRole('dialog'));
+      await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+      await gone();
+      expect(inTable()).toEqual([]);
+    });
+
+    it('shows three at first, names one without a store, and explains a refusal', async () => {
+      const backend = createDemoBackend({ stepMs: 5 });
+      const { resolve } = backend;
+      const [draft] = (resolve('Drafts') as { drafts: object[] }).drafts;
+      backend.resolve = (op, v) => {
+        if (op === 'ConfirmDraft')
+          throw Object.assign(new Error(), { code: 'DRAFT_NOT_FOUND' });
+        if (op !== 'Drafts') return resolve(op, v);
+        return {
+          drafts: [1, 2, 3, 4, 5].map((n) => ({
+            ...draft,
+            id: `d${n}`,
+            description: n === 1 ? '' : `Store ${n}`,
+          })),
+        };
+      };
+      renderApp(<Ledger />, 'en', { signedIn: true, backend });
+      const region = await card();
+      expect(region.getAllByRole('listitem')).toHaveLength(3);
+      await userEvent.click(
+        region.getByRole('button', { name: 'Show 2 more' }),
+      );
+      expect(region.getAllByRole('listitem')).toHaveLength(5);
+      await userEvent.click(
+        region.getByRole('button', { name: 'Shopping: paid in cash' }),
+      );
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+    });
+  });
+
   it('starts with the filters it is given', async () => {
     renderApp(<Ledger initial={fromSearch({ kind: 'transfer' })} />, 'en', {
       signedIn: true,

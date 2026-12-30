@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SYSTEM_CATEGORIES } from '../shared/index.js';
 import { LedgerService } from './ledger.service.js';
+import { PrismaBalancesRepository } from './prisma-balances.repository.js';
 import { PrismaLedgerRepository } from './prisma-ledger.repository.js';
 import { PrismaSuggestionsRepository } from './prisma-suggestions.repository.js';
 import { SuggestionsService } from './suggestions.service.js';
@@ -525,6 +526,152 @@ describe('ledger (real Postgres via testcontainers)', () => {
       ledger.updateCategory(A, sys.id, { name: 'x' }),
     ).rejects.toMatchObject({
       extensions: { code: 'CATEGORY_SYSTEM_LOCKED' },
+    });
+  });
+
+  describe('drafts', () => {
+    const range = { from: '2027-01-01', to: '2027-01-31' };
+    const draft = (n: number, over = {}) => ({
+      accountId: accA.id,
+      date: '2027-01-10',
+      amount: -n,
+      currency: 'ILS',
+      description: `Trip ${n}`,
+      key: `draft:l:${n}`,
+      ...over,
+    });
+    const bank = (n: number, over = {}) =>
+      row(n, {
+        date: '2027-01-12',
+        description: `Bank ${n}`,
+        dedupeKey: `bank-${n}`,
+        ...over,
+      });
+    const left = async (n: number) =>
+      (
+        await db.transaction.findMany({
+          where: {
+            householdId: 'hh-a',
+            amount: -n,
+            date: { gte: new Date(range.from) },
+          },
+          orderBy: { dedupeKey: 'asc' },
+        })
+      ).map((t) => `${t.origin} ${t.dedupeKey}`);
+
+    it('are in no total, balance, list or suggestion', async () => {
+      const suggestions = new PrismaSuggestionsRepository(db);
+      const balances = new PrismaBalancesRepository(db);
+      await db.account.update({
+        where: { id: accA.id },
+        data: { openingBalance: 0, openingDate: new Date('2027-01-01') },
+      });
+      const look = async () =>
+        JSON.stringify([
+          await ledger.aggregateByCategory(A, range),
+          await ledger.aggregateByMonth(A, range),
+          await ledger.transactions(A, range),
+          await balances.on('hh-a', ['2027-01-31']),
+          await suggestions.pairs('hh-a'),
+          await suggestions.debits('hh-a'),
+          await suggestions.cardDays('hh-a'),
+        ]);
+      const before = await look();
+      await ledger.createDraft(A, draft(4001));
+      expect(await left(4001)).toEqual(['draft draft:l:4001']);
+      expect(await look()).toBe(before);
+      expect((await ledger.drafts(A)).map((d) => d.description)).toEqual([
+        'Trip 4001',
+      ]);
+      expect(await ledger.drafts(B)).toEqual([]);
+      // Confirmed, it is an expense like any other.
+      const [waiting] = await ledger.drafts(A);
+      await ledger.confirmDraft(A, waiting!.id);
+      expect((await ledger.aggregateByCategory(A, range))[0]).toMatchObject({
+        total: -4001,
+      });
+    });
+
+    it('one purchase leaves exactly one expense, whichever side comes first', async () => {
+      await ledger.createDraft(A, draft(4002));
+      await ledger.insertMany(A, [bank(4002)]);
+      expect(await left(4002)).toEqual(['import bank-4002']);
+      await ledger.insertMany(A, [bank(4003)]);
+      await ledger.createDraft(A, draft(4003));
+      expect(await left(4003)).toEqual(['import bank-4003']);
+      // the same two again
+      await ledger.insertMany(A, [bank(4002), bank(4003)]);
+      await ledger.createDraft(A, draft(4002));
+      await ledger.createDraft(A, draft(4003));
+      expect(await left(4002)).toEqual(['import bank-4002']);
+      expect(await left(4003)).toEqual(['import bank-4003']);
+    });
+
+    it('also when both arrive at the same moment', async () => {
+      const numbers = Array.from({ length: 12 }, (_, i) => 4100 + i);
+      await Promise.all(
+        numbers.flatMap((n) => [
+          ledger.createDraft(A, draft(n)),
+          ledger.insertMany(A, [bank(n)]),
+          ledger.createDraft(A, draft(n)),
+        ]),
+      );
+      for (const n of numbers)
+        expect(await left(n)).toEqual([`import bank-${n}`]);
+    });
+
+    it('matches the same amount within five days, one to one, its own account first', async () => {
+      const other = await accounts.create(A, {
+        name: 'Card',
+        type: 'card',
+        currency: 'ILS',
+      });
+      await ledger.createDraft(A, draft(4200));
+      await ledger.createDraft(A, draft(4200, { key: 'second' }));
+      await ledger.insertMany(A, [
+        bank(4200, { dedupeKey: 'late', date: '2027-01-16' }), // six days
+        bank(4200, {
+          dedupeKey: 'closest',
+          accountId: other.id,
+          date: '2027-01-10',
+        }),
+        bank(4200, { dedupeKey: 'own', date: '2027-01-14' }),
+      ]);
+      const rows = await db.transaction.findMany({
+        where: { householdId: 'hh-a', amount: -4200 },
+        select: { dedupeKey: true, mergedDraftKey: true },
+        orderBy: { dedupeKey: 'asc' },
+      });
+      expect(rows.map((r) => [r.dedupeKey, r.mergedDraftKey !== null])).toEqual(
+        [
+          ['closest', true],
+          ['late', false],
+          ['own', true],
+        ],
+      );
+      expect(await ledger.drafts(A)).toEqual([]);
+    });
+
+    it('never merges with a transfer, a row typed in by hand, or another household', async () => {
+      await ledger.insertMany(A, [bank(4300, { kind: 'transfer' })]);
+      await ledger.createTransaction(A, {
+        accountId: accA.id,
+        date: '2027-01-10',
+        amount: -4300,
+        description: 'By hand',
+      });
+      await ledger.insertMany(B, [bank(4300, { accountId: accB.id })]);
+      await ledger.createDraft(A, draft(4300));
+      const [waiting] = await ledger.drafts(A);
+      expect(waiting).toMatchObject({ amount: -4300 });
+      await ledger.deleteTransaction(A, waiting!.id);
+      expect(await ledger.drafts(A)).toEqual([]);
+      await expect(
+        db.transaction.updateMany({
+          where: { householdId: 'hh-a', amount: -4300, kind: 'transfer' },
+          data: { origin: 'draft' },
+        }),
+      ).rejects.toThrow(); // a draft is never a transfer: the database says so too
     });
   });
 

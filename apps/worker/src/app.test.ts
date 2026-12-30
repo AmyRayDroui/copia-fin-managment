@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { BillsService, BillsWorker } from '@hl/bills/server';
+import { ConnectionsWorker, DeliveryService } from '@hl/connections/server';
 import { ImportConsumer, ImportProcessor } from '@hl/ingestion/server';
 import { Test } from '@nestjs/testing';
 import { expect, it } from 'vitest';
@@ -12,10 +13,13 @@ it('composes the worker (consumers stubbed: no broker or database in unit tests)
     .useValue(consume)
     .overrideProvider(BillsWorker)
     .useValue(consume)
+    .overrideProvider(ConnectionsWorker)
+    .useValue(consume)
     .compile();
   const app = moduleRef.createNestApplication({ logger: false });
   await app.init();
   expect(app.get(ImportProcessor)).toBeInstanceOf(ImportProcessor);
   expect(app.get(BillsService)).toBeInstanceOf(BillsService);
+  expect(app.get(DeliveryService).enabled).toBe(false); // no key
   await app.close();
 });

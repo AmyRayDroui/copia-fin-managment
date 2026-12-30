@@ -43,6 +43,7 @@ export class PrismaSuggestionsRepository
         AND b."date" BETWEEN a."date" - ${PAIR_WINDOW_DAYS}::int AND a."date" + ${PAIR_WINDOW_DAYS}::int
       WHERE a."householdId" = ${householdId} AND a."amount" < 0
         AND a."transferPairId" IS NULL AND b."transferPairId" IS NULL
+        AND a."origin" <> 'draft' AND b."origin" <> 'draft'
         AND (a."kind" = 'regular' OR b."kind" = 'regular')
         -- a side already marked as going to some account only fits that account
         AND COALESCE(a."counterpartAccountId", b."accountId") = b."accountId"
@@ -56,6 +57,7 @@ export class PrismaSuggestionsRepository
       where: {
         householdId,
         kind: 'regular',
+        origin: { not: 'draft' },
         amount: { lt: 0 },
         account: { type: { not: 'card' } },
       },
@@ -77,6 +79,7 @@ export class PrismaSuggestionsRepository
       SELECT t."accountId", t."date", SUM(t."amount") AS total, COUNT(*)::int AS count
       FROM "Transaction" t JOIN "Account" a ON a."id" = t."accountId"
       WHERE t."householdId" = ${householdId} AND t."kind" = 'regular' AND a."type" = 'card'
+        AND t."origin" <> 'draft'
       GROUP BY t."accountId", t."date"`;
     return rows.map((r) => ({
       ...r,

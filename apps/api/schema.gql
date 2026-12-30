@@ -97,6 +97,26 @@ type CategorySummary {
   total: Money!
 }
 
+input ConnectAppInput {
+  code: String!
+  draftAccountId: ID!
+  url: String!
+}
+
+type Connection {
+  createdAt: DateTime!
+  draftAccountId: ID
+  failing: Boolean!
+  host: String!
+  id: ID!
+}
+
+type Connections {
+  baseUrl: String
+  enabled: Boolean!
+  links: [Connection!]!
+}
+
 input CreateAccountInput {
   currency: String!
   importSource: String
@@ -249,11 +269,14 @@ type Mutation {
   bulkCategorize(categoryId: ID, ids: [ID!]!): Int!
   checkBalance(accountId: ID!, balance: Money!, date: String!): BalanceCheck!
   closeHolding(id: ID!, on: String): Holding!
+  confirmDraft(description: String, id: ID!): Transaction!
+  connectApp(input: ConnectAppInput!): Connection!
   createAccount(input: CreateAccountInput!): Account!
   createBill(input: BillInputObject!): Bill!
   createCategory(input: CreateCategoryInput!): Category!
   createGoal(input: GoalInputObject!): Goal!
   createHolding(first: ValuationInput!, input: HoldingInputObject!): Holding!
+  createPairingCode(draftAccountId: ID!): PairingCode!
   createRule(input: CreateRuleInput!): Rule!
   createTransaction(input: CreateTransactionInput!): Transaction!
   deleteAccount(id: ID!): Boolean!
@@ -266,6 +289,7 @@ type Mutation {
   deleteRule(id: ID!): Boolean!
   deleteTransaction(id: ID!): Boolean!
   deleteValuation(date: String!, holdingId: ID!): Holding!
+  disconnectApp(id: ID!): Boolean!
   dismissBillSuggestion(id: ID!): Boolean!
   dismissSuggestion(id: ID!): Boolean!
   inviteMember: Invite!
@@ -278,6 +302,7 @@ type Mutation {
   reopenBill(occurrenceId: ID!): BillOccurrence!
   rollbackImport(id: ID!): ImportJob!
   setBudget(input: SetBudgetInput!): BudgetLine!
+  setConnectionAccount(draftAccountId: ID!, id: ID!): Connection!
   setOpeningBalance(accountId: ID!, balance: Money, date: String): Account!
   skipBill(occurrenceId: ID!): BillOccurrence!
   switchHousehold(id: ID!): Household!
@@ -306,6 +331,11 @@ type PageInfo {
   hasNextPage: Boolean!
 }
 
+type PairingCode {
+  code: String!
+  expiresAt: DateTime!
+}
+
 type Query {
   accountBalances(on: String!): [AccountBalance!]!
   accounts: [Account!]!
@@ -315,6 +345,8 @@ type Query {
   bills: [Bill!]!
   budgets(month: String!): [BudgetLine!]!
   categories: [Category!]!
+  connections: Connections!
+  drafts: [Transaction!]!
   goals: [Goal!]!
   holdings: [Holding!]!
   household: Household!

@@ -1,0 +1,62 @@
+// connections domain: links to other household apps, and the events that go back and forth.
+
+// Shown once to an owner, who types it into the other app within ten minutes. Used up = deleted.
+model PairingCode {
+  codeHash       String   @id // SHA-256; the code itself is never stored
+  householdId    String
+  draftAccountId String?
+  expiresAt      DateTime
+
+  draftAccount Account? @relation(fields: [draftAccountId], references: [id], onDelete: SetNull)
+
+  @@index([householdId])
+}
+
+model ConnectionLink {
+  id              String    @id // the same on both sides: whoever gave out the code chose it
+  householdId     String
+  peerUrl         String
+  secretEncrypted Bytes // AES-256-GCM; emptied when disconnected
+  draftAccountId  String? // where its purchases go; NULL = the oldest account
+  createdAt       DateTime  @default(now())
+  disconnectedAt  DateTime?
+
+  draftAccount Account?      @relation(fields: [draftAccountId], references: [id], onDelete: SetNull)
+  outbox       OutboxEvent[]
+  inbox        InboxEvent[]
+
+  @@index([householdId])
+}
+
+model OutboxEvent {
+  id            String    @id // the event id the other app sees
+  householdId   String
+  linkId        String
+  type          String
+  subject       String // what it is about: the newest event per subject is what the other app knows
+  data          Json
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  deliveredAt   DateTime?
+  deadAt        DateTime? // given up after 24 hours
+  createdAt     DateTime  @default(now())
+
+  link ConnectionLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([deliveredAt, deadAt, nextAttemptAt])
+  @@index([linkId, subject, createdAt])
+  @@index([householdId])
+}
+
+// Events are delivered at least once; the second delivery has to change nothing.
+model InboxEvent {
+  linkId      String
+  eventId     String
+  householdId String
+  receivedAt  DateTime @default(now())
+
+  link ConnectionLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@id([linkId, eventId])
+  @@index([householdId])
+}

@@ -78,7 +78,7 @@ export type ManualPatch = TransactionPatch &
   Partial<
     Pick<
       TransactionView,
-      'accountId' | 'date' | 'amount' | 'currency' | 'description'
+      'accountId' | 'date' | 'amount' | 'currency' | 'description' | 'origin'
     >
   >;
 export interface CategoryData {
@@ -119,6 +119,7 @@ export abstract class LedgerRepository {
   ): Promise<CategoryView | null>;
   abstract deleteCategory(householdId: string, id: string): Promise<boolean>;
 
+  /** Without drafts, which have their own list. */
   abstract page(
     householdId: string,
     filter: TransactionFilter,
@@ -134,6 +135,26 @@ export abstract class LedgerRepository {
     id: string,
     patch: ManualPatch,
   ): Promise<TransactionView | null>;
+  /** Newest first. */
+  abstract drafts(householdId: string): Promise<TransactionView[]>;
+  /**
+   * One import or new draft at a time per household, until the transaction ends. Without it, the
+   * two sides of one purchase could arrive together and neither would see the other.
+   */
+  abstract lockDrafts(householdId: string): Promise<void>;
+  /** Whether this draft is here, or was already replaced by its bank row. */
+  abstract knowsDraft(householdId: string, key: string): Promise<boolean>;
+  /** Drafts and the imported rows that could replace them, best match first. Locks the drafts. */
+  abstract draftMatches(
+    householdId: string,
+    days: number,
+  ): Promise<{ draftId: string; rowId: string }[]>;
+  /** The imported row takes over what a person added to the draft. */
+  abstract absorbDraft(
+    householdId: string,
+    draftId: string,
+    rowId: string,
+  ): Promise<void>;
   abstract createTransaction(
     householdId: string,
     row: NewTransaction,

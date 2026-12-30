@@ -74,6 +74,18 @@ mutation DeleteTransaction($id: ID!) {
   deleteTransaction(id: $id)
 }
 
+query Drafts {
+  drafts {
+    ...TransactionRow
+  }
+}
+
+mutation ConfirmDraft($id: ID!, $description: String) {
+  confirmDraft(id: $id, description: $description) {
+    ...TransactionRow
+  }
+}
+
 query TransferCandidates($id: ID!) {
   transferCandidates(id: $id) {
     ...TransactionRow

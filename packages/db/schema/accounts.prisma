@@ -21,10 +21,12 @@ model Account {
 
   // Back-relation of ledger's Transaction.account. RESTRICT: an account with rows cannot be deleted.
   transactions  Transaction[]
-  counterparts  Transaction[]  @relation("TransferCounterpart")
+  counterparts  Transaction[]    @relation("TransferCounterpart")
   bills         Bill[] // back-relation of bills
   balanceChecks BalanceCheck[] // back-relation of ledger
   goals         Goal[] // back-relation of goals
+  pairingCodes  PairingCode[] // back-relations of connections
+  connections   ConnectionLink[]
 
   @@index([householdId])
 }

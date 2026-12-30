@@ -1,0 +1,39 @@
+{
+  "errors": {
+    "CONNECTIONS_OFF": "Connected apps are not set up on this server.",
+    "CONNECTION_NOT_FOUND": "This connection no longer exists.",
+    "INVALID_PEER_URL": "Enter the app's public address, starting with https://.",
+    "PEER_UNREACHABLE": "The app did not answer. Check the address and try again.",
+    "PAIRING_REFUSED": "The code was not accepted. Create a new one in the other app and try again."
+  },
+  "title": "Household Chores",
+  "intro": "Connect the Household Chores app, if you use it. Shopping trips you finish there appear here until the bank's row arrives, and your bills appear on its calendar.",
+  "shares": "It is told the name, due date and expected amount of your bills. It never sees balances or transactions.",
+  "off": "This needs a setting on your server. The setup notes are in docs/connections.md.",
+  "none": "Nothing is connected.",
+  "since": "Connected on {date}",
+  "failing": "It could not be reached lately. Copia keeps trying for a day.",
+  "account": "Account for its purchases",
+  "accountHint": "The account you usually shop with. The bank's row replaces the purchase, even in another account.",
+  "needsAccount": "Add an account first.",
+  "ownersOnly": "Only an owner can connect or disconnect an app.",
+  "create": {
+    "title": "Connect from the other app",
+    "button": "Create a code",
+    "hint": "In Household Chores, open Settings → Connections and enter this address and code. The code works once, for ten minutes.",
+    "address": "Address",
+    "code": "Code",
+    "until": "Works until {time}"
+  },
+  "enter": {
+    "title": "Or enter a code from the other app",
+    "url": "Its address",
+    "code": "Its code",
+    "button": "Connect"
+  },
+  "disconnect": {
+    "button": "Disconnect",
+    "named": "Disconnect {host}",
+    "message": "Both apps stop telling each other anything, at once. What was already received stays."
+  }
+}

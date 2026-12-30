@@ -1,6 +1,7 @@
 import { AccountsModule } from '@hl/accounts/server';
 import { BillsWorkerModule } from '@hl/bills/server';
 import { CategorizationModule } from '@hl/categorization/server';
+import { ConnectionsWorkerModule } from '@hl/connections/server';
 import { IngestionWorkerModule } from '@hl/ingestion/server';
 import { LedgerModule } from '@hl/ledger/server';
 import { ConfigService } from '@nestjs/config';
@@ -33,6 +34,17 @@ export const billsWorkerModule = BillsWorkerModule.registerAsync({
     ...databaseUrl(config),
     scheduleIntervalMs:
       config.get('BILLS_INTERVAL_MINUTES', { infer: true }) * 60_000,
+  }),
+});
+
+export const connectionsWorkerModule = ConnectionsWorkerModule.registerAsync({
+  imports: [accountsModule, billsWorkerModule],
+  inject: [ConfigService],
+  useFactory: (config: ConfigService<Env, true>) => ({
+    ...databaseUrl(config),
+    key: config.get('CONNECTIONS_KEY', { infer: true }),
+    intervalMs:
+      config.get('CONNECTIONS_INTERVAL_SECONDS', { infer: true }) * 1000,
   }),
 });
 

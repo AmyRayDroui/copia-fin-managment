@@ -40,7 +40,7 @@ export class TransactionObject {
   @Field(() => ID, { nullable: true }) categoryId!: string | null;
   @Field(() => String, { nullable: true }) note!: string | null;
   @Field(() => ID, { nullable: true }) importJobId!: string | null;
-  /** import | manual; only a manual row can be edited in full or deleted. */
+  /** import | manual | draft; only a manual row can be edited in full. */
   @Field(() => String) origin!: string;
   /** regular | transfer; transfers count as neither income nor expense. */
   @Field(() => String) kind!: string;
@@ -204,7 +204,27 @@ export class LedgerResolver {
     return this.ledger.updateManualTransaction(t, id, input);
   }
 
-  /** Rows added by hand only; imported ones go with their import (`rollbackImport`). */
+  /** Purchases a connected app reported. They are in no total and not in `transactions`. */
+  @Query(() => [TransactionObject])
+  drafts(@Tenant() t: TenantContext) {
+    return this.ledger.drafts(t);
+  }
+
+  /**
+   * For what no import will show, such as cash: the draft becomes an ordinary row added by hand.
+   * `description` is used only when the draft has none.
+   */
+  @Mutation(() => TransactionObject)
+  confirmDraft(
+    @Tenant() t: TenantContext,
+    @Args('id', { type: () => ID }) id: string,
+    @Args('description', { type: () => String, nullable: true })
+    description?: string | null,
+  ) {
+    return this.ledger.confirmDraft(t, id, description);
+  }
+
+  /** Rows added by hand, and drafts; imported ones go with their import (`rollbackImport`). */
   @Mutation(() => Boolean)
   deleteTransaction(
     @Tenant() t: TenantContext,

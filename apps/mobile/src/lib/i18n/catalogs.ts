@@ -6,6 +6,7 @@ import type { Locale } from '@hl/i18n';
 import accounts_en from '@hl/accounts/locales/en.json';
 import bills_en from '@hl/bills/locales/en.json';
 import budgeting_en from '@hl/budgeting/locales/en.json';
+import connections_en from '@hl/connections/locales/en.json';
 import categorization_en from '@hl/categorization/locales/en.json';
 import goals_en from '@hl/goals/locales/en.json';
 import exports_en from '@hl/exports/locales/en.json';
@@ -19,6 +20,7 @@ import mobile_en from '../../../locales/en.json';
 import accounts_he from '@hl/accounts/locales/he.json';
 import bills_he from '@hl/bills/locales/he.json';
 import budgeting_he from '@hl/budgeting/locales/he.json';
+import connections_he from '@hl/connections/locales/he.json';
 import categorization_he from '@hl/categorization/locales/he.json';
 import goals_he from '@hl/goals/locales/he.json';
 import exports_he from '@hl/exports/locales/he.json';
@@ -37,6 +39,7 @@ export const catalogs: Record<Locale, Record<string, Messages>> = {
     accounts: accounts_en,
     bills: bills_en,
     budgeting: budgeting_en,
+    connections: connections_en,
     categorization: categorization_en,
     goals: goals_en,
     exports: exports_en,
@@ -52,6 +55,7 @@ export const catalogs: Record<Locale, Record<string, Messages>> = {
     accounts: accounts_he,
     bills: bills_he,
     budgeting: budgeting_he,
+    connections: connections_he,
     categorization: categorization_he,
     goals: goals_he,
     exports: exports_he,

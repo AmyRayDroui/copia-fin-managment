@@ -14,6 +14,7 @@ import {
   netWorthModule,
 } from './accounts-ledger.module.js';
 import { validateEnv, type Env } from './env.js';
+import { connectionsModule } from './connections.module.js';
 import { exportsModule } from './exports.module.js';
 import { AppGraphQLModule } from './graphql/graphql.module.js';
 import { identityModule } from './identity.module.js';
@@ -39,6 +40,7 @@ import { READY_DB, ReadyController } from './ready.controller.js';
             paths: [
               'req.headers.authorization',
               'req.headers.cookie',
+              'req.headers["x-hh-signature"]',
               'res.headers["set-cookie"]',
             ],
             censor: '[redacted]',
@@ -59,6 +61,7 @@ import { READY_DB, ReadyController } from './ready.controller.js';
     insightsModule,
     ingestionModule,
     exportsModule,
+    connectionsModule,
     AppGraphQLModule,
   ],
   controllers: [HealthController, ReadyController],

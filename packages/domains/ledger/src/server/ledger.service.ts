@@ -7,6 +7,7 @@ import { GraphQLError } from 'graphql';
 import { randomUUID } from 'node:crypto';
 import {
   categoryKinds,
+  DRAFT_DAYS,
   SYSTEM_CATEGORIES,
   TRANSACTIONS_CHANGED,
   transactionKinds,
@@ -72,6 +73,17 @@ export interface ManualInput {
   description: string;
   categoryId?: string | null;
   note?: string | null;
+}
+export interface DraftInput {
+  accountId: string;
+  date: string;
+  /** Signed: negative is money out. */
+  amount: number;
+  currency: string;
+  /** May be empty: the other app does not always know the shop. */
+  description: string;
+  /** Names the purchase for good; the same one twice changes nothing. */
+  key: string;
 }
 export interface CategoryInput {
   name: string;
@@ -375,11 +387,16 @@ export class LedgerService {
     return created;
   }
 
-  private async lockManual(tenant: TenantContext, id: string) {
+  private async lockManual(
+    tenant: TenantContext,
+    id: string,
+    { orDraft = false } = {},
+  ) {
     const rows = await this.repo.lockWithPairs(tenant.householdId, [id]);
     const row = rows.find((r) => r.id === id);
-    if (!row) throw fail('TRANSACTION_NOT_FOUND');
-    if (row.origin !== 'manual') throw fail('TRANSACTION_IMPORTED');
+    if (!row || (row.origin === 'draft' && !orDraft))
+      throw fail('TRANSACTION_NOT_FOUND');
+    if (row.origin === 'import') throw fail('TRANSACTION_IMPORTED');
     return row;
   }
 
@@ -415,9 +432,78 @@ export class LedgerService {
   /** Imported rows go only with their import (rollback), so that importing again stays harmless. */
   async deleteTransaction(tenant: TenantContext, id: string): Promise<boolean> {
     return this.repo.transaction(async () => {
-      await this.lockManual(tenant, id);
+      await this.lockManual(tenant, id, { orDraft: true });
       return (await this.remove(tenant, [id])) === 1;
     });
+  }
+
+  // ---- drafts: purchases a connected app reported ----
+
+  drafts(tenant: TenantContext): Promise<TransactionView[]> {
+    return this.repo.drafts(tenant.householdId);
+  }
+
+  /**
+   * Adds a draft, or nothing when it is known already. When its bank row is here before it, that
+   * row takes it over at once. In either order exactly one expense is left.
+   */
+  async createDraft(tenant: TenantContext, input: DraftInput): Promise<void> {
+    const { accountId, date, amount } = input;
+    const fields = await this.manualFields(tenant, { accountId, date, amount });
+    if (fields.currency !== input.currency) throw fail('INVALID_TRANSACTION');
+    await this.repo.transaction(async () => {
+      await this.repo.lockDrafts(tenant.householdId);
+      if (await this.repo.knowsDraft(tenant.householdId, input.key)) return;
+      await this.repo.createTransaction(tenant.householdId, {
+        ...(fields as Required<ManualPatch>),
+        description: input.description.trim().slice(0, MAX_DESCRIPTION),
+        origin: 'draft',
+        dedupeKey: input.key,
+      });
+      await this.mergeDrafts(tenant);
+      await this.changed(tenant, 1);
+    });
+  }
+
+  /** Paid in a way no import will show: from now on an ordinary row, as if typed in by hand. */
+  async confirmDraft(
+    tenant: TenantContext,
+    id: string,
+    description?: string | null,
+  ): Promise<TransactionView> {
+    return this.repo.transaction(async () => {
+      const [row] = await this.repo.lockWithPairs(tenant.householdId, [id]);
+      if (row?.origin !== 'draft') throw fail('DRAFT_NOT_FOUND');
+      const name = row.description || description?.trim();
+      if (!name || name.length > MAX_DESCRIPTION)
+        throw fail('INVALID_TRANSACTION');
+      const updated = await this.repo.updateTransaction(
+        tenant.householdId,
+        id,
+        { origin: 'manual', description: name },
+      );
+      await this.changed(tenant, 1);
+      return updated!; // locked above
+    });
+  }
+
+  /**
+   * Call it with `lockDrafts` held, after either side arrived: the bank's row stays, with the
+   * draft's category and note, and the draft goes. A row replaces one draft at most.
+   */
+  private async mergeDrafts(tenant: TenantContext): Promise<void> {
+    const used = new Set<string>();
+    const merged: string[] = [];
+    for (const { draftId, rowId } of await this.repo.draftMatches(
+      tenant.householdId,
+      DRAFT_DAYS,
+    )) {
+      if (used.has(draftId) || used.has(rowId)) continue;
+      used.add(draftId).add(rowId);
+      await this.repo.absorbDraft(tenant.householdId, draftId, rowId);
+      merged.push(draftId);
+    }
+    await this.remove(tenant, merged);
   }
 
   // ---- transfers ----
@@ -441,7 +527,7 @@ export class LedgerService {
       );
       const get = (rowId: string) => {
         const row = rows.find((r) => r.id === rowId);
-        if (!row) throw fail('TRANSACTION_NOT_FOUND');
+        if (!row || row.origin === 'draft') throw fail('TRANSACTION_NOT_FOUND');
         if (row.transferPairId) throw fail('TRANSFER_ALREADY_PAIRED');
         return row;
       };
@@ -542,7 +628,10 @@ export class LedgerService {
     return this.repo.countKind(tenant.householdId, 'transfer', range);
   }
 
-  /** Bulk insert for ingestion; duplicates of (accountId, dedupeKey) are skipped. Returns the inserted count. */
+  /**
+   * Bulk insert for ingestion; duplicates of (accountId, dedupeKey) are skipped. New rows replace
+   * the drafts they match. Returns the inserted count.
+   */
   async insertMany(
     tenant: TenantContext,
     rows: NewTransaction[],
@@ -579,9 +668,13 @@ export class LedgerService {
       );
       if (owned.length !== categoryIds.length) throw fail('CATEGORY_NOT_FOUND');
     }
-    const inserted = await this.repo.insertMany(tenant.householdId, rows);
-    await this.changed(tenant, inserted);
-    return inserted;
+    return this.repo.transaction(async () => {
+      await this.repo.lockDrafts(tenant.householdId);
+      const inserted = await this.repo.insertMany(tenant.householdId, rows);
+      if (inserted > 0) await this.mergeDrafts(tenant);
+      await this.changed(tenant, inserted);
+      return inserted;
+    });
   }
 
   /** Removes only the rows inserted by one import job (ingestion rollback). Returns the deleted count. */
@@ -625,7 +718,7 @@ export class LedgerService {
   }
 
   /**
-   * Exact totals per category, without transfers: SQL SUM on NUMERIC, never summed as floats in
+   * Exact totals per category, without transfers and drafts: SQL SUM on NUMERIC, never summed as floats in
    * JS. For budgeting / insights.
    */
   aggregateByCategory(

@@ -105,6 +105,7 @@ class MemoryRepo extends LedgerRepository {
       .filter(
         (t) =>
           t.householdId === hh &&
+          t.origin !== 'draft' &&
           (!f.accountId || t.accountId === f.accountId) &&
           (!f.categoryId || t.categoryId === f.categoryId) &&
           (!f.uncategorized || t.categoryId === null) &&
@@ -209,6 +210,42 @@ class MemoryRepo extends LedgerRepository {
       inserted++;
     }
     return inserted;
+  }
+  async drafts(hh: string) {
+    return this.txs.filter((t) => t.householdId === hh && t.origin === 'draft');
+  }
+  lockDrafts = vi.fn(async () => {});
+  private readonly merged = new Map<string, string>();
+  async knowsDraft(hh: string, key: string) {
+    return (
+      [...this.merged.values()].includes(key) ||
+      this.txs.some((t) => t.householdId === hh && t.dedupeKey === key)
+    );
+  }
+  async draftMatches(hh: string, days: number) {
+    const near = (a: string, b: string) =>
+      Math.abs(Date.parse(a) - Date.parse(b)) <= days * 86_400_000;
+    return (await this.drafts(hh)).flatMap((d) =>
+      this.txs
+        .filter(
+          (r) =>
+            r.householdId === hh &&
+            r.origin === 'import' &&
+            r.kind === 'regular' &&
+            r.amount === d.amount &&
+            !this.merged.has(r.id) &&
+            near(r.date, d.date),
+        )
+        .map((r) => ({ draftId: d.id, rowId: r.id })),
+    );
+  }
+  async absorbDraft(hh: string, draftId: string, rowId: string) {
+    const [d, r] = [draftId, rowId].map((id) =>
+      this.txs.find((t) => t.id === id)!,
+    ) as [Tx, Tx];
+    r.categoryId = d.categoryId ?? r.categoryId;
+    r.note = r.note ?? d.note;
+    this.merged.set(rowId, d.dedupeKey);
   }
   async createTransaction(hh: string, row: NewTransaction) {
     await this.insertMany(hh, [row]);
@@ -622,6 +659,116 @@ describe('writes emit ledger.transactions.changed', () => {
     const { service, messaging, row } = setup();
     messaging.publish.mockRejectedValueOnce(new Error('broker down'));
     expect(await service.insertMany(A, [row(1)])).toBe(1);
+  });
+});
+
+describe('drafts from a connected app', () => {
+  const draft = (over = {}) => ({
+    accountId: 'acc-a',
+    date: '2026-03-10',
+    amount: -184.9,
+    currency: 'ILS',
+    description: ' Demo Market ',
+    key: 'draft:l1:trip-1',
+    ...over,
+  });
+  const bank = (over = {}) => ({
+    accountId: 'acc-a',
+    date: '2026-03-12',
+    amount: -184.9,
+    currency: 'ILS',
+    description: 'DEMO MARKET LTD',
+    dedupeKey: 'bank-1',
+    ...over,
+  });
+
+  it('waits on a list of its own, once, whatever is sent again', async () => {
+    const { service } = setup();
+    await service.createDraft(A, draft());
+    await service.createDraft(A, draft({ amount: -5 }));
+    expect(await service.drafts(A)).toMatchObject([
+      { origin: 'draft', amount: -184.9, description: 'Demo Market' },
+    ]);
+    expect(await service.drafts(B)).toEqual([]);
+    expect((await service.transactions(A)).edges).toEqual([]);
+  });
+
+  it.each([
+    [{ accountId: 'nope' }, 'ACCOUNT_NOT_FOUND'],
+    [{ date: '2026-02-30' }, 'INVALID_TRANSACTION'],
+    [{ amount: 0 }, 'INVALID_TRANSACTION'],
+    [{ currency: 'USD' }, 'INVALID_TRANSACTION'],
+  ])('refuses %j', async (over, error) => {
+    const { service } = setup();
+    await expect(service.createDraft(A, draft(over))).rejects.toMatchObject(
+      code(error),
+    );
+  });
+
+  it('its bank row replaces it and keeps the category and note, in either order', async () => {
+    const { service } = setup();
+    const [category] = await service.categories(A);
+    await service.createDraft(A, draft());
+    const [waiting] = await service.drafts(A);
+    await service.updateTransaction(A, waiting!.id, {
+      categoryId: category!.id,
+      note: 'for the party',
+    });
+    await service.insertMany(A, [bank()]);
+    const rows = async () =>
+      (await service.transactions(A)).edges.map((e) => e.node);
+    expect(await service.drafts(A)).toEqual([]);
+    expect(await rows()).toMatchObject([
+      {
+        description: 'DEMO MARKET LTD',
+        origin: 'import',
+        categoryId: category!.id,
+        note: 'for the party',
+      },
+    ]);
+    // sent again: still one expense
+    await service.createDraft(A, draft());
+    expect(await service.drafts(A)).toEqual([]);
+    // another trip for the same amount is another expense, this row is taken
+    await service.createDraft(A, draft({ key: 'draft:l1:trip-2' }));
+    expect(await service.drafts(A)).toHaveLength(1);
+    // and here the bank was first
+    await service.insertMany(A, [bank({ dedupeKey: 'bank-2', amount: -7 })]);
+    await service.createDraft(
+      A,
+      draft({ key: 'draft:l1:trip-3', amount: -7, description: '' }),
+    );
+    expect(await service.drafts(A)).toHaveLength(1);
+    expect(await rows()).toHaveLength(2);
+  });
+
+  it('a person can confirm or delete it, and nothing else', async () => {
+    const { service } = setup();
+    await service.createDraft(A, draft({ description: '' }));
+    await service.createDraft(A, draft({ key: 'k2' }));
+    const [first, second] = await service.drafts(A);
+    await expect(service.confirmDraft(A, first!.id)).rejects.toMatchObject(
+      code('INVALID_TRANSACTION'), // it needs a name
+    );
+    await expect(
+      service.confirmDraft(B, first!.id, 'Shopping'),
+    ).rejects.toMatchObject(code('DRAFT_NOT_FOUND'));
+    for (const refused of [
+      service.updateManualTransaction(A, first!.id, { amount: -1 }),
+      service.markTransfer(A, first!.id, {}),
+    ])
+      await expect(refused).rejects.toMatchObject(
+        code('TRANSACTION_NOT_FOUND'),
+      );
+    expect(
+      await service.confirmDraft(A, first!.id, ' Shopping '),
+    ).toMatchObject({ origin: 'manual', description: 'Shopping' });
+    await expect(
+      service.confirmDraft(A, first!.id, 'Shopping'),
+    ).rejects.toMatchObject(code('DRAFT_NOT_FOUND'));
+    expect(await service.deleteTransaction(A, second!.id)).toBe(true);
+    expect(await service.drafts(A)).toEqual([]);
+    expect((await service.transactions(A)).edges).toHaveLength(1);
   });
 });
 

@@ -28,7 +28,8 @@ export class PrismaBalancesRepository
     >`
       WITH moves AS (
         SELECT "accountId", "date", "amount"
-        FROM "Transaction" WHERE "householdId" = ${householdId}
+        FROM "Transaction"
+        WHERE "householdId" = ${householdId} AND "origin" <> 'draft'
         UNION ALL
         SELECT "counterpartAccountId", "date", -"amount"
         FROM "Transaction"

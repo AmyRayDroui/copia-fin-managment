@@ -13,7 +13,8 @@
     "TRANSACTION_PAIRED": "This is one side of a transfer. Undo the transfer first, then change the amount or the account.",
     "SUGGESTION_NOT_FOUND": "This suggestion is no longer relevant.",
     "INVALID_BALANCE": "The balance or the date is not valid.",
-    "NO_OPENING_BALANCE": "Set an opening balance for this account first, on this date or earlier."
+    "NO_OPENING_BALANCE": "Set an opening balance for this account first, on this date or earlier.",
+    "DRAFT_NOT_FOUND": "This purchase is no longer waiting. Its bank row may have arrived."
   },
   "categories": {
     "salary": "Salary",
@@ -126,6 +127,16 @@
     "settlement": "{amount} from {from} on {date} equals {count, plural, one {# purchase} other {# purchases}} with {to}, {start} – {end}",
     "yes": "Yes, a transfer",
     "no": "No",
+    "showAll": "{count, plural, one {Show # more} other {Show # more}}"
+  },
+  "drafts": {
+    "title": "Waiting for the bank",
+    "intro": "Purchases from a connected app. They count as spending only once the bank's row is imported, which replaces them by itself.",
+    "noStore": "Shopping",
+    "confirm": "Paid in cash",
+    "confirmNamed": "{description}: paid in cash",
+    "deleteNamed": "Remove {description}",
+    "confirmHint": "Use “Paid in cash” only for what no import will show, or it would be counted twice.",
     "showAll": "{count, plural, one {Show # more} other {Show # more}}"
   }
 }

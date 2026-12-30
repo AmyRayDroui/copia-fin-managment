@@ -16,6 +16,16 @@ const csv = z.preprocess(
     ),
 );
 
+const connectionsKey = z.preprocess(
+  unset,
+  z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, {
+      message: 'must be 32 bytes in base64 (openssl rand -base64 32)',
+    })
+    .optional(),
+);
+
 /** Shortest signing secret accepted for the fake provider (`openssl rand -hex 32` is 64). */
 export const FAKE_AUTH_SECRET_MIN = 32;
 
@@ -45,6 +55,13 @@ const schema = z
     CLERK_JWT_KEY: text,
     CLERK_AUTHORIZED_PARTIES: csv,
     CLERK_AUDIENCE: csv,
+    // Connected apps (docs/connections.md): both, or the feature is off. 32 bytes in base64, and the
+    // HTTPS address where other apps reach this API.
+    CONNECTIONS_KEY: connectionsKey,
+    PUBLIC_API_URL: z.preprocess(
+      unset,
+      z.url({ protocol: /^https$/ }).optional(),
+    ),
     // Browser origins allowed to call the API cross-origin (the web app in dev). Unset = no CORS.
     CORS_ORIGINS: csv,
   })

@@ -50,7 +50,9 @@ describe('import pipeline E2E (Postgres + RabbitMQ via testcontainers)', () => {
   beforeAll(async () => {
     [pg, rabbit] = await Promise.all([
       new PostgreSqlContainer('postgres:18-alpine').start(),
-      new RabbitMQContainer('rabbitmq:4-alpine').start(),
+      new RabbitMQContainer('rabbitmq:4-alpine')
+        .withStartupTimeout(90_000)
+        .start(),
     ]);
     execFileSync('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], {
       cwd: new URL('../../../../db', import.meta.url),

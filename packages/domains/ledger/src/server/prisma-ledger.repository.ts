@@ -34,8 +34,11 @@ const categorySelect = {
   name: true,
 } as const;
 
-/** Which rows income, expense and budgets are made of: no transfers. */
-const COUNTED = Prisma.sql`"kind" = 'regular'`;
+/** Which rows income, expense and budgets are made of: no transfers and no drafts. */
+const COUNTED = Prisma.sql`"kind" = 'regular' AND "origin" <> 'draft'`;
+
+/** Nobody goes through more than this; the newest come first. */
+const MAX_DRAFTS = 200;
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const asDate = (s: string) => new Date(s);
@@ -163,6 +166,7 @@ export class PrismaLedgerRepository
     const rows = await this.client.transaction.findMany({
       where: {
         householdId,
+        origin: { not: 'draft' },
         ...(f.accountId && { accountId: f.accountId }),
         ...(f.categoryId && { categoryId: f.categoryId }),
         ...(f.uncategorized && { categoryId: null }),
@@ -251,6 +255,61 @@ export class PrismaLedgerRepository
     return count;
   }
 
+  async drafts(householdId: string): Promise<TransactionView[]> {
+    const rows = await this.client.transaction.findMany({
+      where: { householdId, origin: 'draft' },
+      orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      take: MAX_DRAFTS,
+    });
+    return rows.map(toView);
+  }
+
+  async lockDrafts(householdId: string): Promise<void> {
+    await this.client
+      .$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`drafts:${householdId}`}, 0))`;
+  }
+
+  async knowsDraft(householdId: string, key: string): Promise<boolean> {
+    const found = await this.client.transaction.findFirst({
+      where: { householdId, OR: [{ dedupeKey: key }, { mergedDraftKey: key }] },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
+  draftMatches(
+    householdId: string,
+    days: number,
+  ): Promise<{ draftId: string; rowId: string }[]> {
+    return this.client.$queryRaw<{ draftId: string; rowId: string }[]>`
+      SELECT d."id" AS "draftId", r."id" AS "rowId"
+      FROM "Transaction" d
+      JOIN "Transaction" r
+        ON r."householdId" = d."householdId"
+        AND r."amount" = d."amount" AND r."currency" = d."currency"
+        AND r."date" BETWEEN d."date" - ${days}::int AND d."date" + ${days}::int
+      WHERE d."householdId" = ${householdId} AND d."origin" = 'draft'
+        AND r."origin" = 'import' AND r."kind" = 'regular' AND r."mergedDraftKey" IS NULL
+      ORDER BY (r."accountId" = d."accountId") DESC, ABS(r."date" - d."date"),
+               d."date", d."id", r."id"
+      FOR UPDATE OF d`;
+  }
+
+  async absorbDraft(
+    householdId: string,
+    draftId: string,
+    rowId: string,
+  ): Promise<void> {
+    await this.client.$executeRaw`
+      UPDATE "Transaction" r
+      SET "categoryId" = COALESCE(d."categoryId", r."categoryId"),
+          "note" = COALESCE(r."note", d."note"),
+          "mergedDraftKey" = d."dedupeKey"
+      FROM "Transaction" d
+      WHERE r."id" = ${rowId} AND r."householdId" = ${householdId}
+        AND d."id" = ${draftId} AND d."householdId" = ${householdId}`;
+  }
+
   async createTransaction(
     householdId: string,
     row: NewTransaction,
@@ -300,6 +359,7 @@ export class PrismaLedgerRepository
         householdId,
         id: { in: ids },
         kind: 'regular',
+        origin: { not: 'draft' },
         categoryId: null,
         accountId: { not: counterpartAccountId },
       },
@@ -316,6 +376,7 @@ export class PrismaLedgerRepository
     const rows = await this.client.transaction.findMany({
       where: {
         householdId,
+        origin: { not: 'draft' },
         accountId: { not: tx.accountId },
         amount: (-tx.amount).toFixed(2),
         currency: tx.currency,

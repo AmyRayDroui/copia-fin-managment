@@ -38,6 +38,7 @@ import {
   type CategoryCache,
 } from '../lib/optimistic';
 import { prune, toggle, toggleAll, type Selection } from '../lib/selection';
+import { Drafts } from './drafts';
 import { FiltersBar } from './filters';
 import { Suggestions } from './suggestions';
 import { TransactionDialog } from './transaction-dialog';
@@ -268,6 +269,12 @@ export function Ledger({
           </div>
         ) : null}
       </div>
+      <Drafts
+        accountName={accountName}
+        categories={categoryOptions}
+        onCategorize={categorize}
+        onDelete={(tx) => setOpen({ kind: 'delete', tx })}
+      />
       <Suggestions accountName={accountName} />
       <FiltersBar
         value={filters}
