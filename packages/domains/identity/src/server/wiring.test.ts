@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { RealtimeService } from '@hl/realtime/server';
+import { Global, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
   GraphQLSchemaBuilderModule,
@@ -26,6 +28,12 @@ describe('IdentityResolver', () => {
       'inviteMember: Invite!',
       'acceptInvite(token: String!): Household!',
       'updateLocale(locale: String!): User!',
+      'myHouseholds: [Household!]!',
+      'switchHousehold(id: ID!): Household!',
+      'makeOwner(memberId: ID!): Household!',
+      'removeMember(memberId: ID!): Household!',
+      'leaveHousehold: Boolean!',
+      'updateDisplayName(displayName: String!): User!',
     ])
       expect(sdl).toContain(op);
   });
@@ -37,6 +45,12 @@ describe('IdentityResolver', () => {
       inviteMember: vi.fn(),
       acceptInvite: vi.fn(),
       updateLocale: vi.fn(),
+      myHouseholds: vi.fn(),
+      switchHousehold: vi.fn(),
+      makeOwner: vi.fn(),
+      removeMember: vi.fn(),
+      leaveHousehold: vi.fn(),
+      updateDisplayName: vi.fn(),
     };
     const r = new IdentityResolver(service as unknown as IdentityService);
     const t = { userId: 'u', householdId: 'h' };
@@ -45,23 +59,47 @@ describe('IdentityResolver', () => {
     r.inviteMember(t);
     r.acceptInvite(t, 'tok');
     r.updateLocale(t, 'he');
+    r.myHouseholds(t);
+    r.switchHousehold(t, 'h2');
+    r.makeOwner(t, 'm');
+    r.removeMember(t, 'm');
+    r.leaveHousehold(t);
+    r.updateDisplayName(t, 'Noa');
     expect(service.me).toHaveBeenCalledWith(t);
     expect(service.household).toHaveBeenCalledWith(t);
     expect(service.inviteMember).toHaveBeenCalledWith(t);
     expect(service.acceptInvite).toHaveBeenCalledWith(t, 'tok');
     expect(service.updateLocale).toHaveBeenCalledWith(t, 'he');
+    expect(service.myHouseholds).toHaveBeenCalledWith(t);
+    expect(service.switchHousehold).toHaveBeenCalledWith(t, 'h2');
+    expect(service.makeOwner).toHaveBeenCalledWith(t, 'm');
+    expect(service.removeMember).toHaveBeenCalledWith(t, 'm');
+    expect(service.leaveHousehold).toHaveBeenCalledWith(t);
+    expect(service.updateDisplayName).toHaveBeenCalledWith(t, 'Noa');
   });
 });
 
 describe('IdentityModule', () => {
   it('wires the service from options (no DB is touched for a bad token)', async () => {
+    @Global()
+    @Module({
+      providers: [{ provide: RealtimeService, useValue: {} }],
+      exports: [RealtimeService],
+    })
+    class StubRealtime {}
     const app = await NestFactory.createApplicationContext(
-      IdentityModule.registerAsync({
-        useFactory: () => ({
-          databaseUrl: 'postgresql://unused:unused@127.0.0.1:1/unused',
-          auth: { nodeEnv: 'test', provider: 'fake', fakeSecret: 's' },
-        }),
-      }),
+      {
+        module: class TestRoot {},
+        imports: [
+          StubRealtime,
+          IdentityModule.registerAsync({
+            useFactory: () => ({
+              databaseUrl: 'postgresql://unused:unused@127.0.0.1:1/unused',
+              auth: { nodeEnv: 'test', provider: 'fake', fakeSecret: 's' },
+            }),
+          }),
+        ],
+      },
       { logger: false },
     );
     await expect(

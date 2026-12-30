@@ -111,6 +111,9 @@ describe('demo backend + link (fake data, no network)', () => {
     ).rejects.toThrow(/no data for Nope/);
     expect(resolveDemo('Nope', {})).toBeUndefined();
     expect(resolveDemo('Me', {})).toBeDefined();
+    expect(resolveDemo('MyHouseholds', {})).toMatchObject({
+      myHouseholds: [{ members: [{ role: 'owner' }] }],
+    });
     expect(resolveDemo('UpdateLocale', { locale: 'he' })).toEqual({
       updateLocale: { id: 'demo-user', locale: 'he' },
     });

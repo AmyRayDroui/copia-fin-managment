@@ -1,6 +1,7 @@
 import { Show, UserButton } from '@clerk/nextjs';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { HouseholdSwitcher } from './household-switcher';
 import { LiveUpdates } from './live-updates';
 import { LocaleSwitcher } from './locale-switcher';
 import { Nav } from './nav';
@@ -27,6 +28,7 @@ export function AppShell({
           </div>
           <Nav />
           <div className="flex flex-wrap items-center gap-2.5">
+            <HouseholdSwitcher />
             <LocaleSwitcher />
             <ThemeSwitcher />
             {demo ? null : (

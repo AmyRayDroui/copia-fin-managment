@@ -1,4 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '../../../testing/render';
@@ -211,10 +217,71 @@ describe('Settings: household', () => {
     expect(join).toBeDisabled();
     await userEvent.type(screen.getByLabelText('Invite token or link'), token);
     await userEvent.click(join);
+    // There are accounts here, so say first what happens to them.
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(/you can switch back at any time/);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Join' }));
     expect(
       await screen.findByText('You joined the household.'),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('invite')).toBeNull();
+  });
+
+  it('names members, hands over ownership, removes, switches and leaves', async () => {
+    const { backend } = setup();
+    backend.resolve('AcceptInvite', { token: 't' }, () => undefined);
+    await open('Household');
+    await screen.findByText('Gil’s household');
+    // A plain member manages nobody and cannot invite.
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Invite someone' })).toBeNull();
+
+    await userEvent.type(screen.getByLabelText('Display name'), 'Dana');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Dana (you)')).toBeInTheDocument();
+
+    const confirm = async (button: string | RegExp, action: string) => {
+      await userEvent.click(screen.getByRole('button', { name: button }));
+      const dialog = within(await screen.findByRole('dialog'));
+      await userEvent.click(dialog.getByRole('button', { name: action }));
+    };
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Switch to My household' }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Switch to Gil’s household' }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Switch to Gil’s household' }),
+    );
+    await screen.findByRole('button', { name: 'Leave household' });
+    await confirm('Leave household', 'Leave household');
+    await waitFor(() => expect(screen.queryByText('Gil')).toBeNull());
+    expect(screen.queryByText('Your households')).toBeNull();
+  });
+
+  it('an owner can promote and remove members, after confirming', async () => {
+    setup();
+    await open('Household');
+    const confirm = async (button: string, action: string, says: RegExp) => {
+      await userEvent.click(
+        await screen.findByRole('button', { name: button }),
+      );
+      const d = within(await dialog());
+      expect(d.getByText(says)).toBeInTheDocument();
+      await userEvent.click(d.getByRole('button', { name: action }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    await confirm('Remove Noa', 'Remove', /loses access to this household/);
+    await waitFor(() => expect(screen.queryByText('Noa')).toBeNull());
+    cleanup();
+
+    setup();
+    await open('Household');
+    await confirm('Make Noa an owner', 'Make owner', /invite and remove/);
+    expect(await screen.findAllByText('Owner')).toHaveLength(2);
+    // An owner can leave now, but can no longer be removed.
+    expect(screen.queryByRole('button', { name: 'Remove Noa' })).toBeNull();
   });
 
   it('opens on the household section with the token from an invite link', async () => {

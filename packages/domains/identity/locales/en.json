@@ -3,7 +3,11 @@
     "UNAUTHENTICATED": "Please sign in to continue.",
     "FORBIDDEN": "You do not have permission to do that.",
     "INVALID_INVITE": "This invite is invalid, expired or already used.",
-    "INVALID_LOCALE": "This language is not supported."
+    "INVALID_LOCALE": "This language is not supported.",
+    "HOUSEHOLD_NOT_FOUND": "You are not a member of this household.",
+    "MEMBER_NOT_FOUND": "This person is no longer in the household.",
+    "LAST_OWNER": "You are the only owner. Make another member an owner before you leave.",
+    "INVALID_DISPLAY_NAME": "Use a name of up to 60 characters."
   },
   "household": {
     "title": "Household",
@@ -21,8 +25,34 @@
     "copied": "Copied",
     "joinTitle": "Join a household",
     "joinToken": "Invite token or link",
-    "joinHint": "Paste what you were sent. Joining moves you to that household.",
+    "joinHint": "Paste what you were sent. Joining moves you to that household; your own one stays.",
     "join": "Join",
-    "joined": "You joined the household."
+    "joined": "You joined the household.",
+    "names": {
+      "mine": "My household",
+      "of": "{name}’s household",
+      "shared": "Shared household"
+    },
+    "you": "{name} (you)",
+    "youOnly": "You",
+    "switcher": "Household",
+    "listTitle": "Your households",
+    "current": "Current",
+    "switch": "Switch",
+    "switchNamed": "Switch to {name}",
+    "nameTitle": "Your name",
+    "nameHint": "Shown to the other members of your household.",
+    "nameSaved": "Saved",
+    "makeOwner": "Make owner",
+    "makeOwnerNamed": "Make {name} an owner",
+    "makeOwnerMessage": "{name} will be able to invite and remove members, just like you.",
+    "remove": "Remove",
+    "removeNamed": "Remove {name}",
+    "removeMessage": "{name} loses access to this household at once. Everything they added stays.",
+    "leave": "Leave household",
+    "leaveMessage": "You lose access to this household. Everything you added stays with it, and you can only come back with a new invite.",
+    "joinConfirmTitle": "Join this household?",
+    "joinConfirmMessage": "You will see the other household’s data. Your own household and everything in it stays, and you can switch back at any time.",
+    "nameLabel": "Display name"
   }
 }

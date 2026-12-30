@@ -5,6 +5,7 @@ import type {
   CategoriesQuery,
   MeQuery,
   MonthSummaryQuery,
+  MyHouseholdsQuery,
 } from '@hl/graphql';
 import { shiftMonth } from '@hl/budgeting';
 
@@ -109,6 +110,23 @@ export function demoBudgets(month: string): BudgetsQuery {
   };
 }
 
+/** One household, so the switcher stays hidden (it only shows with a choice to make). */
+export const demoHouseholds = (): MyHouseholdsQuery => {
+  const { me } = demoMe();
+  const household = {
+    id: 'demo-household',
+    members: [
+      {
+        id: 'demo-member-1',
+        userId: me.id,
+        role: 'owner',
+        displayName: me.displayName,
+      },
+    ],
+  };
+  return { household, me, myHouseholds: [household] };
+};
+
 export const demoMe = (locale = 'en'): MeQuery => ({
-  me: { id: 'demo-user', locale },
+  me: { id: 'demo-user', locale, displayName: 'Dana' },
 });

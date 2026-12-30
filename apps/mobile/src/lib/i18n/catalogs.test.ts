@@ -83,6 +83,7 @@ describe('message keys used by the app exist in en and he', () => {
       ...['dashboard', 'transactions', 'settings'].map(
         (k) => `common.nav.${k}`,
       ),
+      ...['mine', 'shared'].map((k) => `identity.household.names.${k}`),
     ];
     for (const key of keys) {
       const [ns, ...rest] = key.split('.');

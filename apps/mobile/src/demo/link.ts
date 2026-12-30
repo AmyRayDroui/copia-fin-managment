@@ -5,7 +5,12 @@ import {
   SUBSCRIPTION_FIELDS,
   type DemoBackend,
 } from './backend';
-import { demoBudgets, demoMe, demoMonthSummary } from './fixtures';
+import {
+  demoBudgets,
+  demoHouseholds,
+  demoMe,
+  demoMonthSummary,
+} from './fixtures';
 
 /** Answers the dashboard's operations from the fake fixtures; `undefined` = not a demo operation. */
 export function resolveDemo(
@@ -15,6 +20,8 @@ export function resolveDemo(
   switch (operationName) {
     case 'Me':
       return demoMe();
+    case 'MyHouseholds':
+      return demoHouseholds();
     case 'UpdateLocale':
       return { updateLocale: { id: 'demo-user', locale: variables['locale'] } };
     case 'MonthSummary':

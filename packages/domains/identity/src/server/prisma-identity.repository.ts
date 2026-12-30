@@ -4,9 +4,40 @@ import type { AuthTenant } from './auth.js';
 import {
   IdentityRepository,
   type HouseholdView,
+  type RemovalRefused,
   type Role,
   type UserView,
 } from './identity.repository.js';
+
+const userSelect = { id: true, locale: true, displayName: true } as const;
+const householdSelect = {
+  id: true,
+  members: {
+    select: {
+      id: true,
+      userId: true,
+      role: true,
+      user: { select: { displayName: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  },
+} as const;
+
+const toHousehold = (h: {
+  id: string;
+  members: {
+    id: string;
+    userId: string;
+    role: Role;
+    user: { displayName: string | null };
+  }[];
+}): HouseholdView => ({
+  id: h.id,
+  members: h.members.map(({ user, ...m }) => ({
+    ...m,
+    displayName: user.displayName,
+  })),
+});
 
 // Covered by identity.int.test.ts (real Postgres), not by the unit run.
 export class PrismaIdentityRepository
@@ -21,16 +52,26 @@ export class PrismaIdentityRepository
     return this.db.$disconnect();
   }
 
-  /** The user's current household is their most recently joined one. */
+  /** The household the user switched to while they are still in it, else the one they joined last. */
   private async tenantOf(
-    db: Pick<PrismaClient, 'member'>,
+    db: Pick<PrismaClient, 'user'>,
     clerkUserId: string,
   ): Promise<AuthTenant | null> {
-    return db.member.findFirst({
-      where: { user: { clerkUserId } },
-      orderBy: { createdAt: 'desc' },
-      select: { userId: true, householdId: true },
+    const user = await db.user.findUnique({
+      where: { clerkUserId },
+      select: {
+        id: true,
+        activeHouseholdId: true,
+        memberships: {
+          select: { householdId: true },
+          orderBy: { createdAt: 'desc' },
+        },
+      },
     });
+    const ids = user?.memberships.map((m) => m.householdId) ?? [];
+    const householdId =
+      ids.find((id) => id === user!.activeHouseholdId) ?? ids[0];
+    return householdId ? { userId: user!.id, householdId } : null;
   }
 
   async provision(clerkUserId: string): Promise<AuthTenant> {
@@ -57,20 +98,64 @@ export class PrismaIdentityRepository
   findUser(id: string): Promise<UserView | null> {
     return this.db.user.findUnique({
       where: { id },
-      select: { id: true, locale: true },
+      select: userSelect,
     });
   }
 
-  findHousehold(id: string): Promise<HouseholdView | null> {
-    return this.db.household.findUnique({
+  async findHousehold(id: string): Promise<HouseholdView | null> {
+    const row = await this.db.household.findUnique({
       where: { id },
-      select: {
-        id: true,
-        members: {
-          select: { id: true, userId: true, role: true },
-          orderBy: { createdAt: 'asc' },
-        },
-      },
+      select: householdSelect,
+    });
+    return row && toHousehold(row);
+  }
+
+  async householdsOf(userId: string): Promise<HouseholdView[]> {
+    const rows = await this.db.member.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+      select: { household: { select: householdSelect } },
+    });
+    return rows.map((r) => toHousehold(r.household));
+  }
+
+  async setActiveHousehold(
+    userId: string,
+    householdId: string,
+  ): Promise<boolean> {
+    const { count } = await this.db.user.updateMany({
+      where: { id: userId, memberships: { some: { householdId } } },
+      data: { activeHouseholdId: householdId },
+    });
+    return count > 0;
+  }
+
+  async makeOwner(householdId: string, memberId: string): Promise<boolean> {
+    const { count } = await this.db.member.updateMany({
+      where: { id: memberId, householdId },
+      data: { role: 'owner' },
+    });
+    return count > 0;
+  }
+
+  removeMember(
+    householdId: string,
+    memberId: string,
+  ): Promise<RemovalRefused | null> {
+    return this.db.$transaction(async (tx) => {
+      // Two owners leaving at once must not both see the other one still there.
+      await tx.$queryRaw`SELECT 1 FROM "Household" WHERE "id" = ${householdId} FOR UPDATE`;
+      const member = await tx.member.findFirst({
+        where: { id: memberId, householdId },
+      });
+      if (!member) return 'NOT_FOUND';
+      if (
+        member.role === 'owner' &&
+        (await tx.member.count({ where: { householdId, role: 'owner' } })) === 1
+      )
+        return 'LAST_OWNER';
+      await tx.member.delete({ where: { id: memberId } });
+      return null;
     });
   }
 
@@ -112,6 +197,10 @@ export class PrismaIdentityRepository
         create: { userId, householdId: invite.householdId, role: 'member' },
         update: {},
       });
+      await tx.user.update({
+        where: { id: userId },
+        data: { activeHouseholdId: invite.householdId },
+      });
       return invite.householdId;
     });
   }
@@ -120,7 +209,18 @@ export class PrismaIdentityRepository
     return this.db.user.update({
       where: { id: userId },
       data: { locale },
-      select: { id: true, locale: true },
+      select: userSelect,
+    });
+  }
+
+  setDisplayName(
+    userId: string,
+    displayName: string | null,
+  ): Promise<UserView> {
+    return this.db.user.update({
+      where: { id: userId },
+      data: { displayName },
+      select: userSelect,
     });
   }
 }

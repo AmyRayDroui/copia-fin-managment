@@ -7,6 +7,8 @@ import {
   type FakeAuthProvider,
 } from '@hl/identity/server';
 import { MessagingService } from '@hl/messaging/server';
+import { ACCESS_CHANGED } from '@hl/realtime';
+import { RECONNECT_CODE } from '@hl/realtime/server';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
@@ -24,6 +26,8 @@ let publisher: MessagingService;
 let host: string;
 let fake: FakeAuthProvider;
 const clients: Client[] = [];
+/** Users who are no longer in the household their socket connected with. */
+const removed = new Set<string>();
 
 beforeAll(async () => {
   rabbit = await new RabbitMQContainer('rabbitmq:4-alpine').start();
@@ -35,8 +39,14 @@ beforeAll(async () => {
     provision: (sub: string) =>
       Promise.resolve({
         userId: `user-of-${sub}`,
-        householdId: `hh-of-${sub}`,
+        householdId: removed.has(sub) ? `new-hh-of-${sub}` : `hh-of-${sub}`,
       }),
+    roleOf: (userId: string, householdId: string) =>
+      Promise.resolve(
+        [...removed].some((s) => householdId === `hh-of-${s}`)
+          ? null
+          : 'member',
+      ),
   };
   app = (
     await Test.createTestingModule({ imports: [AppModule] })
@@ -173,6 +183,46 @@ describe('subscriptions (graphql-ws + RabbitMQ)', () => {
       undefined,
     ]);
   }, 60_000);
+
+  it('a removed member gets nothing over a socket that is already open', async () => {
+    const query = 'subscription { transactionsChanged { count } }';
+    const closed: number[] = [];
+    const client = createClient({
+      url: `ws://${host}/graphql`,
+      webSocketImpl: WebSocket,
+      connectionParams: () => ({ authorization: `Bearer ${fake.sign('C')}` }),
+      retryAttempts: 5,
+      retryWait: () => new Promise((r) => setTimeout(r, 50)),
+      on: { closed: (e) => closed.push((e as CloseEvent).code) },
+    });
+    clients.push(client);
+    const c = await listen(client, query);
+    const change = (householdId: string, count: number) =>
+      publisher.publish('ledger.transactions.changed', { householdId, count });
+    await change('hh-of-C', 1);
+    await settle();
+    expect(c.got).toEqual([{ transactionsChanged: { count: 1 } }]);
+
+    // Removal: another API instance announces it, and this one closes the socket.
+    removed.add('C');
+    const access = { householdId: 'hh-of-C', userId: 'user-of-C' };
+    await publisher.publish(ACCESS_CHANGED, access);
+    await settle();
+    expect(closed).toEqual([RECONNECT_CODE]);
+    // The client reconnected by itself, now as a member of the new household only.
+    await change('hh-of-C', 2);
+    await change('new-hh-of-C', 3);
+    await settle();
+    expect(c.got.slice(1)).toEqual([{ transactionsChanged: { count: 3 } }]);
+  }, 30_000);
+
+  it('refuses a new operation on an open socket once the user is no longer a member', async () => {
+    const client = connect('D');
+    await listen(client, 'subscription { summaryChanged { changed } }');
+    removed.add('D'); // no announcement: the check on each operation has to catch it
+    const again = await listen(client, 'query { me { id } }');
+    expect(again.got).toEqual([null]);
+  });
 
   it.each([
     ['no token', undefined, {}],

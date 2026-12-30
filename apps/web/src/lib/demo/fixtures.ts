@@ -110,5 +110,5 @@ export function demoBudgets(month: string): BudgetsQuery {
 }
 
 export const demoMe = (locale = 'en'): MeQuery => ({
-  me: { id: 'demo-user', locale },
+  me: { id: 'demo-user', locale, displayName: 'Dana' },
 });
