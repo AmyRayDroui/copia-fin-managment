@@ -3,6 +3,8 @@ export {
   AccountsDocument,
   CreateAccountDocument,
   DeleteAccountDocument,
+  SetOpeningBalanceDocument,
   UpdateAccountDocument,
+  type AccountRowFragment,
   type AccountsQuery,
 } from '@hl/graphql';

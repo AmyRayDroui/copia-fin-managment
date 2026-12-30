@@ -24,3 +24,8 @@ export const MoneyScalar = new GraphQLScalarType<Money, number>({
     return check(Number(ast.value));
   },
 });
+
+/** The one Prisma Decimal -> Money conversion (SPEC §6): used by repositories only. */
+export function toMoney(value: { toString(): string }): Money {
+  return round2(Number(value.toString()));
+}

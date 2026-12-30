@@ -1,0 +1,59 @@
+fragment HoldingRow on Holding {
+  id
+  kind
+  name
+  closedOn
+  valuations {
+    date
+    value
+  }
+}
+
+query Holdings {
+  holdings {
+    ...HoldingRow
+  }
+}
+
+query NetWorth($fromMonth: String!, $toMonth: String!) {
+  netWorth(fromMonth: $fromMonth, toMonth: $toMonth) {
+    month
+    assets
+    debts
+    net
+  }
+}
+
+mutation CreateHolding($input: HoldingInputObject!, $first: ValuationInput!) {
+  createHolding(input: $input, first: $first) {
+    ...HoldingRow
+  }
+}
+
+mutation UpdateHolding($id: ID!, $input: HoldingInputObject!) {
+  updateHolding(id: $id, input: $input) {
+    ...HoldingRow
+  }
+}
+
+mutation RecordValuation($holdingId: ID!, $valuation: ValuationInput!) {
+  recordValuation(holdingId: $holdingId, valuation: $valuation) {
+    ...HoldingRow
+  }
+}
+
+mutation DeleteValuation($holdingId: ID!, $date: String!) {
+  deleteValuation(holdingId: $holdingId, date: $date) {
+    ...HoldingRow
+  }
+}
+
+mutation CloseHolding($id: ID!, $on: String) {
+  closeHolding(id: $id, on: $on) {
+    ...HoldingRow
+  }
+}
+
+mutation DeleteHolding($id: ID!) {
+  deleteHolding(id: $id)
+}

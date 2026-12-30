@@ -1,0 +1,44 @@
+{
+  "errors": {
+    "INVALID_GOAL": "The goal details are not valid.",
+    "GOAL_NOT_FOUND": "This goal does not exist.",
+    "GOAL_LINKED": "This goal follows an account or an asset, so nothing is added by hand."
+  },
+  "title": "Goals",
+  "add": "Add goal",
+  "empty": "No goals yet. Add one to see how much to put aside each month.",
+  "of": "{saved} of {target}",
+  "unknown": "The balance it follows is not known yet.",
+  "by": "By {date}",
+  "needed": "{amount} a month gets you there",
+  "met": "Reached",
+  "follows": "Follows {name}",
+  "form": {
+    "newTitle": "New goal",
+    "editTitle": "Edit goal",
+    "name": "Name",
+    "target": "Target amount",
+    "date": "Target date (optional)",
+    "source": "How to follow it",
+    "byHand": "I add amounts myself",
+    "accounts": "Balance of an account",
+    "holdings": "Value of an asset",
+    "noDate": "No date",
+    "withDate": "By a date"
+  },
+  "contribute": {
+    "title": "Add to {name}",
+    "add": "Add money",
+    "amount": "Amount",
+    "date": "Date",
+    "direction": "Direction",
+    "in": "Put aside",
+    "out": "Take out",
+    "history": "{count, plural, one {# entry} other {# entries}}",
+    "remove": "Remove {amount} from {date}"
+  },
+  "delete": {
+    "title": "Delete goal",
+    "message": "Delete “{name}” and what was recorded for it?"
+  }
+}

@@ -1,0 +1,49 @@
+fragment GoalRow on Goal {
+  id
+  name
+  target
+  targetDate
+  linkedAccountId
+  linkedHoldingId
+  saved
+  neededPerMonth
+  contributions {
+    id
+    date
+    amount
+  }
+}
+
+query Goals {
+  goals {
+    ...GoalRow
+  }
+}
+
+mutation CreateGoal($input: GoalInputObject!) {
+  createGoal(input: $input) {
+    ...GoalRow
+  }
+}
+
+mutation UpdateGoal($id: ID!, $input: GoalInputObject!) {
+  updateGoal(id: $id, input: $input) {
+    ...GoalRow
+  }
+}
+
+mutation DeleteGoal($id: ID!) {
+  deleteGoal(id: $id)
+}
+
+mutation AddContribution($goalId: ID!, $date: String!, $amount: Money!) {
+  addContribution(goalId: $goalId, date: $date, amount: $amount) {
+    ...GoalRow
+  }
+}
+
+mutation DeleteContribution($id: ID!) {
+  deleteContribution(id: $id) {
+    ...GoalRow
+  }
+}

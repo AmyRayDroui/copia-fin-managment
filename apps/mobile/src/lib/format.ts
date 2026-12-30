@@ -25,6 +25,23 @@ export function formatMoney(
   }).format(Math.round(value));
 }
 
+/**
+ * Short enough for an axis: "1.2M". By hand: the phones' own `notation: 'compact'` may be missing,
+ * and would then print every digit.
+ */
+export function formatCompact(value: number, locale: Locale): string {
+  const [size, suffix] =
+    Math.abs(value) >= 1e6
+      ? [1e6, 'M']
+      : Math.abs(value) >= 1e3
+        ? [1e3, 'K']
+        : [1, ''];
+  const short = new Intl.NumberFormat(intlTag(locale), {
+    maximumFractionDigits: 2,
+  }).format(value / size);
+  return `${short}${suffix}`;
+}
+
 /** An exact signed amount for ledger rows: cents shown, minus sign kept. */
 export function formatAmount(
   value: number,

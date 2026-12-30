@@ -12,6 +12,7 @@ import {
   AccountsRepository,
   type AccountData,
   type AccountView,
+  type OpeningBalance,
 } from './accounts.repository.js';
 import { AccountsResolver } from './accounts.resolver.js';
 import { AccountsService } from './accounts.service.js';
@@ -29,6 +30,8 @@ class MemoryRepo extends AccountsRepository {
       id: `a${++this.n}`,
       householdId,
       importSource: null,
+      openingBalance: null,
+      openingDate: null,
       ...data,
     };
     this.rows.push(row);
@@ -39,6 +42,15 @@ class MemoryRepo extends AccountsRepository {
       (r) => r.id === id && r.householdId === householdId,
     );
     return row ? Object.assign(row, data) : null;
+  }
+  async setOpening(hh: string, id: string, o: OpeningBalance | null) {
+    const row = this.rows.find((r) => r.id === id && r.householdId === hh);
+    return row
+      ? Object.assign(row, {
+          openingBalance: o && o.balance,
+          openingDate: o && o.date,
+        })
+      : null;
   }
   async delete(householdId: string, id: string) {
     const i = this.rows.findIndex(
@@ -63,6 +75,50 @@ const setup = () => {
   return { repo, service: new AccountsService(repo) };
 };
 const code = (c: string) => ({ extensions: { code: c } });
+
+describe('opening balance', () => {
+  it('is set, checked, and forgotten', async () => {
+    const { service } = setup();
+    const { id } = await service.create(A, valid);
+    const opening = { balance: -120.5, date: '2026-01-31' };
+    expect(await service.setOpening(A, id, opening)).toMatchObject({
+      openingBalance: -120.5,
+      openingDate: '2026-01-31',
+    });
+    for (const bad of [
+      { ...opening, date: '2026-02-30' },
+      { ...opening, date: 'soon' },
+      { ...opening, date: '' },
+      { ...opening, balance: Number.NaN },
+      { ...opening, balance: 1e13 },
+    ])
+      await expect(service.setOpening(A, id, bad)).rejects.toMatchObject(
+        code('INVALID_ACCOUNT'),
+      );
+    await expect(service.setOpening(B, id, opening)).rejects.toMatchObject(
+      code('ACCOUNT_NOT_FOUND'),
+    );
+    expect(await service.setOpening(A, id, null)).toMatchObject({
+      openingBalance: null,
+      openingDate: null,
+    });
+  });
+
+  it('half an opening balance is refused, none forgets it', () => {
+    const service = { setOpening: vi.fn() };
+    const r = new AccountsResolver(service as unknown as AccountsService);
+    r.setOpeningBalance(A, 'a', 5, '2026-01-31');
+    r.setOpeningBalance(A, 'a', 5);
+    r.setOpeningBalance(A, 'a', null, '2026-01-31');
+    r.setOpeningBalance(A, 'a');
+    expect(service.setOpening.mock.calls.map((c) => c[2])).toEqual([
+      { balance: 5, date: '2026-01-31' },
+      { balance: 5, date: '' },
+      { balance: Number.NaN, date: '2026-01-31' },
+      null,
+    ]);
+  });
+});
 
 describe('AccountsService CRUD', () => {
   it('creates (trimming the name), lists, updates and deletes', async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   currentMonth,
   formatAmount,
+  formatCompact,
   formatDateTime,
   formatDay,
   formatMoney,
@@ -55,6 +56,11 @@ describe('month helpers', () => {
 });
 
 describe('ledger formats', () => {
+  it('formatCompact is short enough for an axis', () => {
+    expect(formatCompact(1_250_000, 'en')).toBe('₪1.25M');
+    expect(formatCompact(0, 'en')).toBe('₪0');
+  });
+
   it('formatAmount keeps the cents and the sign', () => {
     expect(formatAmount(-12.5, 'en')).toMatch(/12\.50/);
     expect(formatAmount(-12.5, 'en')).toMatch(/-/);

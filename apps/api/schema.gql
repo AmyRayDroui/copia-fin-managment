@@ -7,7 +7,21 @@ type Account {
   id: ID!
   importSource: String
   name: String!
+  openingBalance: Money
+  openingDate: String
   type: String!
+}
+
+type AccountBalance {
+  accountId: ID!
+  balance: Money
+  lastCheck: BalanceCheck
+}
+
+type BalanceCheck {
+  balance: Money!
+  date: String!
+  difference: Money!
 }
 
 type Bill {
@@ -119,6 +133,45 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
+type Goal {
+  contributions: [GoalContribution!]!
+  id: ID!
+  linkedAccountId: ID
+  linkedHoldingId: ID
+  name: String!
+  neededPerMonth: Money
+  saved: Money
+  target: Money!
+  targetDate: String
+}
+
+type GoalContribution {
+  amount: Money!
+  date: String!
+  id: ID!
+}
+
+input GoalInputObject {
+  linkedAccountId: ID
+  linkedHoldingId: ID
+  name: String!
+  target: Money!
+  targetDate: String
+}
+
+type Holding {
+  closedOn: String
+  id: ID!
+  kind: String!
+  name: String!
+  valuations: [Valuation!]!
+}
+
+input HoldingInputObject {
+  kind: String!
+  name: String!
+}
+
 type Household {
   id: ID!
   members: [Member!]!
@@ -191,18 +244,27 @@ type MonthTotals {
 type Mutation {
   acceptInvite(token: String!): Household!
   acceptSuggestion(id: ID!): Boolean!
+  addContribution(amount: Money!, date: String!, goalId: ID!): Goal!
   applyRules: Int!
   bulkCategorize(categoryId: ID, ids: [ID!]!): Int!
+  checkBalance(accountId: ID!, balance: Money!, date: String!): BalanceCheck!
+  closeHolding(id: ID!, on: String): Holding!
   createAccount(input: CreateAccountInput!): Account!
   createBill(input: BillInputObject!): Bill!
   createCategory(input: CreateCategoryInput!): Category!
+  createGoal(input: GoalInputObject!): Goal!
+  createHolding(first: ValuationInput!, input: HoldingInputObject!): Holding!
   createRule(input: CreateRuleInput!): Rule!
   createTransaction(input: CreateTransactionInput!): Transaction!
   deleteAccount(id: ID!): Boolean!
   deleteBill(id: ID!): Boolean!
   deleteCategory(id: ID!): Boolean!
+  deleteContribution(id: ID!): Goal!
+  deleteGoal(id: ID!): Boolean!
+  deleteHolding(id: ID!): Boolean!
   deleteRule(id: ID!): Boolean!
   deleteTransaction(id: ID!): Boolean!
+  deleteValuation(date: String!, holdingId: ID!): Holding!
   dismissBillSuggestion(id: ID!): Boolean!
   dismissSuggestion(id: ID!): Boolean!
   inviteMember: Invite!
@@ -210,10 +272,12 @@ type Mutation {
   makeOwner(memberId: ID!): Household!
   markTransfer(counterpartAccountId: ID, id: ID!, pairWithId: ID): Transaction!
   matchBill(occurrenceId: ID!, transactionId: ID): BillOccurrence!
+  recordValuation(holdingId: ID!, valuation: ValuationInput!): Holding!
   removeMember(memberId: ID!): Household!
   reopenBill(occurrenceId: ID!): BillOccurrence!
   rollbackImport(id: ID!): ImportJob!
   setBudget(input: SetBudgetInput!): BudgetLine!
+  setOpeningBalance(accountId: ID!, balance: Money, date: String): Account!
   skipBill(occurrenceId: ID!): BillOccurrence!
   switchHousehold(id: ID!): Household!
   unmarkTransfer(id: ID!): Transaction!
@@ -221,10 +285,19 @@ type Mutation {
   updateBill(id: ID!, input: BillInputObject!): Bill!
   updateCategory(id: ID!, input: UpdateCategoryInput!): Category!
   updateDisplayName(displayName: String!): User!
+  updateGoal(id: ID!, input: GoalInputObject!): Goal!
+  updateHolding(id: ID!, input: HoldingInputObject!): Holding!
   updateLocale(locale: String!): User!
   updateManualTransaction(id: ID!, input: UpdateManualTransactionInput!): Transaction!
   updateRule(id: ID!, input: UpdateRuleInput!): Rule!
   updateTransaction(id: ID!, input: UpdateTransactionInput!): Transaction!
+}
+
+type NetWorthPoint {
+  assets: Money!
+  debts: Money!
+  month: String!
+  net: Money!
 }
 
 type PageInfo {
@@ -233,6 +306,7 @@ type PageInfo {
 }
 
 type Query {
+  accountBalances(on: String!): [AccountBalance!]!
   accounts: [Account!]!
   billCandidates(occurrenceId: ID!): [Transaction!]!
   billOccurrences(from: String!, to: String!): [BillOccurrence!]!
@@ -240,12 +314,15 @@ type Query {
   bills: [Bill!]!
   budgets(month: String!): [BudgetLine!]!
   categories: [Category!]!
+  goals: [Goal!]!
+  holdings: [Holding!]!
   household: Household!
   importJob(id: ID!): ImportJob!
   importJobs: [ImportJob!]!
   me: User!
   monthSummary(month: String!): MonthSummary!
   myHouseholds: [Household!]!
+  netWorth(fromMonth: String!, toMonth: String!): [NetWorthPoint!]!
   ping: String!
   rules: [Rule!]!
   suggestions: [Suggestion!]!
@@ -369,4 +446,14 @@ type User {
   displayName: String
   id: ID!
   locale: String!
+}
+
+type Valuation {
+  date: String!
+  value: Money!
+}
+
+input ValuationInput {
+  date: String!
+  value: Money!
 }

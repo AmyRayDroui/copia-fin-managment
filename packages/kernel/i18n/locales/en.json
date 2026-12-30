@@ -21,6 +21,7 @@
     "dashboard": "Dashboard",
     "transactions": "Transactions",
     "bills": "Bills",
+    "networth": "Net worth",
     "import": "Import",
     "settings": "Settings"
   },

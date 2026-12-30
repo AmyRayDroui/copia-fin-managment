@@ -6,6 +6,7 @@ import {
   AccountsRepository,
   type AccountData,
   type AccountView,
+  type OpeningBalance,
 } from './accounts.repository.js';
 
 /** Client input: `type` is validated against the known account types before it reaches the repository. */
@@ -15,6 +16,8 @@ export interface AccountInput {
   currency: string;
   importSource?: string | null;
 }
+
+const MAX_BALANCE = 999_999_999_999.99; // fits NUMERIC(14,2)
 
 const fail = (code: string) => new GraphQLError(code, { extensions: { code } });
 
@@ -81,6 +84,28 @@ export class AccountsService {
         throw fail('CURRENCY_MISMATCH');
     }
     const updated = await this.repo.update(tenant.householdId, id, valid);
+    if (!updated) throw fail('ACCOUNT_NOT_FOUND');
+    return updated;
+  }
+
+  /** Null forgets it; the account then has no balance. */
+  async setOpening(
+    tenant: TenantContext,
+    id: string,
+    opening: OpeningBalance | null,
+  ): Promise<AccountView> {
+    if (opening) {
+      const { balance, date } = opening;
+      const d = new Date(date);
+      if (
+        !(Math.abs(balance) <= MAX_BALANCE) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        Number.isNaN(d.getTime()) ||
+        d.toISOString().slice(0, 10) !== date
+      )
+        throw fail('INVALID_ACCOUNT');
+    }
+    const updated = await this.repo.setOpening(tenant.householdId, id, opening);
     if (!updated) throw fail('ACCOUNT_NOT_FOUND');
     return updated;
   }

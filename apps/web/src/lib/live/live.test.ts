@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   onBillsChanged,
   onImportProgress,
+  onNetWorthChanged,
   onReconnect,
   onSummaryChanged,
   onTransactionsChanged,
@@ -41,7 +42,7 @@ const event = (over: Partial<ImportEvent> = {}): ImportEvent => ({
 });
 
 describe('cache updates from subscriptions', () => {
-  it('transactionsChanged evicts and refetches transactions, month summary and budgets', () => {
+  it('transactionsChanged refreshes whatever is worked out from the rows', () => {
     const { client, evict, refetch } = fakeClient();
     onTransactionsChanged(client);
     expect(evict.mock.calls.map(([o]) => o.fieldName)).toEqual([
@@ -49,6 +50,9 @@ describe('cache updates from subscriptions', () => {
       'suggestions',
       'monthSummary',
       'budgets',
+      'accountBalances',
+      'netWorth',
+      'goals',
     ]);
     expect(refetch).toHaveBeenCalledWith([
       'Transactions',
@@ -81,6 +85,16 @@ describe('cache updates from subscriptions', () => {
     expect(refetch).toHaveBeenCalledWith(['BillOccurrences']);
   });
 
+  it('onNetWorthChanged refreshes balances, holdings and goals, not the ledger', () => {
+    const { client, refetch } = fakeClient(true, [
+      'Goals',
+      'Holdings',
+      'Transactions',
+    ]);
+    onNetWorthChanged(client);
+    expect(refetch).toHaveBeenCalledWith(['Holdings', 'Goals']);
+  });
+
   it('a reconnect refetches everything live, import history included', () => {
     const { client, refetch } = fakeClient();
     onReconnect(client);
@@ -95,7 +109,7 @@ describe('refetching only what is mounted', () => {
   it('still evicts everything, but only refetches the queries on screen', () => {
     const { client, evict, refetch } = fakeClient(true, ['Budgets']);
     onTransactionsChanged(client);
-    expect(evict).toHaveBeenCalledTimes(4);
+    expect(evict).toHaveBeenCalledTimes(7);
     expect(refetch).toHaveBeenCalledWith(['Budgets']);
   });
 

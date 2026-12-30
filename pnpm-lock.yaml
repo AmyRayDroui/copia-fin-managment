@@ -278,6 +278,9 @@ importers:
       '@hl/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@hl/goals':
+        specifier: workspace:*
+        version: link:../../packages/domains/goals
       '@hl/identity':
         specifier: workspace:*
         version: link:../../packages/domains/identity
@@ -296,6 +299,9 @@ importers:
       '@hl/money':
         specifier: workspace:*
         version: link:../../packages/kernel/money
+      '@hl/networth':
+        specifier: workspace:*
+        version: link:../../packages/domains/networth
       '@hl/realtime':
         specifier: workspace:*
         version: link:../../packages/kernel/realtime
@@ -417,6 +423,9 @@ importers:
       '@hl/demo':
         specifier: workspace:*
         version: link:../../packages/demo
+      '@hl/goals':
+        specifier: workspace:*
+        version: link:../../packages/domains/goals
       '@hl/graphql':
         specifier: workspace:*
         version: link:../../packages/graphql
@@ -435,6 +444,12 @@ importers:
       '@hl/ledger':
         specifier: workspace:*
         version: link:../../packages/domains/ledger
+      '@hl/money':
+        specifier: workspace:*
+        version: link:../../packages/kernel/money
+      '@hl/networth':
+        specifier: workspace:*
+        version: link:../../packages/domains/networth
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.89.1(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.1)(supports-color@7.2.0))
@@ -562,6 +577,9 @@ importers:
       '@hl/demo':
         specifier: workspace:*
         version: link:../../packages/demo
+      '@hl/goals':
+        specifier: workspace:*
+        version: link:../../packages/domains/goals
       '@hl/graphql':
         specifier: workspace:*
         version: link:../../packages/graphql
@@ -583,6 +601,9 @@ importers:
       '@hl/money':
         specifier: workspace:*
         version: link:../../packages/kernel/money
+      '@hl/networth':
+        specifier: workspace:*
+        version: link:../../packages/domains/networth
       '@next/env':
         specifier: ^16.5.1
         version: 16.5.1
@@ -766,12 +787,18 @@ importers:
       '@hl/budgeting':
         specifier: workspace:*
         version: link:../domains/budgeting
+      '@hl/goals':
+        specifier: workspace:*
+        version: link:../domains/goals
       '@hl/graphql':
         specifier: workspace:*
         version: link:../graphql
       '@hl/money':
         specifier: workspace:*
         version: link:../kernel/money
+      '@hl/networth':
+        specifier: workspace:*
+        version: link:../domains/networth
       graphql:
         specifier: ^16.15.0
         version: 16.15.0
@@ -794,6 +821,12 @@ importers:
       '@hl/db':
         specifier: workspace:*
         version: link:../../db
+      '@hl/graphql':
+        specifier: workspace:*
+        version: link:../../graphql
+      '@hl/money':
+        specifier: workspace:*
+        version: link:../../kernel/money
       '@hl/tenancy':
         specifier: workspace:*
         version: link:../../kernel/tenancy
@@ -932,6 +965,9 @@ importers:
       '@hl/db':
         specifier: workspace:*
         version: link:../../db
+      '@hl/graphql':
+        specifier: workspace:*
+        version: link:../../graphql
       '@hl/ledger':
         specifier: workspace:*
         version: link:../ledger
@@ -966,6 +1002,49 @@ importers:
       testcontainers:
         specifier: ^11.14.0
         version: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.2))(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  packages/domains/goals:
+    dependencies:
+      '@hl/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@hl/graphql':
+        specifier: workspace:*
+        version: link:../../graphql
+      '@hl/money':
+        specifier: workspace:*
+        version: link:../../kernel/money
+      '@hl/networth':
+        specifier: workspace:*
+        version: link:../networth
+      '@hl/tenancy':
+        specifier: workspace:*
+        version: link:../../kernel/tenancy
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core':
+        specifier: ^12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/graphql':
+        specifier: ^14.2.2
+        version: 14.2.2(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3)(graphql@16.15.0)(reflect-metadata@0.2.2)(typescript@6.0.3)
+      graphql:
+        specifier: ^16.15.0
+        version: 16.15.0
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+    devDependencies:
+      '@hl/config':
+        specifier: workspace:*
+        version: link:../../config
+      '@vitest/coverage-v8':
+        specifier: 4.1.12
+        version: 4.1.12(vitest@4.1.12)
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.2))(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -1033,6 +1112,9 @@ importers:
       '@hl/db':
         specifier: workspace:*
         version: link:../../db
+      '@hl/graphql':
+        specifier: workspace:*
+        version: link:../../graphql
       '@hl/ledger':
         specifier: workspace:*
         version: link:../ledger
@@ -1198,6 +1280,49 @@ importers:
       testcontainers:
         specifier: ^11.14.0
         version: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.2))(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  packages/domains/networth:
+    dependencies:
+      '@hl/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@hl/graphql':
+        specifier: workspace:*
+        version: link:../../graphql
+      '@hl/ledger':
+        specifier: workspace:*
+        version: link:../ledger
+      '@hl/money':
+        specifier: workspace:*
+        version: link:../../kernel/money
+      '@hl/tenancy':
+        specifier: workspace:*
+        version: link:../../kernel/tenancy
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core':
+        specifier: ^12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/graphql':
+        specifier: ^14.2.2
+        version: 14.2.2(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3)(graphql@16.15.0)(reflect-metadata@0.2.2)(typescript@6.0.3)
+      graphql:
+        specifier: ^16.15.0
+        version: 16.15.0
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+    devDependencies:
+      '@hl/config':
+        specifier: workspace:*
+        version: link:../../config
+      '@vitest/coverage-v8':
+        specifier: 4.1.12
+        version: 4.1.12(vitest@4.1.12)
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.2))(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))

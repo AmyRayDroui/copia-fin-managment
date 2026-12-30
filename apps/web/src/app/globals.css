@@ -459,6 +459,82 @@ body {
     font-size: 11px;
     font-weight: 600;
   }
+  /* net worth line: the SVG stretches, so text and dots are HTML placed in percent */
+  .nw .nw-plot {
+    position: relative;
+    block-size: 180px;
+    margin-block: 16px 0;
+    margin-inline: 64px 10px;
+    touch-action: pan-y;
+  }
+  .nw svg {
+    block-size: 100%;
+    max-block-size: none;
+    overflow: visible;
+  }
+  .nw svg * {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+  .nw-grid {
+    stroke: var(--line);
+    stroke-width: 1px;
+  }
+  .nw-line {
+    stroke: var(--accent);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .nw-tick {
+    position: absolute;
+    inset-inline-start: -64px;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .nw-cross {
+    position: absolute;
+    inset-block: 0;
+    border-inline-start: 1px dashed var(--muted);
+    opacity: 0.6;
+  }
+  .nw-dot {
+    position: absolute;
+    inline-size: 12px;
+    block-size: 12px;
+    margin-block: -6px;
+    margin-inline: -6px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--card);
+  }
+  .nw-months {
+    position: relative;
+    block-size: 18px;
+    margin-block-start: 8px;
+    margin-inline: 64px 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .nw-months span {
+    position: absolute;
+    inline-size: 48px;
+    margin-inline-start: -24px;
+    text-align: center;
+  }
+  .nw-table {
+    inline-size: 100%;
+    margin-block-start: 8px;
+    font-size: 14px;
+  }
+  .nw-table th,
+  .nw-table td {
+    padding: 6px 8px;
+    text-align: start;
+    border-block-end: 1px solid var(--line);
+    white-space: nowrap;
+  }
   .bar-r {
     transform-box: fill-box;
     transform-origin: 50% 100%;
@@ -482,7 +558,7 @@ body {
   /* page navigation: inline in the app bar from md, a bottom tab bar on phones */
   .nav {
     display: flex;
-    gap: 4px;
+    gap: 2px;
     position: fixed;
     inset-inline: 0;
     inset-block-end: 0;
@@ -498,10 +574,11 @@ body {
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    flex: 1;
-    padding: 6px 4px;
+    flex: 1 1 auto;
+    padding: 6px 2px;
     border-radius: 14px;
-    font-size: 12px;
+    font-size: 11px;
+    white-space: nowrap;
     font-weight: 700;
     color: var(--muted);
     text-decoration: none;
@@ -877,6 +954,16 @@ body {
   }
   .kpi b {
     font-size: 18px;
+  }
+  /* seven digits need more room than a third of a phone */
+  .nw-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nw-kpis .k-net {
+    grid-column: 1 / -1;
+  }
+  .nw-months .nw-odd {
+    display: none;
   }
   .mcard {
     flex-basis: 76px;

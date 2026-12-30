@@ -21,6 +21,17 @@ export function formatMoney(
   }).format(Math.round(value));
 }
 
+/** Short enough for an axis: "₪1.2M". */
+export function formatCompact(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(intlTag(locale), {
+    style: 'currency',
+    currency: DEFAULT_CURRENCY,
+    notation: 'compact',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
 /** `fraction` 0..1 -> "37%". */
 export function formatPercent(fraction: number, locale: Locale): string {
   return new Intl.NumberFormat(intlTag(locale), {

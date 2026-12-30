@@ -1,10 +1,12 @@
 import type { PrismaClient } from '@hl/db';
+import { toMoney } from '@hl/money/server';
 import type { OnModuleDestroy } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 import {
   AccountsRepository,
   type AccountData,
   type AccountView,
+  type OpeningBalance,
 } from './accounts.repository.js';
 
 const select = {
@@ -13,7 +15,19 @@ const select = {
   type: true,
   currency: true,
   importSource: true,
+  openingBalance: true,
+  openingDate: true,
 } as const;
+
+type Row = Omit<AccountView, 'openingBalance' | 'openingDate'> & {
+  openingBalance: { toString(): string } | null;
+  openingDate: Date | null;
+};
+const toView = (r: Row): AccountView => ({
+  ...r,
+  openingBalance: r.openingBalance && toMoney(r.openingBalance),
+  openingDate: r.openingDate && r.openingDate.toISOString().slice(0, 10),
+});
 
 // Covered by accounts.int.test.ts (real Postgres), not by the unit run.
 export class PrismaAccountsRepository
@@ -28,29 +42,50 @@ export class PrismaAccountsRepository
     return this.db.$disconnect();
   }
 
-  list(householdId: string): Promise<AccountView[]> {
-    return this.db.account.findMany({
+  async list(householdId: string): Promise<AccountView[]> {
+    const rows = await this.db.account.findMany({
       where: { householdId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select,
     });
+    return rows.map(toView);
   }
 
-  create(householdId: string, data: AccountData): Promise<AccountView> {
-    return this.db.account.create({ data: { ...data, householdId }, select });
+  async create(householdId: string, data: AccountData): Promise<AccountView> {
+    return toView(
+      await this.db.account.create({ data: { ...data, householdId }, select }),
+    );
   }
 
-  async update(
+  setOpening(householdId: string, id: string, opening: OpeningBalance | null) {
+    return this.patch(householdId, id, {
+      openingBalance: opening && opening.balance.toFixed(2),
+      openingDate: opening && new Date(opening.date),
+    });
+  }
+
+  update(householdId: string, id: string, data: Partial<AccountData>) {
+    return this.patch(householdId, id, data);
+  }
+
+  private async patch(
     householdId: string,
     id: string,
-    data: Partial<AccountData>,
+    data: Partial<AccountData> & {
+      openingBalance?: string | null;
+      openingDate?: Date | null;
+    },
   ): Promise<AccountView | null> {
     const { count } = await this.db.account.updateMany({
       where: { id, householdId },
       data,
     });
     if (count === 0) return null;
-    return this.db.account.findFirst({ where: { id, householdId }, select });
+    const row = await this.db.account.findFirst({
+      where: { id, householdId },
+      select,
+    });
+    return row && toView(row);
   }
 
   async delete(householdId: string, id: string): Promise<boolean> {

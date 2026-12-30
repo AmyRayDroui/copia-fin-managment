@@ -22,6 +22,7 @@ export default defineConfig({
       exclude: [
         'src/**/*.test.ts',
         'src/client/index.ts',
+        'src/server/prisma-balances.repository.ts',
         'src/server/prisma-ledger.repository.ts',
         'src/server/prisma-suggestions.repository.ts',
       ],

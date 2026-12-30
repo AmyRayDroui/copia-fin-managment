@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  onNetWorthChanged,
   onResume,
   onSummaryChanged,
   onTransactionsChanged,
@@ -24,7 +25,7 @@ function fakeClient(active: string[]) {
 }
 
 describe('live handlers', () => {
-  it('a transactions event evicts ledger, summary and budgets and refetches what is on screen', () => {
+  it('a transactions event evicts what is worked out from the rows, and refetches what is on screen', () => {
     const { client, evicted, refetchQueries } = fakeClient([
       'MonthSummary',
       'Transactions',
@@ -36,6 +37,9 @@ describe('live handlers', () => {
       'suggestions',
       'monthSummary',
       'budgets',
+      'accountBalances',
+      'netWorth',
+      'goals',
     ]);
     expect(refetchQueries.mock.calls[0]![0].include).toEqual([
       'Transactions',
@@ -57,6 +61,12 @@ describe('live handlers', () => {
     ]);
   });
 
+  it('a net worth or goal change here leaves the ledger alone', () => {
+    const { client, refetchQueries } = fakeClient(['Goals', 'Transactions']);
+    onNetWorthChanged(client);
+    expect(refetchQueries.mock.calls[0]![0].include).toEqual(['Goals']);
+  });
+
   it('coming back to the foreground refreshes everything live', () => {
     const { client, evicted, refetchQueries } = fakeClient(['Budgets']);
     onResume(client);
@@ -65,9 +75,14 @@ describe('live handlers', () => {
       'suggestions',
       'monthSummary',
       'budgets',
+      'accountBalances',
+      'netWorth',
+      'goals',
       'bills',
       'billOccurrences',
       'billSuggestions',
+      'accounts',
+      'holdings',
     ]);
     expect(refetchQueries.mock.calls[0]![0].include).toEqual(['Budgets']);
   });
@@ -75,7 +90,7 @@ describe('live handlers', () => {
   it('refetches nothing (but still evicts) when no query is mounted', () => {
     const { client, evicted, refetchQueries } = fakeClient([]);
     onTransactionsChanged(client);
-    expect(evicted).toHaveLength(4);
+    expect(evicted).toHaveLength(7);
     expect(refetchQueries.mock.calls[0]![0].include).toEqual([]);
   });
 });

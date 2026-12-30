@@ -9,6 +9,7 @@ const screens: { name: string; title: string; icon: IconName }[] = [
   { name: 'index', title: 'common.nav.dashboard', icon: 'pie-chart' },
   { name: 'transactions', title: 'common.nav.transactions', icon: 'list' },
   { name: 'bills', title: 'common.nav.bills', icon: 'receipt' },
+  { name: 'net-worth', title: 'common.nav.networth', icon: 'trending-up' },
   { name: 'settings', title: 'common.nav.settings', icon: 'settings' },
 ];
 

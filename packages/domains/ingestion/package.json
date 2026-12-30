@@ -42,6 +42,7 @@
     "@hl/accounts": "workspace:*",
     "@hl/categorization": "workspace:*",
     "@hl/db": "workspace:*",
+    "@hl/graphql": "workspace:*",
     "@hl/ledger": "workspace:*",
     "@hl/messaging": "workspace:*",
     "@hl/money": "workspace:*",

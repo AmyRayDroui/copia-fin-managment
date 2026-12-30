@@ -34,7 +34,7 @@ export const MAX_NOTE = 1000;
 export const PAIR_DAYS = 10;
 export const MAX_CANDIDATES = 10;
 
-const isDay = (s: string) => {
+export const isDay = (s: string) => {
   const d = new Date(s);
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(s) &&

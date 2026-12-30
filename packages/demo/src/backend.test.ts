@@ -24,6 +24,106 @@ type Conn = {
 const page = (b: ReturnType<typeof make>, v: Record<string, unknown> = {}) =>
   call(b, 'Transactions', v) as Conn;
 
+describe('demo backend: net worth and goals', () => {
+  const balances = (b: ReturnType<typeof make>, on = '2026-12-31') =>
+    call(b, 'AccountBalances', { on })['accountBalances'];
+  const months = { fromMonth: '2026-01', toMonth: '2026-12' };
+
+  it('works the balances out from the rows, and the history from those', () => {
+    const b = make();
+    const [checking, card] = balances(b);
+    const last = call(b, 'NetWorth', months)['netWorth'].at(-1);
+    expect(card.balance).toBeLessThan(0); // owed
+    expect(last.assets).toBeCloseTo(checking.balance + 1_890_000 + 48_500, 2);
+    expect(last.debts).toBeCloseTo(1_042_000 - card.balance, 2);
+    call(b, 'CreateTransaction', {
+      input: {
+        accountId: checking.accountId,
+        date: '2026-12-10',
+        amount: -100,
+        description: 'x',
+      },
+    });
+    expect(balances(b)[0].balance).toBeCloseTo(checking.balance - 100, 2);
+    // An unmarked card payment was never taken off the card; marking it does.
+    const [s] = call(b, 'Suggestions')['suggestions'];
+    call(b, 'AcceptSuggestion', { id: s.id });
+    expect(balances(b)[1].balance).toBeGreaterThan(card.balance);
+  });
+
+  it('compares with the bank, and forgets with the opening balance', () => {
+    const b = make();
+    const [{ accountId, balance }] = balances(b, '2026-12-05');
+    const check = { accountId, date: '2026-12-05', balance: balance + 7 };
+    expect(call(b, 'CheckBalance', check)['checkBalance'].difference).toBe(7);
+    expect(balances(b)[0].lastCheck).toMatchObject({ difference: 7 });
+    call(b, 'SetOpeningBalance', { accountId });
+    expect(balances(b)[0]).toMatchObject({ balance: null, lastCheck: null });
+    expect(() => call(b, 'CheckBalance', check)).toThrow('NO_OPENING_BALANCE');
+  });
+
+  it('values, closes and deletes a holding; a goal that followed it goes on alone', () => {
+    const b = make();
+    const first = { date: '2026-12-01', value: 500 };
+    const { id } = call(b, 'CreateHolding', {
+      input: { kind: 'vehicle', name: 'Car' },
+      first,
+    })['createHolding'];
+    const later = { date: '2026-12-10', value: 450 };
+    const valued = call(b, 'RecordValuation', {
+      holdingId: id,
+      valuation: later,
+    })['recordValuation'];
+    expect(valued.valuations).toMatchObject([later, first]);
+    call(b, 'UpdateHolding', { id, input: { kind: 'vehicle', name: 'Van' } });
+    const goal = call(b, 'CreateGoal', {
+      input: { name: 'G', target: 1000, linkedHoldingId: id },
+    })['createGoal'];
+    expect(goal).toMatchObject({ saved: 450, neededPerMonth: null });
+    call(b, 'DeleteValuation', { holdingId: id, date: later.date });
+    const goalNow = () =>
+      call(b, 'Goals')['goals'].find((g: Any) => g.id === goal.id);
+    expect(goalNow().saved).toBe(500);
+    call(b, 'CloseHolding', { id, on: '2026-12-15' });
+    expect(goalNow().saved).toBeNull();
+    call(b, 'CloseHolding', { id });
+    call(b, 'DeleteHolding', { id });
+    expect(goalNow()).toMatchObject({ saved: 0, linkedHoldingId: null });
+    expect(
+      call(b, 'Holdings')['holdings'].some((h: Any) => h.name === 'Van'),
+    ).toBe(false);
+  });
+
+  it('adds to a goal, takes back, follows an account, and deletes it', () => {
+    const b = make();
+    const [fund, trip] = call(b, 'Goals')['goals'];
+    expect(fund).toMatchObject({ saved: 48_500, neededPerMonth: 1150 });
+    expect(trip).toMatchObject({ saved: 7000, neededPerMonth: 1000 });
+    const added = call(b, 'AddContribution', {
+      goalId: trip.id,
+      date: '2026-12-16',
+      amount: 7000,
+    })['addContribution'];
+    expect(added).toMatchObject({ saved: 14_000, neededPerMonth: 0 });
+    const { id } = added.contributions[0];
+    const back = call(b, 'DeleteContribution', { id })['deleteContribution'];
+    expect(back.saved).toBe(7000);
+    expect(() => call(b, 'DeleteContribution', { id })).toThrow();
+    const [checking] = balances(b);
+    const followed = call(b, 'UpdateGoal', {
+      id: trip.id,
+      input: {
+        name: 'T',
+        target: 14_000,
+        linkedAccountId: checking.accountId,
+      },
+    })['updateGoal'];
+    expect(followed.saved).toBe(checking.balance);
+    call(b, 'DeleteGoal', { id: trip.id });
+    expect(call(b, 'Goals')['goals']).toHaveLength(1);
+  });
+});
+
 describe('demo backend: transactions', () => {
   it('pages by cursor, newest first, with no repeats', () => {
     const b = make();

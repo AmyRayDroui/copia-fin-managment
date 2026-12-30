@@ -2,6 +2,7 @@ import { billOperations } from './bills.js';
 import { householdOperations } from './household.js';
 import { createUpload, importOperations } from './imports.js';
 import { ledgerOperations } from './ledger.js';
+import { netWorthOperations } from './networth.js';
 import { settingsOperations } from './settings.js';
 import {
   DemoState,
@@ -38,6 +39,7 @@ export function createDemoBackend({
     ...suggestionOperations(state),
     ...summaryOperations(state),
     ...billOperations(state),
+    ...netWorthOperations(state),
     ...settingsOperations(state),
     ...householdOperations(state),
     ...importOperations(state),

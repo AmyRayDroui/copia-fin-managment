@@ -22,7 +22,14 @@ describe('Nav', () => {
     const nav = screen.getByRole('navigation', { name: 'Pages' });
     expect(
       [...nav.querySelectorAll('a')].map((a) => a.getAttribute('href')),
-    ).toEqual(['/', '/transactions', '/bills', '/import', '/settings']);
+    ).toEqual([
+      '/',
+      '/transactions',
+      '/bills',
+      '/net-worth',
+      '/import',
+      '/settings',
+    ]);
     expect(screen.getByRole('link', { name: 'Transactions' })).toHaveAttribute(
       'aria-current',
       'page',

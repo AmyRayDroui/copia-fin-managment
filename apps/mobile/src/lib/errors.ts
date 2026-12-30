@@ -18,6 +18,8 @@ const ERROR_NAMESPACES = [
   'categorization',
   'budgeting',
   'bills',
+  'networth',
+  'goals',
   'ingestion',
   'insights',
 ];
