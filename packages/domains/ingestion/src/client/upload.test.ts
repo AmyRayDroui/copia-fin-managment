@@ -1,6 +1,6 @@
-import { MAX_UPLOAD_BYTES } from '@hl/ingestion';
+import { MAX_UPLOAD_BYTES } from '../shared/index.js';
 import { describe, expect, it, vi } from 'vitest';
-import { precheckFile, UploadError, uploadImport } from './upload';
+import { precheckFile, UploadError, uploadImport } from './upload.js';
 
 const csv = () =>
   new File(['a,b\n1,2\n'], 'Fake Statement.CSV', { type: 'text/csv' });
@@ -28,6 +28,7 @@ describe('precheckFile', () => {
 
 describe('uploadImport', () => {
   const getToken = async () => 'tok';
+  const apiUrl = 'http://localhost:4000';
 
   it('posts multipart file + accountId (+ source) with the bearer token', async () => {
     const fetchImpl = vi.fn(async () =>
@@ -55,7 +56,7 @@ describe('uploadImport', () => {
     const fetchImpl = vi.fn(async () => Response.json({ id: 'j' }));
     await uploadImport(
       { file: csv(), accountId: 'acc', source: '' },
-      { getToken: async () => null, fetchImpl },
+      { apiUrl, getToken: async () => null, fetchImpl },
     );
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [
       string,
@@ -71,7 +72,7 @@ describe('uploadImport', () => {
     await expect(
       uploadImport(
         { file: new File(['x'], 'a.pdf'), accountId: 'acc' },
-        { getToken, fetchImpl },
+        { apiUrl, getToken, fetchImpl },
       ),
     ).rejects.toMatchObject({ code: 'IMPORT_FILE_TYPE' });
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -83,7 +84,7 @@ describe('uploadImport', () => {
     );
     const err = await uploadImport(
       { file: csv(), accountId: 'a' },
-      { getToken, fetchImpl },
+      { apiUrl, getToken, fetchImpl },
     ).catch((e) => e);
     expect(err).toBeInstanceOf(UploadError);
     expect(err.code).toBe('IMPORT_RATE_LIMITED');
@@ -93,7 +94,7 @@ describe('uploadImport', () => {
     const run = (fetchImpl: typeof fetch) =>
       uploadImport(
         { file: csv(), accountId: 'a' },
-        { getToken, fetchImpl },
+        { apiUrl, getToken, fetchImpl },
       ).catch((e) => e.code);
     expect(await run(async () => new Response('', { status: 401 }))).toBe(
       'UNAUTHENTICATED',

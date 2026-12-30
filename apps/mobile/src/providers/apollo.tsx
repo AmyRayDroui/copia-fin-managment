@@ -1,6 +1,7 @@
 import { ApolloProvider } from '@apollo/client/react';
 import { useAuth } from '@clerk/expo';
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { uploadImport, type UploadFn } from '@hl/ingestion/client';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { API_URL } from '../config';
 import { createApolloClient } from '../lib/apollo/client';
 import { onResume } from '../lib/live/handlers';
@@ -21,6 +22,15 @@ export function ClerkApolloProvider({ children }: { children: ReactNode }) {
     return created;
   }, []);
 
+  const upload = useCallback<UploadFn>(
+    (input) =>
+      uploadImport(input, {
+        apiUrl: API_URL,
+        getToken: () => latest.current(),
+      }),
+    [],
+  );
+
   const signedIn = Boolean(isSignedIn);
   // Another user's data must never show after signing out and in.
   useEffect(() => {
@@ -29,7 +39,7 @@ export function ClerkApolloProvider({ children }: { children: ReactNode }) {
 
   if (!isLoaded) return null;
   return (
-    <SessionContext value={{ signedIn, signOut: () => signOut() }}>
+    <SessionContext value={{ signedIn, signOut: () => signOut(), upload }}>
       <ApolloProvider client={client}>{children}</ApolloProvider>
     </SessionContext>
   );

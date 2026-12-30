@@ -49,11 +49,14 @@ describe('startSubscriptions', () => {
     expect(refetch).toHaveBeenCalledTimes(2);
     server.publish('BillsChanged', 'billsChanged');
     expect(refetch).toHaveBeenCalledTimes(3);
+    server.publish('ImportProgress', 'importProgress');
+    expect(server.open('ImportProgress')).toBe(1);
 
     stop();
     expect(server.open('TransactionsChanged')).toBe(0);
     expect(server.open('SummaryChanged')).toBe(0);
     expect(server.open('BillsChanged')).toBe(0);
+    expect(server.open('ImportProgress')).toBe(0);
   });
 
   it('survives a subscription error (the socket retries by itself)', () => {

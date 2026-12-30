@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  onImportProgress,
   onNetWorthChanged,
   onResume,
   onSummaryChanged,
@@ -20,6 +21,10 @@ function fakeClient(active: string[]) {
     getObservableQueries: () =>
       new Set(active.map((queryName) => ({ queryName }))),
     refetchQueries,
+    cache: {
+      identify: ({ id }) => id,
+      modify: ({ id }) => id === 'known',
+    },
   };
   return { client, evicted, refetchQueries };
 }
@@ -87,6 +92,7 @@ describe('live handlers', () => {
       'billSuggestions',
       'accounts',
       'holdings',
+      'importJobs',
     ]);
     expect(refetchQueries.mock.calls[0]![0].include).toEqual(['Budgets']);
   });
@@ -96,5 +102,29 @@ describe('live handlers', () => {
     onTransactionsChanged(client);
     expect(evicted).toHaveLength(9);
     expect(refetchQueries.mock.calls[0]![0].include).toEqual([]);
+  });
+
+  it('an import event fetches the list only on its screen, and only when needed', () => {
+    const event = (importJobId: string, name: string) => ({
+      importJobId,
+      event: name,
+      total: 2,
+      inserted: 1,
+      duplicates: 0,
+      failed: 0,
+      error: null,
+    });
+    const { client, refetchQueries } = fakeClient(['ImportJobs']);
+    onImportProgress(client, event('known', 'progress'));
+    expect(refetchQueries).not.toHaveBeenCalled();
+    onImportProgress(client, event('known', 'completed'));
+    onImportProgress(client, event('new', 'started'));
+    expect(refetchQueries.mock.calls).toEqual([
+      [{ include: ['ImportJobs'] }],
+      [{ include: ['ImportJobs'] }],
+    ]);
+    const elsewhere = fakeClient(['Transactions']);
+    onImportProgress(elsewhere.client, event('new', 'completed'));
+    expect(elsewhere.refetchQueries).toHaveBeenCalledWith({ include: [] });
   });
 });

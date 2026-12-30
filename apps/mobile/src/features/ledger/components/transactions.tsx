@@ -12,6 +12,7 @@ import {
   UpdateTransactionDocument,
   type TransactionRowFragment,
 } from '@hl/ledger/client';
+import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -59,6 +60,7 @@ const MONTHS = 12;
 export function Transactions() {
   const { t, locale, colors } = useApp();
   const errorText = useErrorText();
+  const router = useRouter();
   const [filters, setFilters] = useState<LedgerFilters>(EMPTY_FILTERS);
   const [editing, setEditing] = useState<TransactionRowFragment | null>(null);
   /** The row on the "what is the other side" sheet. */
@@ -177,7 +179,17 @@ export function Transactions() {
   const filterBar = (
     <View style={styles.filters}>
       {accounts.data?.accounts.length ? (
-        <Button label={t('ledger.entry.add')} onPress={() => setEntry('new')} />
+        <View style={styles.add}>
+          <Button
+            label={t('ledger.entry.add')}
+            onPress={() => setEntry('new')}
+          />
+          <Button
+            variant="outline"
+            label={t('ingestion.upload.title')}
+            onPress={() => router.push('/import')}
+          />
+        </View>
       ) : null}
       <DraftCard
         accountName={accountName}
@@ -455,6 +467,7 @@ export function Transactions() {
 }
 
 const styles = StyleSheet.create({
+  add: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   pad: { padding: 16 },
   gap: { gap: 10 },
   content: { padding: 16, paddingTop: 8 },

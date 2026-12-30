@@ -45,5 +45,16 @@
     "nextDay": "Next day",
     "previousMonth": "Previous month",
     "nextMonth": "Next month"
+  },
+  "reminders": {
+    "title": "Bill reminders",
+    "hint": "This phone reminds you at 9:00, and again when a bill is 3 days late. It shows the bill's name, never the amount.",
+    "sync": "It learns about new bills and payments when you open the app.",
+    "off": "Off",
+    "before": "{days, plural, =0 {On the day} =1 {1 day before} other {# days before}}",
+    "denied": "Notifications are off for this app. You can turn them on in the phone's settings.",
+    "openSettings": "Open settings",
+    "due": "{days, plural, =0 {Due today} =1 {Due tomorrow} other {Due in # days}}",
+    "late": "{days, plural, =1 {1 day late.} other {# days late.}} If it was paid, import the latest statement or mark it as paid."
   }
 }

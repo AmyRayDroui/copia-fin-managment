@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '../../../testing/render';
-import type { ImportJob } from '../lib/jobs';
+import type { ImportJob } from '@hl/ingestion/client';
 import { ErrorReport } from './error-report';
 
 const job = (over: Partial<ImportJob> = {}): ImportJob => ({

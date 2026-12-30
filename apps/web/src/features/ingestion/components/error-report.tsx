@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { omittedErrors, type ImportJob } from '../lib/jobs';
+import { omittedErrors, type ImportJob } from '@hl/ingestion/client';
 
 /** The rows that could not be imported: row number in the file and why, in the user's language. */
 export function ErrorReport({ job }: { job: ImportJob }) {

@@ -5,6 +5,7 @@ import {
   loadRestart,
   saveRestart,
   saveLocale,
+  saveReminderDays,
   saveScheme,
   type KeyValueStore,
 } from './prefs';
@@ -25,6 +26,7 @@ describe('prefs', () => {
     expect(await loadPrefs(memory())).toEqual({
       locale: undefined,
       scheme: 'system',
+      reminderDays: null,
     });
   });
 
@@ -32,13 +34,26 @@ describe('prefs', () => {
     const store = memory();
     await saveLocale(store, 'he');
     await saveScheme(store, 'dark');
-    expect(await loadPrefs(store)).toEqual({ locale: 'he', scheme: 'dark' });
+    await saveReminderDays(store, 3);
+    expect(await loadPrefs(store)).toEqual({
+      locale: 'he',
+      scheme: 'dark',
+      reminderDays: 3,
+    });
+    await saveReminderDays(store, null);
+    expect((await loadPrefs(store)).reminderDays).toBeNull();
   });
 
   it('ignores garbage', async () => {
     expect(
-      await loadPrefs(memory({ [LOCALE_KEY]: 'fr', 'hl-scheme': 'neon' })),
-    ).toEqual({ locale: undefined, scheme: 'system' });
+      await loadPrefs(
+        memory({
+          [LOCALE_KEY]: 'fr',
+          'hl-scheme': 'neon',
+          'hl-bill-reminders': '2',
+        }),
+      ),
+    ).toEqual({ locale: undefined, scheme: 'system', reminderDays: null });
   });
 
   it('remembers and clears the restart direction', async () => {

@@ -1,6 +1,9 @@
-import type { ImportProgressSubscription } from '@hl/ingestion/client';
-
-export type ImportEvent = ImportProgressSubscription['importProgress'];
+import {
+  applyImportProgress,
+  isFinished,
+  type ImportEvent,
+  type JobCache,
+} from '@hl/ingestion/client';
 
 /** The slice of `ApolloClient` the handlers use (so tests can pass a fake). */
 export interface LiveClient {
@@ -11,13 +14,7 @@ export interface LiveClient {
     updateCache?: (cache: { evict(o: { fieldName: string }): unknown }) => void;
     include: string[];
   }): unknown;
-  cache: {
-    identify(o: { __typename: string; id: string }): string | undefined;
-    modify(o: {
-      id?: string;
-      fields: Record<string, (value: unknown) => unknown>;
-    }): boolean;
-  };
+  cache: JobCache;
 }
 
 // Operation names (queries the UI runs) and the root fields they cache.
@@ -106,48 +103,13 @@ export function onReconnect(client: LiveClient) {
   void client.refetchQueries({ include: onScreen(client, ['ImportJobs']) });
 }
 
-const STATUS: Record<string, string> = {
-  started: 'processing',
-  progress: 'processing',
-  completed: 'completed',
-  failed: 'failed',
-};
-
-export const isFinished = (event: string) =>
-  event === 'completed' || event === 'failed';
-
-/**
- * Keeps the cached ImportJob in step with the progress event (the import page reads it). A job the
- * cache doesn't know yet, and any final event (the error report only comes with the job), refetch
- * the list. `notify` is called once per finished import, with success or failure.
- */
+/** The import page follows along; `notify` is called once per finished import. */
 export function onImportProgress(
   client: LiveClient,
   event: ImportEvent,
   notify: (n: { kind: 'success' | 'error'; event: ImportEvent }) => void,
 ) {
-  const status = STATUS[event.event];
-  if (!status) return;
-  const id = client.cache.identify({
-    __typename: 'ImportJob',
-    id: event.importJobId,
-  });
-  const keep =
-    <T>(next: T | null | undefined) =>
-    (old: unknown) =>
-      next ?? old;
-  const known = client.cache.modify({
-    ...(id ? { id } : {}),
-    fields: {
-      status: () => status,
-      total: keep(event.total),
-      inserted: keep(event.inserted),
-      duplicates: keep(event.duplicates),
-      failed: keep(event.failed),
-      error: keep(event.error),
-    },
-  });
-  if (!known || isFinished(event.event))
+  if (applyImportProgress(client.cache, event))
     void client.refetchQueries({ include: onScreen(client, ['ImportJobs']) });
   if (isFinished(event.event))
     notify({

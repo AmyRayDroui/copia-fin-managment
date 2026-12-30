@@ -1,3 +1,9 @@
+import {
+  applyImportProgress,
+  type ImportEvent,
+  type JobCache,
+} from '@hl/ingestion/client';
+
 /** The slice of `ApolloClient` the handlers use (so tests can pass a fake). */
 export interface LiveClient {
   getObservableQueries(
@@ -7,6 +13,7 @@ export interface LiveClient {
     updateCache?: (cache: { evict(o: { fieldName: string }): unknown }) => void;
     include: string[];
   }): unknown;
+  cache: JobCache;
 }
 
 // Operation names (queries the screens run) and the root fields they cache.
@@ -30,7 +37,12 @@ const NET_WORTH = {
 };
 const EVERYTHING = {
   fields: [
-    ...new Set([...TRANSACTIONS.fields, ...BILLS.fields, ...NET_WORTH.fields]),
+    ...new Set([
+      ...TRANSACTIONS.fields,
+      ...BILLS.fields,
+      ...NET_WORTH.fields,
+      'importJobs',
+    ]),
   ],
 };
 const OPERATIONS: Record<string, string> = {
@@ -48,6 +60,7 @@ const OPERATIONS: Record<string, string> = {
   holdings: 'Holdings',
   netWorth: 'NetWorth',
   goals: 'Goals',
+  importJobs: 'ImportJobs',
 };
 
 /** Names of the queries currently mounted (asking Apollo to refetch an unmounted one only warns). */
@@ -81,6 +94,14 @@ export const onNetWorthChanged = (client: LiveClient) =>
 
 /** Bills or their payments changed (the worker says so after every ledger change, too). */
 export const onBillsChanged = (client: LiveClient) => refresh(client, BILLS);
+
+/** The import screen follows along; the rows themselves come with a transactions event. */
+export function onImportProgress(client: LiveClient, event: ImportEvent) {
+  if (applyImportProgress(client.cache, event))
+    void client.refetchQueries({
+      include: ['ImportJobs'].filter((n) => activeNames(client).has(n)),
+    });
+}
 
 /**
  * After the socket was down (a drop, or the whole time the app was in the background) whatever was

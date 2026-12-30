@@ -40,6 +40,9 @@ const config: ExpoConfig = {
     'expo-secure-store',
     ['expo-localization', { supportedLocales: ['en', 'he'] }],
     'expo-font',
+    // Reminders are scheduled on the phone itself. Without this the iOS app would ask for the push
+    // entitlement, which needs a paid Apple developer account.
+    ['expo-notifications', { enableRemoteNotifications: false }],
   ],
   experiments: { typedRoutes: true },
 };

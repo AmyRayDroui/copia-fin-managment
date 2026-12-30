@@ -1,9 +1,4 @@
-import { MAX_UPLOAD_BYTES, UPLOAD_EXTENSIONS } from '@hl/ingestion';
-import {
-  authorization,
-  DEFAULT_API_URL,
-  type GetToken,
-} from '../../../lib/apollo/client';
+import { MAX_UPLOAD_BYTES, UPLOAD_EXTENSIONS } from '../shared/index.js';
 
 /** A failed upload, carrying the API's error code (`ingestion.errors.<code>` in the catalogs). */
 export class UploadError extends Error {
@@ -26,8 +21,11 @@ export function precheckFile(file: {
   return undefined;
 }
 
+/** A browser's `File`, or the phone's (expo-file-system), which can be sent the same way. */
+export type StatementFile = Blob & { readonly name: string };
+
 export interface UploadInput {
-  file: File;
+  file: StatementFile;
   accountId: string;
   /** Parser id; empty / omitted = detect from the file. */
   source?: string;
@@ -36,15 +34,16 @@ export interface UploadInput {
 export type UploadFn = (input: UploadInput) => Promise<{ id: string }>;
 
 export interface UploadOptions {
-  apiUrl?: string | undefined;
-  getToken: GetToken;
+  apiUrl: string;
+  /** The session token (`null` when signed out). */
+  getToken: () => Promise<string | null>;
   fetchImpl?: typeof fetch;
 }
 
-/** `POST /imports` (multipart) with the Clerk bearer token. Resolves `{ id }`, rejects `UploadError`. */
+/** `POST /imports` (multipart) with the session token. Resolves `{ id }`, rejects `UploadError`. */
 export async function uploadImport(
   { file, accountId, source }: UploadInput,
-  { apiUrl = DEFAULT_API_URL, getToken, fetchImpl = fetch }: UploadOptions,
+  { apiUrl, getToken, fetchImpl = fetch }: UploadOptions,
 ): Promise<{ id: string }> {
   const early = precheckFile(file);
   if (early) throw new UploadError(early);
@@ -54,9 +53,10 @@ export async function uploadImport(
   if (source) body.set('source', source);
   let response: Response;
   try {
+    const token = await getToken();
     response = await fetchImpl(`${apiUrl.replace(/\/+$/, '')}/imports`, {
       method: 'POST',
-      headers: await authorization(getToken),
+      headers: token ? { authorization: `Bearer ${token}` } : {},
       body,
     });
   } catch {

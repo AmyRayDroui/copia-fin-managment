@@ -1,9 +1,11 @@
 import type { ApolloClient } from '@apollo/client';
 import { BillsChangedDocument } from '@hl/bills/client';
+import { ImportProgressDocument } from '@hl/ingestion/client';
 import { SummaryChangedDocument } from '@hl/insights/client';
 import { TransactionsChangedDocument } from '@hl/ledger/client';
 import {
   onBillsChanged,
+  onImportProgress,
   onSummaryChanged,
   onTransactionsChanged,
 } from './handlers';
@@ -23,6 +25,10 @@ export function startSubscriptions(client: ApolloClient): () => void {
     client
       .subscribe({ query: BillsChangedDocument })
       .subscribe({ next: () => onBillsChanged(client), error: noop }),
+    client.subscribe({ query: ImportProgressDocument }).subscribe({
+      next: ({ data }) => data && onImportProgress(client, data.importProgress),
+      error: noop,
+    }),
   ];
   return () => subscriptions.forEach((s) => s.unsubscribe());
 }
