@@ -85,6 +85,19 @@ function firstRegexHit(regexes: RegExp[], text: string): number {
   return -1;
 }
 
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+
+/** Does `needle` occur in `text` as a whole word (or, for a stem, at the start of a word)? */
+function containsWord(text: string, needle: string, stem: boolean): boolean {
+  for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + 1))
+    if (
+      !WORD_CHAR.test(text.charAt(i - 1)) &&
+      (stem || !WORD_CHAR.test(text.charAt(i + needle.length)))
+    )
+      return true;
+  return false;
+}
+
 /**
  * The categoryId of the first matching rule in priority order (lower `priority` first, ties by
  * `id`), or null when nothing matches. An invalid, risky or too-slow regex never matches.
@@ -101,7 +114,10 @@ export function categorize(
   const containsAt = ordered.findIndex((r) => {
     if (r.match !== 'contains') return false;
     const needle = norm(r.pattern).trim();
-    return needle !== '' && description.includes(needle);
+    if (needle === '') return false;
+    return r.whole
+      ? containsWord(description, needle, r.whole === 'stem')
+      : description.includes(needle);
   });
   // Only regex rules that outrank the first `contains` hit can change the answer.
   const candidates: { re: RegExp; at: number }[] = [];

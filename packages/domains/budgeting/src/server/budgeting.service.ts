@@ -2,7 +2,7 @@ import { LedgerService } from '@hl/ledger/server';
 import { MoneyScalar } from '@hl/money/server';
 import { round2 } from '@hl/money';
 import type { TenantContext } from '@hl/tenancy';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 import { inKindDirection, isMonth, monthRange } from '../shared/index.js';
 import { BudgetingRepository } from './budgeting.repository.js';
@@ -22,11 +22,18 @@ export interface BudgetLine {
 }
 
 @Injectable()
-export class BudgetingService {
+export class BudgetingService implements OnModuleInit {
   constructor(
     @Inject(BudgetingRepository) private readonly repo: BudgetingRepository,
     @Inject(LedgerService) private readonly ledger: LedgerService,
   ) {}
+
+  onModuleInit() {
+    this.ledger.registerCleanup({
+      categoryDeleted: (tenant, categoryId) =>
+        this.repo.deleteByCategory(tenant.householdId, categoryId),
+    });
+  }
 
   /** Upsert: one budget per (household, category, month). */
   async setBudget(
@@ -67,7 +74,7 @@ export class BudgetingService {
     const total = new Map(totals.map((t) => [t.categoryId, t.total]));
     return budgets.flatMap((b) => {
       const k = kind.get(b.categoryId);
-      if (!k) return []; // category deleted since: the budget is orphaned
+      if (!k) return []; // orphaned before category deletion cleaned up budgets
       const actual = inKindDirection(k, total.get(b.categoryId) ?? 0);
       return [{ ...b, actual, remaining: round2(b.planned - actual) }];
     });

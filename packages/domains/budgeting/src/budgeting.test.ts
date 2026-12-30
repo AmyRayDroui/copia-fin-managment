@@ -35,6 +35,11 @@ class MemoryRepo extends BudgetingRepository {
     else this.rows.push({ householdId: hh, categoryId, month, planned });
     return { categoryId, month, planned };
   }
+  async deleteByCategory(hh: string, categoryId: string) {
+    this.rows = this.rows.filter(
+      (r) => r.householdId !== hh || r.categoryId !== categoryId,
+    );
+  }
   async list(hh: string, month: string) {
     return this.rows
       .filter((r) => r.householdId === hh && r.month === month)
@@ -115,6 +120,22 @@ describe('month helpers', () => {
 });
 
 describe('BudgetingService', () => {
+  it('drops the budgets of a deleted category, in that household only', async () => {
+    const { service, repo, ledger } = setup();
+    const registerCleanup = vi.fn();
+    Object.assign(ledger, { registerCleanup });
+    service.onModuleInit();
+    for (const t of [A, B])
+      for (const categoryId of ['food', 'pay'])
+        await repo.upsert(t.householdId, categoryId, '2026-03', 1);
+    await registerCleanup.mock.calls[0]![0].categoryDeleted(A, 'food');
+    expect(repo.rows.map((r) => [r.householdId, r.categoryId])).toEqual([
+      ['hh-a', 'pay'],
+      ['hh-b', 'food'],
+      ['hh-b', 'pay'],
+    ]);
+  });
+
   it('upserts one budget per category and month, and returns the line', async () => {
     const { service, repo, ledger } = setup();
     const first = await service.setBudget(A, {

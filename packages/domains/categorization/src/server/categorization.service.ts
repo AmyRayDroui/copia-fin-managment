@@ -1,10 +1,11 @@
 import { LedgerService } from '@hl/ledger/server';
 import type { TenantContext } from '@hl/tenancy';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 import {
   MAX_PATTERN_LENGTH,
   ruleMatches,
+  type RuleLike,
   type RuleMatch,
 } from '../shared/index.js';
 import {
@@ -12,7 +13,7 @@ import {
   type RuleData,
   type RuleView,
 } from './categorization.repository.js';
-import { DEFAULT_PRIORITY, DEFAULT_RULES } from './default-rules.js';
+import { defaultRules } from './default-rules.js';
 import { categorize, compilePattern } from './rule-engine.js';
 
 const fail = (code: string) => new GraphQLError(code, { extensions: { code } });
@@ -25,12 +26,19 @@ export interface RuleInput {
 }
 
 @Injectable()
-export class CategorizationService {
+export class CategorizationService implements OnModuleInit {
   constructor(
     @Inject(CategorizationRepository)
     private readonly repo: CategorizationRepository,
     @Inject(LedgerService) private readonly ledger: LedgerService,
   ) {}
+
+  onModuleInit() {
+    this.ledger.registerCleanup({
+      categoryDeleted: (tenant, categoryId) =>
+        this.repo.deleteByCategory(tenant.householdId, categoryId),
+    });
+  }
 
   list(tenant: TenantContext): Promise<RuleView[]> {
     return this.repo.list(tenant.householdId);
@@ -41,39 +49,35 @@ export class CategorizationService {
    * no longer exists (so one stale rule cannot fail a whole import), followed by the built-in
    * keyword rules for the system categories.
    */
-  async activeRules(tenant: TenantContext): Promise<RuleView[]> {
+  async activeRules(tenant: TenantContext): Promise<RuleLike[]> {
     const [rules, categories] = await Promise.all([
       this.list(tenant),
       this.ledger.categories(tenant),
     ]);
     const ids = new Set(categories.map((c) => c.id));
-    const bySystemKey = new Map(
-      categories.flatMap((c) => (c.systemKey ? [[c.systemKey, c.id]] : [])),
-    );
-    const defaults = Object.entries(DEFAULT_RULES).flatMap(([key, words]) => {
-      const categoryId = bySystemKey.get(key);
-      return categoryId
-        ? words.map((pattern, i) => ({
-            id: `default:${key}:${i}`,
-            match: 'contains' as const,
-            pattern,
-            categoryId,
-            priority: DEFAULT_PRIORITY,
-          }))
-        : [];
-    });
-    return [...rules.filter((r) => ids.has(r.categoryId)), ...defaults];
+    return [
+      ...rules.filter((r) => ids.has(r.categoryId)),
+      ...defaultRules(categories),
+    ];
   }
 
-  /** Applies the rules to the household's uncategorized rows; returns how many changed. */
+  /**
+   * Applies the rules to the household's uncategorized rows; returns how many changed. A row that
+   * gets a category while this runs keeps it.
+   */
   async applyRules(tenant: TenantContext): Promise<number> {
     const rules = await this.activeRules(tenant);
     const byCategory = new Map<string, string[]>();
     let after: string | null = null;
     do {
-      const page = await this.ledger.transactions(tenant, {}, after, 200);
+      const page = await this.ledger.transactions(
+        tenant,
+        { uncategorized: true },
+        after,
+        200,
+      );
       for (const { node } of page.edges) {
-        const c = node.categoryId === null ? categorize(node, rules) : null;
+        const c = categorize(node, rules);
         if (c) byCategory.set(c, [...(byCategory.get(c) ?? []), node.id]);
       }
       after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
@@ -85,6 +89,7 @@ export class CategorizationService {
           tenant,
           ids.slice(i, i + 1000),
           categoryId,
+          { onlyUncategorized: true },
         );
     return n;
   }

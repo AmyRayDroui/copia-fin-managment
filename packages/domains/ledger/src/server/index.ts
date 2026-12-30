@@ -10,6 +10,7 @@ export {
 export {
   LedgerService,
   type CategoryInput,
+  type LedgerCleanup,
   type TransactionConnection,
 } from './ledger.service.js';
 export { toMoney } from './money.js';

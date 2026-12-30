@@ -99,6 +99,13 @@ describe('demo backend: settings state', () => {
     expect(call(b, 'Accounts')['accounts']).toHaveLength(3);
     call(b, 'UpdateAccount', { id: created.id, input: { name: 'Wallet' } });
     expect(call(b, 'Accounts')['accounts'].at(-1).name).toBe('Wallet');
+    const input = { name: 'Dollars', type: 'bank', currency: 'USD' };
+    expect(() => call(b, 'CreateAccount', { input })).toThrow(
+      'CURRENCY_MISMATCH',
+    );
+    expect(() => call(b, 'UpdateAccount', { id: created.id, input })).toThrow(
+      'CURRENCY_MISMATCH',
+    );
     expect(call(b, 'DeleteAccount', { id: created.id })['deleteAccount']).toBe(
       true,
     );
@@ -117,9 +124,22 @@ describe('demo backend: settings state', () => {
     expect(
       call(b, 'Categories')['categories'].find((x: Any) => x.id === c.id).name,
     ).toBe('Pet care');
+    const [row] = call(b, 'Transactions', { first: 1 })['transactions'].edges;
+    call(b, 'UpdateTransaction', {
+      id: row.node.id,
+      input: { categoryId: c.id },
+    });
+    call(b, 'CreateRule', {
+      input: { match: 'contains', pattern: 'vet', categoryId: c.id },
+    });
     expect(call(b, 'DeleteCategory', { id: c.id })['deleteCategory']).toBe(
       true,
     );
+    expect(call(b, 'Rules')['rules']).toHaveLength(1);
+    expect(
+      call(b, 'Transactions', { first: 1 })['transactions'].edges[0].node
+        .categoryId,
+    ).toBeNull();
     expect(() => call(b, 'DeleteCategory', { id: 'demo-cat-housing' })).toThrow(
       'CATEGORY_SYSTEM_LOCKED',
     );

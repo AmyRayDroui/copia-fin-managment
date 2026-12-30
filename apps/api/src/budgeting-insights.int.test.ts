@@ -2,6 +2,10 @@
 import 'reflect-metadata';
 import { AccountsModule, AccountsService } from '@hl/accounts/server';
 import { BudgetingModule, BudgetingService } from '@hl/budgeting/server';
+import {
+  CategorizationModule,
+  CategorizationService,
+} from '@hl/categorization/server';
 import { createPrismaClient, type PrismaClient } from '@hl/db';
 import { InsightsModule, InsightsService } from '@hl/insights/server';
 import { LedgerModule, LedgerService } from '@hl/ledger/server';
@@ -43,7 +47,9 @@ describe('budgeting + insights math (real Postgres)', () => {
   let ledger: LedgerService;
   let budgeting: BudgetingService;
   let insights: InsightsService;
+  let rules: CategorizationService;
   let closeApp: () => Promise<void>;
+  let accounts: AccountsService;
 
   /** Independent ground truth: plain SQL over the table, never the ledger aggregate. */
   const sqlMonth = async (householdId: string, month: string) => {
@@ -84,6 +90,7 @@ describe('budgeting + insights math (real Postgres)', () => {
           accountsM,
           ledgerM,
           BudgetingModule.registerAsync({ imports: [ledgerM], ...opts }),
+          CategorizationModule.registerAsync({ imports: [ledgerM], ...opts }),
           InsightsModule.register({ imports: [ledgerM] }),
         ],
       },
@@ -93,7 +100,8 @@ describe('budgeting + insights math (real Postgres)', () => {
     ledger = app.get(LedgerService);
     budgeting = app.get(BudgetingService);
     insights = app.get(InsightsService);
-    const accounts = app.get(AccountsService);
+    rules = app.get(CategorizationService);
+    accounts = app.get(AccountsService);
 
     // Household A: the deterministic generated year.
     const catsA = new Map(
@@ -153,6 +161,67 @@ describe('budgeting + insights math (real Postgres)', () => {
     await closeApp?.();
     await db?.$disconnect();
     await pg?.stop();
+  });
+
+  it('uncategorized money in and out are not netted against each other', async () => {
+    const C = { householdId: 'hh-uncategorized' };
+    const { id: accountId } = await accounts.create(C, {
+      name: 'Main',
+      type: 'bank',
+      currency: 'ILS',
+    });
+    await ledger.insertMany(
+      C,
+      [1000, -400].map((amount) => ({
+        accountId,
+        date: '2026-04-05',
+        amount,
+        currency: 'ILS',
+        description: 'x',
+        dedupeKey: String(amount),
+      })),
+    );
+    expect(await insights.monthSummary(C, '2026-04')).toMatchObject({
+      income: 1000,
+      expense: 400,
+      net: 600,
+    });
+  });
+
+  it('deleting a category deletes its budgets and rules with it, or nothing at all', async () => {
+    const D = { householdId: 'hh-delete-category' };
+    const { id: categoryId } = await ledger.createCategory(D, {
+      name: 'Pets',
+      kind: 'expense',
+      color: '#aabbcc',
+    });
+    const mine = { householdId: D.householdId, categoryId };
+    for (const month of ['2026-04', '2026-05'])
+      await budgeting.setBudget(D, { categoryId, month, planned: 100 });
+    await rules.create(D, {
+      match: 'contains',
+      pattern: 'vet',
+      categoryId,
+      priority: 1,
+    });
+    const left = async () => [
+      await db.category.count({ where: { id: categoryId } }),
+      await db.budget.count({ where: mine }),
+      await db.rule.count({ where: mine }),
+    ];
+    let broken = true;
+    ledger.registerCleanup({
+      categoryDeleted: async () => {
+        if (broken) throw new Error('injected failure after the other hooks');
+      },
+    });
+    await expect(ledger.deleteCategory(D, categoryId)).rejects.toThrow(
+      'injected',
+    );
+    expect(await left()).toEqual([1, 2, 1]);
+    broken = false;
+    await ledger.deleteCategory(D, categoryId);
+    expect(await left()).toEqual([0, 0, 0]);
   });
 
   it('month boundaries: first and last day belong to their month only', async () => {

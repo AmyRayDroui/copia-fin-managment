@@ -67,6 +67,23 @@ describe('accounts (real Postgres via testcontainers)', () => {
     expect(await service.delete(A, a.id)).toBe(true);
   });
 
+  it('refuses a second currency next to existing accounts', async () => {
+    const usd = { ...input, currency: 'USD' };
+    await expect(service.create(A, usd)).rejects.toMatchObject({
+      extensions: { code: 'CURRENCY_MISMATCH' },
+    });
+    // Data from before this rule stays editable, and can only move to the household's currency.
+    const old = await db.account.create({
+      data: { ...usd, type: 'bank', householdId: A.householdId },
+    });
+    expect((await service.update(A, old.id, usd)).currency).toBe('USD');
+    expect((await service.update(A, old.id, input)).currency).toBe('ILS');
+    await expect(service.update(A, old.id, usd)).rejects.toMatchObject({
+      extensions: { code: 'CURRENCY_MISMATCH' },
+    });
+    await service.delete(A, old.id);
+  });
+
   it('refuses to delete an account that still has transactions', async () => {
     const a = await service.create(A, input);
     await db.transaction.create({

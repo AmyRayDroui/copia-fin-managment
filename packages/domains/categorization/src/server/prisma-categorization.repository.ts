@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@hl/db';
+import { clientFor, type PrismaClient } from '@hl/db';
 import type { OnModuleDestroy } from '@nestjs/common';
 import {
   CategorizationRepository,
@@ -56,5 +56,14 @@ export class PrismaCategorizationRepository
       where: { id, householdId },
     });
     return count > 0;
+  }
+
+  async deleteByCategory(
+    householdId: string,
+    categoryId: string,
+  ): Promise<void> {
+    await clientFor(this.db).rule.deleteMany({
+      where: { householdId, categoryId },
+    });
   }
 }

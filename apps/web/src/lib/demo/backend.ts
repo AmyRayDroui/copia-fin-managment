@@ -179,6 +179,14 @@ export function createDemoBackend({
     return true;
   };
 
+  const checkCurrency = (currency: unknown) => {
+    const household = accounts[0]?.['currency'];
+    if (household && (currency ?? household) !== household)
+      throw Object.assign(new Error('CURRENCY_MISMATCH'), {
+        code: 'CURRENCY_MISMATCH',
+      });
+  };
+
   const touched = () => {
     emit('TransactionsChanged', {
       __typename: 'TransactionsChanged',
@@ -348,10 +356,12 @@ export function createDemoBackend({
         return { accounts: typed('Account', accounts) };
       case 'CreateAccount': {
         const a = { id: nextId('acc'), importSource: null, ...input(v) };
+        checkCurrency(input(v)['currency']);
         accounts.push(a);
         return { createAccount: tx('Account', a) };
       }
       case 'UpdateAccount': {
+        checkCurrency(input(v)['currency']);
         const a = Object.assign(find(accounts, v['id']), input(v));
         return { updateAccount: tx('Account', a) };
       }
@@ -386,6 +396,11 @@ export function createDemoBackend({
           throw Object.assign(new Error('CATEGORY_SYSTEM_LOCKED'), {
             code: 'CATEGORY_SYSTEM_LOCKED',
           });
+        for (const t of transactions)
+          if (t['categoryId'] === v['id']) t['categoryId'] = null;
+        for (const r of rules.filter((x) => x['categoryId'] === v['id']))
+          drop(rules, r.id);
+        touched();
         return { deleteCategory: drop(categories, v['id']) };
       }
       case 'Rules':

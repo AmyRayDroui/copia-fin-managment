@@ -28,6 +28,8 @@ export interface TransactionFilter {
   accountId?: string;
   categoryId?: string;
   text?: string;
+  /** Only rows without a category (internal: not part of the GraphQL filter). */
+  uncategorized?: boolean;
 }
 /** Keyset cursor: transactions are ordered by (date desc, id desc). */
 export interface PageCursor {
@@ -59,6 +61,8 @@ export interface CategoryData {
 
 /** Persistence boundary of ledger. Every method is scoped by householdId (first argument). */
 export abstract class LedgerRepository {
+  /** Runs `fn` in one database transaction; other domains' repositories join it through `clientFor`. */
+  abstract transaction<T>(fn: () => Promise<T>): Promise<T>;
   /** Idempotent and race-safe: creates the missing system categories. */
   abstract ensureSystemCategories(
     householdId: string,
@@ -95,11 +99,15 @@ export abstract class LedgerRepository {
     id: string,
     patch: TransactionPatch,
   ): Promise<TransactionView | null>;
-  /** Number of rows updated (ids outside the household are ignored). */
+  /**
+   * Number of rows updated (ids outside the household are ignored). With `onlyUncategorized`, rows
+   * that have a category by the time of the write keep it.
+   */
   abstract setCategory(
     householdId: string,
     ids: string[],
     categoryId: string | null,
+    onlyUncategorized?: boolean,
   ): Promise<number>;
   /** INSERT ... ON CONFLICT (accountId, dedupeKey) DO NOTHING; returns the inserted count. */
   abstract insertMany(

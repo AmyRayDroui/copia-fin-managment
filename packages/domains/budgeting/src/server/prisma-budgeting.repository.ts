@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@hl/db';
+import { clientFor, type PrismaClient } from '@hl/db';
 import { toMoney } from '@hl/ledger/server';
 import type { OnModuleDestroy } from '@nestjs/common';
 import {
@@ -51,5 +51,14 @@ export class PrismaBudgetingRepository
       select,
     });
     return rows.map(toView);
+  }
+
+  async deleteByCategory(
+    householdId: string,
+    categoryId: string,
+  ): Promise<void> {
+    await clientFor(this.db).budget.deleteMany({
+      where: { householdId, categoryId },
+    });
   }
 }

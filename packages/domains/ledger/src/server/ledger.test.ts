@@ -33,6 +33,7 @@ class MemoryRepo extends LedgerRepository {
   cats: Cat[] = [];
   txs: Tx[] = [];
   private n = 0;
+  transaction = <T>(fn: () => Promise<T>) => fn();
   async ensureSystemCategories(
     hh: string,
     defs: readonly {
@@ -100,6 +101,7 @@ class MemoryRepo extends LedgerRepository {
           t.householdId === hh &&
           (!f.accountId || t.accountId === f.accountId) &&
           (!f.categoryId || t.categoryId === f.categoryId) &&
+          (!f.uncategorized || t.categoryId === null) &&
           (!f.from || t.date >= f.from) &&
           (!f.to || t.date <= f.to) &&
           (!text || t.description.toLowerCase().includes(text)) &&
@@ -116,9 +118,17 @@ class MemoryRepo extends LedgerRepository {
     const t = this.txs.find((x) => x.householdId === hh && x.id === id);
     return t ? Object.assign(t, p) : null;
   }
-  async setCategory(hh: string, ids: string[], categoryId: string | null) {
+  async setCategory(
+    hh: string,
+    ids: string[],
+    categoryId: string | null,
+    onlyUncategorized = false,
+  ) {
     const hit = this.txs.filter(
-      (t) => t.householdId === hh && ids.includes(t.id),
+      (t) =>
+        t.householdId === hh &&
+        ids.includes(t.id) &&
+        (!onlyUncategorized || t.categoryId === null),
     );
     hit.forEach((t) => (t.categoryId = categoryId));
     return hit.length;
@@ -243,6 +253,22 @@ describe('categories', () => {
     await repo.insertMany('hh-a', [row(1, { categoryId: child.id })]);
     expect(await service.deleteCategory(A, child.id)).toBe(true);
     expect(repo.txs[0]!.categoryId).toBeNull();
+  });
+
+  it('deleting a category runs every cleanup hook first and tells clients', async () => {
+    const { service, repo, messaging } = setup();
+    const c = await service.createCategory(A, {
+      name: 'Pets',
+      kind: 'expense',
+      color: '#aabbcc',
+    });
+    const categoryDeleted = vi.fn(async () => {
+      expect(repo.cats).toContainEqual(expect.objectContaining({ id: c.id }));
+    });
+    service.registerCleanup({ categoryDeleted });
+    await service.deleteCategory(A, c.id);
+    expect(categoryDeleted).toHaveBeenCalledExactlyOnceWith(A, c.id);
+    expect(messaging.publish).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -384,6 +410,7 @@ describe('transactions query', () => {
     expect(await days({ accountId: 'acc-b' })).toEqual([]);
     repo.txs[0]!.categoryId = 'c1';
     expect(await days({ categoryId: 'c1' })).toHaveLength(1);
+    expect(await days({ uncategorized: true })).toHaveLength(4);
   });
 
   it.each([

@@ -36,7 +36,11 @@ function validate(data: Partial<AccountInput>): Partial<AccountData> {
   return out as Partial<AccountData>;
 }
 
-/** Every method takes the tenant from the auth context; ids from clients are only ever matched inside it. */
+/**
+ * Every method takes the tenant from the auth context; ids from clients are only ever matched inside it.
+ * A household has one currency, that of its oldest account: totals add amounts across accounts
+ * without converting (SPEC §14), so a second currency would make them wrong.
+ */
 @Injectable()
 export class AccountsService {
   constructor(
@@ -51,7 +55,11 @@ export class AccountsService {
     tenant: TenantContext,
     data: AccountInput,
   ): Promise<AccountView> {
-    return this.repo.create(tenant.householdId, validate(data) as AccountData);
+    const account = validate(data) as AccountData;
+    const [oldest] = await this.list(tenant);
+    if (oldest && oldest.currency !== account.currency)
+      throw fail('CURRENCY_MISMATCH');
+    return this.repo.create(tenant.householdId, account);
   }
 
   async update(
@@ -63,11 +71,16 @@ export class AccountsService {
     const patch: Partial<AccountInput> = { ...data };
     for (const k of ['name', 'type', 'currency'] as const)
       if (patch[k] == null) delete patch[k];
-    const updated = await this.repo.update(
-      tenant.householdId,
-      id,
-      validate(patch),
-    );
+    const valid = validate(patch);
+    if (valid.currency !== undefined) {
+      const accounts = await this.list(tenant);
+      const current = accounts.find((a) => a.id === id);
+      if (!current) throw fail('ACCOUNT_NOT_FOUND');
+      // Keeping its own currency is fine (accounts from before this rule can still be renamed).
+      if (![current.currency, accounts[0]!.currency].includes(valid.currency))
+        throw fail('CURRENCY_MISMATCH');
+    }
+    const updated = await this.repo.update(tenant.householdId, id, valid);
     if (!updated) throw fail('ACCOUNT_NOT_FOUND');
     return updated;
   }

@@ -12,4 +12,9 @@ export abstract class BudgetingRepository {
     planned: number,
   ): Promise<BudgetView>;
   abstract list(householdId: string, month: string): Promise<BudgetView[]>;
+  /** Every month's budget of one category. Joins the caller's transaction. */
+  abstract deleteByCategory(
+    householdId: string,
+    categoryId: string,
+  ): Promise<void>;
 }
