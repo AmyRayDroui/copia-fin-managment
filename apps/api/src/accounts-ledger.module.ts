@@ -1,4 +1,5 @@
 import { AccountsModule } from '@hl/accounts/server';
+import { BillsModule } from '@hl/bills/server';
 import { BudgetingModule } from '@hl/budgeting/server';
 import { InsightsModule } from '@hl/insights/server';
 import { CategorizationModule } from '@hl/categorization/server';
@@ -29,6 +30,12 @@ export const categorizationModule = CategorizationModule.registerAsync({
 });
 
 export const budgetingModule = BudgetingModule.registerAsync({
+  imports: [ledgerModule],
+  inject: [ConfigService],
+  useFactory: databaseUrl,
+});
+
+export const billsModule = BillsModule.registerAsync({
   imports: [ledgerModule],
   inject: [ConfigService],
   useFactory: databaseUrl,

@@ -14,11 +14,30 @@ const UNMARKED_MONTH = DEMO_MONTHS - 3;
 export const CHECKING = 'demo-acc-checking';
 export const CARD = 'demo-acc-card';
 
+/** On its own day every month, and only once that day has come. */
+const FIXED = [
+  {
+    key: 'housing',
+    typical: 5200,
+    spread: 0,
+    day: 1,
+    from: 'Demo Rentals',
+  },
+  { key: 'utilities', typical: 120, spread: 0, day: 5, from: 'Phone Demo' },
+  {
+    key: 'utilities',
+    typical: 730,
+    spread: 0.08,
+    day: 20,
+    from: 'Power Co Demo',
+  },
+] as const;
+
 interface Spending {
   key: string;
   budget: number;
   typical: number;
-  /** Most rows a month. */
+  /** Most rows a month; 0 = see FIXED. */
   rows: number;
   account: string;
   from: readonly string[];
@@ -28,10 +47,10 @@ const EXPENSE: readonly Spending[] = [
   {
     key: 'housing',
     budget: 5200,
-    typical: 5200,
-    rows: 1,
+    typical: 0,
+    rows: 0,
     account: CHECKING,
-    from: ['Demo Rentals'],
+    from: [],
   },
   {
     key: 'groceries',
@@ -76,10 +95,10 @@ const EXPENSE: readonly Spending[] = [
   {
     key: 'utilities',
     budget: 900,
-    typical: 850,
-    rows: 2,
+    typical: 0,
+    rows: 0,
     account: CHECKING,
-    from: ['Power Co Demo'],
+    from: [],
   },
   {
     key: 'shopping',
@@ -129,6 +148,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 export const monthOf = (now: Date) =>
   `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+export const dayOf = (now: Date) => `${monthOf(now)}-${pad(now.getDate())}`;
 
 /** Every field of a transaction, so a row only has to say what is special about it. */
 export const newTx = (
@@ -184,8 +204,20 @@ export function seedTransactions(now: Date): Tx[] {
           counterpartAccountId: CARD,
         }),
       });
+    for (const { key, typical, spread, day: d, from } of FIXED) {
+      const amount = round2(typical * (1 - spread + rand() * 2 * spread));
+      if (d <= lastDay)
+        add({
+          accountId: CHECKING,
+          date: day(d),
+          description: from,
+          amount: -amount,
+          categoryId: categoryId(key),
+        });
+    }
     const purchases: number[] = [];
     for (const { key, typical, rows, account, from } of EXPENSE) {
+      if (rows === 0) continue;
       let left = round2(typical * (0.7 + rand() * 0.6));
       const count = 1 + Math.floor(rand() * rows);
       for (let k = count; k > 0; k--) {

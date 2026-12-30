@@ -10,6 +10,7 @@ import { useErrorText } from '../../../lib/use-error-text';
 import { useApp } from '../../../providers/app';
 import { categoryLabel } from '../lib/labels';
 import { buildSlices, type Slice } from '../lib/slices';
+import { NextBills } from '../../bills/components/next-bills';
 import { CategoryChart } from './category-chart';
 import { KpiRow } from './kpis';
 import { MonthCarousel } from './month-carousel';
@@ -108,6 +109,7 @@ export function Dashboard() {
     >
       <MonthCarousel months={months} value={month} onChange={setMonth} />
       {body}
+      <NextBills />
     </ScrollView>
   );
 }

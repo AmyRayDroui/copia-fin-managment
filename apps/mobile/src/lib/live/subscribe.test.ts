@@ -29,7 +29,7 @@ function fakeServer() {
 }
 
 describe('startSubscriptions', () => {
-  it('opens both subscriptions, refetches on events and closes them on dispose', () => {
+  it('opens the subscriptions, refetches on events and closes them on dispose', () => {
     const server = fakeServer();
     const client = createApolloClient({
       getToken: async () => null,
@@ -47,10 +47,13 @@ describe('startSubscriptions', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
     server.publish('SummaryChanged', 'summaryChanged');
     expect(refetch).toHaveBeenCalledTimes(2);
+    server.publish('BillsChanged', 'billsChanged');
+    expect(refetch).toHaveBeenCalledTimes(3);
 
     stop();
     expect(server.open('TransactionsChanged')).toBe(0);
     expect(server.open('SummaryChanged')).toBe(0);
+    expect(server.open('BillsChanged')).toBe(0);
   });
 
   it('survives a subscription error (the socket retries by itself)', () => {

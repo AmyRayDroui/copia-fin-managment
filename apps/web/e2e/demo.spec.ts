@@ -23,7 +23,7 @@ const nav = (page: Page, l: Locale) =>
 const goTo = async (
   page: Page,
   l: Locale,
-  item: 'dashboard' | 'transactions' | 'import' | 'settings',
+  item: 'dashboard' | 'transactions' | 'bills' | 'import' | 'settings',
 ) => {
   await nav(page, l)
     .getByRole('link', { name: tr(l, `common.nav.${item}`) })
@@ -121,6 +121,12 @@ for (const locale of LOCALES) {
         page.getByRole('heading', {
           level: 1,
           name: tr(locale, 'ledger.transactions.title'),
+        }),
+      ).toBeVisible();
+      await goTo(page, locale, 'bills');
+      await expect(
+        page.getByRole('region', {
+          name: tr(locale, 'bills.page.upcoming'),
         }),
       ).toBeVisible();
       await goTo(page, locale, 'import');
@@ -377,7 +383,13 @@ for (const locale of LOCALES)
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    for (const path of ['/', '/transactions', '/import', '/settings']) {
+    for (const path of [
+      '/',
+      '/transactions',
+      '/bills',
+      '/import',
+      '/settings',
+    ]) {
       await open(page, locale, path);
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
       expect(

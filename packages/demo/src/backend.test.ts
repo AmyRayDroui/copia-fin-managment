@@ -205,6 +205,95 @@ describe('demo backend: totals and transfers', () => {
   });
 });
 
+describe('demo backend: bills', () => {
+  const RANGE = { from: '2026-10-17', to: '2027-02-14' };
+  const list = (b: ReturnType<typeof make>): Any[] =>
+    call(b, 'BillOccurrences', RANGE)['billOccurrences'];
+  const of = (b: ReturnType<typeof make>, name: string) =>
+    list(b).filter((o) => o.bill.name === name);
+
+  it('has paid, coming and overdue ones, matched with the rows', () => {
+    const b = make();
+    expect(of(b, 'Rent').map((o) => [o.dueDate, o.status])).toEqual([
+      ['2026-11-01', 'paid'],
+      ['2026-12-01', 'paid'],
+      ['2027-01-01', 'due'],
+      ['2027-02-01', 'due'],
+    ]);
+    expect(of(b, 'Electricity').map((o) => o.status)).toEqual([
+      'paid',
+      'paid',
+      'due',
+      'due',
+    ]);
+    expect(of(b, 'Water')[0]).toMatchObject({
+      dueDate: '2026-12-12',
+      status: 'due',
+    });
+    const paid = of(b, 'Rent')[0].transactionId;
+    expect(
+      page(b, { first: 999 }).transactions.edges.find(
+        (e) => e.node['id'] === paid,
+      )!.node['description'],
+    ).toBe('Demo Rentals');
+  });
+
+  it('pays by hand, refuses a row twice, skips, and undoes for good', () => {
+    const b = make();
+    const [water] = of(b, 'Water');
+    const [first, second] = call(b, 'BillCandidates', {
+      occurrenceId: water.id,
+    })['billCandidates'];
+    expect(Math.abs(first.amount + 185)).toBeLessThanOrEqual(
+      Math.abs(second.amount + 185),
+    );
+    const match = (occurrenceId: string, transactionId?: string) =>
+      call(b, 'MatchBill', { occurrenceId, transactionId })['matchBill'];
+    expect(match(water.id, first.id).status).toBe('paid');
+    const [, , rent] = of(b, 'Rent');
+    expect(() => match(rent.id, first.id)).toThrow(
+      'TRANSACTION_ALREADY_MATCHED',
+    );
+    expect(match(rent.id).status).toBe('paid');
+    const settle = (op: string, occurrenceId: string) =>
+      call(b, op, { occurrenceId });
+    expect(settle('SkipBill', water.id)['skipBill'].status).toBe('skipped');
+    const [november] = of(b, 'Rent');
+    settle('ReopenBill', november.id);
+    expect(of(b, 'Rent')[0].status).toBe('due'); // not matched again
+  });
+
+  it('suggests the phone, adds it, and matches its past charges', () => {
+    const b = make();
+    const suggestions = () => call(b, 'BillSuggestions')['billSuggestions'];
+    const [phone, ...rest] = suggestions();
+    expect(rest).toEqual([]);
+    expect(phone).toMatchObject({
+      name: 'Phone Demo',
+      startsOn: '2027-01-05',
+      everyMonths: 1,
+    });
+    call(b, 'DismissBillSuggestion', { id: phone.id });
+    expect(suggestions()).toEqual([]);
+    const { createBill } = call(b, 'CreateBill', {
+      input: { ...phone, startsOn: '2026-12-05', endsOn: null },
+    });
+    expect(of(b, 'Phone Demo')[0].status).toBe('paid');
+    call(b, 'UpdateBill', {
+      id: createBill.id,
+      input: { startsOn: '2026-12-10', dayOfMonth: 10 },
+    });
+    expect(of(b, 'Phone Demo').map((o) => o.dueDate)).toEqual([
+      '2026-12-05', // paid: it stays
+      '2027-01-10',
+      '2027-02-10',
+    ]);
+    call(b, 'DeleteBill', { id: createBill.id });
+    expect(of(b, 'Phone Demo')).toEqual([]);
+    expect(call(b, 'Bills')['bills']).toHaveLength(4);
+  });
+});
+
 describe('demo backend: transfer suggestions', () => {
   it('offers the card payment nobody marked; yes takes it out of the totals', () => {
     const b = make();

@@ -1,4 +1,5 @@
 import { AccountsModule } from '@hl/accounts/server';
+import { BillsWorkerModule } from '@hl/bills/server';
 import { CategorizationModule } from '@hl/categorization/server';
 import { IngestionWorkerModule } from '@hl/ingestion/server';
 import { LedgerModule } from '@hl/ledger/server';
@@ -23,6 +24,16 @@ const categorizationModule = CategorizationModule.registerAsync({
   imports: [ledgerModule],
   inject: [ConfigService],
   useFactory: databaseUrl,
+});
+
+export const billsWorkerModule = BillsWorkerModule.registerAsync({
+  imports: [ledgerModule],
+  inject: [ConfigService],
+  useFactory: (config: ConfigService<Env, true>) => ({
+    ...databaseUrl(config),
+    scheduleIntervalMs:
+      config.get('BILLS_INTERVAL_MINUTES', { infer: true }) * 60_000,
+  }),
 });
 
 export const ingestionWorkerModule = IngestionWorkerModule.registerAsync({

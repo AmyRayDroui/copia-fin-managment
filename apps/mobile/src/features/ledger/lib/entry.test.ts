@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { press, shiftDay, toInput, type Entry, type Key } from './entry';
+import { press, toInput, type Entry, type Key } from './entry';
 
 const type = (keys: string) =>
   [...keys].reduce(
@@ -45,12 +45,5 @@ describe('toInput', () => {
   it('needs an amount and an account', () => {
     expect(toInput({ ...entry, amount: '0.' }, 'x')).toBeUndefined();
     expect(toInput({ ...entry, accountId: '' }, 'x')).toBeUndefined();
-  });
-});
-
-describe('shiftDay', () => {
-  it('crosses months and leap days', () => {
-    expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01');
-    expect(shiftDay('2028-03-01', -1)).toBe('2028-02-29');
   });
 });

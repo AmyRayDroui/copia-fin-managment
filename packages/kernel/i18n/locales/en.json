@@ -20,6 +20,7 @@
     "label": "Pages",
     "dashboard": "Dashboard",
     "transactions": "Transactions",
+    "bills": "Bills",
     "import": "Import",
     "settings": "Settings"
   },

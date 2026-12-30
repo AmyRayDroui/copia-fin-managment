@@ -43,3 +43,17 @@ export interface CategoryTotal {
   total: Money;
   count: number;
 }
+
+/**
+ * For comparing descriptions: strips bidi marks (common in Hebrew bank exports), composes, unifies
+ * Hebrew quotes/maqaf and whitespace, and folds case (a no-op for Hebrew).
+ */
+export const normalizeText = (s: string): string =>
+  s
+    .replace(/[\u200e\u200f\u202a-\u202e]/g, '')
+    .normalize('NFC')
+    .replace(/[\u05f4\u201c\u201d]/g, '"') // gershayim / curly -> "
+    .replace(/[\u05f3\u2018\u2019]/g, "'") // geresh / curly -> '
+    .replace(/\u05be/g, '-') // maqaf -> hyphen
+    .replace(/\s+/g, ' ') // includes NBSP
+    .toLowerCase();

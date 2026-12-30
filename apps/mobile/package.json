@@ -18,6 +18,7 @@
     "@expo-google-fonts/nunito": "*",
     "@expo/vector-icons": "^15.0.2",
     "@hl/accounts": "workspace:*",
+    "@hl/bills": "workspace:*",
     "@hl/budgeting": "workspace:*",
     "@hl/categorization": "workspace:*",
     "@hl/demo": "workspace:*",

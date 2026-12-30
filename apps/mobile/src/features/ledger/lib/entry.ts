@@ -48,7 +48,3 @@ export function toInput(
     categoryId: e.categoryId,
   };
 }
-
-/** `YYYY-MM-DD` moved by whole days. */
-export const shiftDay = (day: string, days: number): string =>
-  new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);

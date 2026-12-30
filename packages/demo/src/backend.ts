@@ -1,3 +1,4 @@
+import { billOperations } from './bills.js';
 import { householdOperations } from './household.js';
 import { createUpload, importOperations } from './imports.js';
 import { ledgerOperations } from './ledger.js';
@@ -17,6 +18,7 @@ export const SUBSCRIPTION_FIELDS: Record<string, string> = {
   ImportProgress: 'importProgress',
   TransactionsChanged: 'transactionsChanged',
   SummaryChanged: 'summaryChanged',
+  BillsChanged: 'billsChanged',
 };
 
 export interface DemoBackendOptions {
@@ -35,6 +37,7 @@ export function createDemoBackend({
     ...ledgerOperations(state),
     ...suggestionOperations(state),
     ...summaryOperations(state),
+    ...billOperations(state),
     ...settingsOperations(state),
     ...householdOperations(state),
     ...importOperations(state),

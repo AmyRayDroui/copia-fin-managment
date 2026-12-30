@@ -1,9 +1,4 @@
-/** A money field's text -> a non-negative amount with at most 2 decimals, else undefined. */
-export function parseAmount(text: string): number | undefined {
-  const normalized = text.trim().replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return undefined;
-  return Number(normalized);
-}
+export { parseAmount } from '@hl/money';
 
 /** A priority field's text -> an integer in the server's accepted range, else undefined. */
 export function parsePriority(text: string): number | undefined {

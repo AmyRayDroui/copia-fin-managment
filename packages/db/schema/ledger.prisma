@@ -18,6 +18,7 @@ model Category {
   parent       Category?     @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
   children     Category[]    @relation("CategoryTree")
   transactions Transaction[]
+  bills        Bill[] // back-relation of bills
 
   // NULL systemKeys never collide, so user-created categories are unaffected.
   @@unique([householdId, systemKey])
@@ -59,6 +60,7 @@ model Transaction {
   account            Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
   counterpartAccount Account?  @relation("TransferCounterpart", fields: [counterpartAccountId], references: [id], onDelete: SetNull)
   category           Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  paysBill           BillOccurrence? // back-relation of bills
 
   @@unique([accountId, dedupeKey])
   // The two sides of a pair are in different accounts (NULLs never collide).

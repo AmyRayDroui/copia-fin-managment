@@ -10,6 +10,55 @@ type Account {
   type: String!
 }
 
+type Bill {
+  accountId: ID
+  categoryId: ID
+  dayOfMonth: Int!
+  endsOn: String
+  everyMonths: Int!
+  expectedAmount: Money!
+  id: ID!
+  isEstimate: Boolean!
+  matchPattern: String
+  name: String!
+  startsOn: String!
+}
+
+input BillInputObject {
+  accountId: ID
+  categoryId: ID
+  dayOfMonth: Int
+  endsOn: String
+  everyMonths: Int
+  expectedAmount: Money!
+  isEstimate: Boolean
+  matchPattern: String
+  name: String!
+  startsOn: String!
+}
+
+type BillOccurrence {
+  bill: Bill!
+  dueDate: String!
+  id: ID!
+  status: String!
+  transactionId: ID
+}
+
+type BillSuggestion {
+  accountId: ID!
+  categoryId: ID
+  count: Int!
+  dayOfMonth: Int!
+  everyMonths: Int!
+  expectedAmount: Money!
+  id: ID!
+  isEstimate: Boolean!
+  matchPattern: String!
+  name: String!
+  startsOn: String!
+}
+
 type BudgetLine {
   actual: Money!
   categoryId: ID!
@@ -145,24 +194,31 @@ type Mutation {
   applyRules: Int!
   bulkCategorize(categoryId: ID, ids: [ID!]!): Int!
   createAccount(input: CreateAccountInput!): Account!
+  createBill(input: BillInputObject!): Bill!
   createCategory(input: CreateCategoryInput!): Category!
   createRule(input: CreateRuleInput!): Rule!
   createTransaction(input: CreateTransactionInput!): Transaction!
   deleteAccount(id: ID!): Boolean!
+  deleteBill(id: ID!): Boolean!
   deleteCategory(id: ID!): Boolean!
   deleteRule(id: ID!): Boolean!
   deleteTransaction(id: ID!): Boolean!
+  dismissBillSuggestion(id: ID!): Boolean!
   dismissSuggestion(id: ID!): Boolean!
   inviteMember: Invite!
   leaveHousehold: Boolean!
   makeOwner(memberId: ID!): Household!
   markTransfer(counterpartAccountId: ID, id: ID!, pairWithId: ID): Transaction!
+  matchBill(occurrenceId: ID!, transactionId: ID): BillOccurrence!
   removeMember(memberId: ID!): Household!
+  reopenBill(occurrenceId: ID!): BillOccurrence!
   rollbackImport(id: ID!): ImportJob!
   setBudget(input: SetBudgetInput!): BudgetLine!
+  skipBill(occurrenceId: ID!): BillOccurrence!
   switchHousehold(id: ID!): Household!
   unmarkTransfer(id: ID!): Transaction!
   updateAccount(id: ID!, input: UpdateAccountInput!): Account!
+  updateBill(id: ID!, input: BillInputObject!): Bill!
   updateCategory(id: ID!, input: UpdateCategoryInput!): Category!
   updateDisplayName(displayName: String!): User!
   updateLocale(locale: String!): User!
@@ -178,6 +234,10 @@ type PageInfo {
 
 type Query {
   accounts: [Account!]!
+  billCandidates(occurrenceId: ID!): [Transaction!]!
+  billOccurrences(from: String!, to: String!): [BillOccurrence!]!
+  billSuggestions: [BillSuggestion!]!
+  bills: [Bill!]!
   budgets(month: String!): [BudgetLine!]!
   categories: [Category!]!
   household: Household!
@@ -209,6 +269,7 @@ input SetBudgetInput {
 }
 
 type Subscription {
+  billsChanged: Boolean!
   importProgress: ImportProgress!
   summaryChanged: SummaryChanged!
   transactionsChanged: TransactionsChanged!

@@ -1,0 +1,99 @@
+fragment BillRow on Bill {
+  id
+  name
+  accountId
+  categoryId
+  expectedAmount
+  isEstimate
+  everyMonths
+  dayOfMonth
+  startsOn
+  endsOn
+  matchPattern
+}
+
+fragment OccurrenceRow on BillOccurrence {
+  id
+  dueDate
+  status
+  transactionId
+  bill {
+    ...BillRow
+  }
+}
+
+query Bills {
+  bills {
+    ...BillRow
+  }
+}
+
+query BillOccurrences($from: String!, $to: String!) {
+  billOccurrences(from: $from, to: $to) {
+    ...OccurrenceRow
+  }
+}
+
+query BillCandidates($occurrenceId: ID!) {
+  billCandidates(occurrenceId: $occurrenceId) {
+    ...TransactionRow
+  }
+}
+
+query BillSuggestions {
+  billSuggestions {
+    id
+    name
+    accountId
+    categoryId
+    expectedAmount
+    isEstimate
+    everyMonths
+    dayOfMonth
+    startsOn
+    matchPattern
+    count
+  }
+}
+
+mutation CreateBill($input: BillInputObject!) {
+  createBill(input: $input) {
+    ...BillRow
+  }
+}
+
+mutation UpdateBill($id: ID!, $input: BillInputObject!) {
+  updateBill(id: $id, input: $input) {
+    ...BillRow
+  }
+}
+
+mutation DeleteBill($id: ID!) {
+  deleteBill(id: $id)
+}
+
+mutation MatchBill($occurrenceId: ID!, $transactionId: ID) {
+  matchBill(occurrenceId: $occurrenceId, transactionId: $transactionId) {
+    ...OccurrenceRow
+  }
+}
+
+mutation SkipBill($occurrenceId: ID!) {
+  skipBill(occurrenceId: $occurrenceId) {
+    ...OccurrenceRow
+  }
+}
+
+mutation ReopenBill($occurrenceId: ID!) {
+  reopenBill(occurrenceId: $occurrenceId) {
+    ...OccurrenceRow
+  }
+}
+
+mutation DismissBillSuggestion($id: ID!) {
+  dismissBillSuggestion(id: $id)
+}
+
+subscription BillsChanged {
+  billsChanged
+}

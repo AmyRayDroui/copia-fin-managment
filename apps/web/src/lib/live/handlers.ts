@@ -25,11 +25,16 @@ const TRANSACTIONS = {
   fields: ['transactions', 'suggestions', 'monthSummary', 'budgets'],
 };
 const SUMMARY = { fields: ['monthSummary', 'budgets'] };
+const BILLS = { fields: ['bills', 'billOccurrences', 'billSuggestions'] };
+const EVERYTHING = { fields: [...TRANSACTIONS.fields, ...BILLS.fields] };
 const OPERATIONS: Record<string, string> = {
   transactions: 'Transactions',
   suggestions: 'Suggestions',
   monthSummary: 'MonthSummary',
   budgets: 'Budgets',
+  bills: 'Bills',
+  billOccurrences: 'BillOccurrences',
+  billSuggestions: 'BillSuggestions',
 };
 
 /** Names of the queries currently mounted (asking Apollo to refetch an unmounted one only warns). */
@@ -64,9 +69,12 @@ export const onTransactionsChanged = (client: LiveClient) =>
 export const onSummaryChanged = (client: LiveClient) =>
   refresh(client, SUMMARY);
 
+/** Bills or their payments changed (the worker says so after every ledger change, too). */
+export const onBillsChanged = (client: LiveClient) => refresh(client, BILLS);
+
 /** After a socket reconnect, whatever was published meanwhile is lost: refetch everything live. */
 export function onReconnect(client: LiveClient) {
-  refresh(client, TRANSACTIONS);
+  refresh(client, EVERYTHING);
   void client.refetchQueries({ include: onScreen(client, ['ImportJobs']) });
 }
 
