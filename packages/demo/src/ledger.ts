@@ -1,5 +1,5 @@
 import { round2 } from '@hl/money';
-import { sortTxs, type Tx } from './seed.js';
+import { newTx, sortTxs, type Tx } from './seed.js';
 import {
   drop,
   fail,
@@ -28,6 +28,12 @@ function matches(row: Tx, f: Filter): boolean {
   if (f.kind && row.kind !== f.kind) return false;
   const text = f.text?.trim().toLowerCase();
   return !text || row.description.toLowerCase().includes(text);
+}
+
+function manual(s: DemoState, id: unknown): Tx {
+  const row = find(s.transactions, id);
+  if (row.origin !== 'manual') throw fail('TRANSACTION_IMPORTED');
+  return row;
 }
 
 const tx = (row: Tx) => typed('Transaction', row);
@@ -79,6 +85,40 @@ export const ledgerOperations = (s: DemoState): Operations => ({
         (v['categoryId'] as string | null | undefined) ?? null;
     s.touched();
     return { bulkCategorize: ids.length };
+  },
+  CreateTransaction: (v) => {
+    const row = newTx({
+      ...(input(v) as Pick<
+        Tx,
+        'accountId' | 'date' | 'description' | 'amount'
+      >),
+      id: s.nextId('tx'),
+      origin: 'manual',
+    });
+    addTransactions(s, [row]);
+    s.touched();
+    return { createTransaction: tx(row) };
+  },
+  UpdateManualTransaction: (v) => {
+    const row = manual(s, v['id']);
+    const patch = input(v) as Partial<Tx>;
+    if (
+      row.transferPairId &&
+      (['accountId', 'amount'] as const).some(
+        (k) => patch[k] !== undefined && patch[k] !== row[k],
+      )
+    )
+      throw fail('TRANSACTION_PAIRED');
+    Object.assign(row, patch);
+    sortTxs(s.transactions);
+    s.touched();
+    return { updateManualTransaction: tx(row) };
+  },
+  DeleteTransaction: (v) => {
+    const { id } = manual(s, v['id']);
+    remove(s, (t) => t.id === id);
+    s.touched();
+    return { deleteTransaction: true };
   },
   TransferCandidates: (v) => {
     const row = find(s.transactions, v['id']);
@@ -156,11 +196,15 @@ export const ledgerOperations = (s: DemoState): Operations => ({
   },
 });
 
-/** Removes an import's rows; the other side of a pair stays a transfer without one. */
-export function removeImported(s: DemoState, jobId: string) {
-  const gone = s.transactions.filter((t) => t.importJobId === jobId);
-  const pairs = new Set(gone.map((t) => t.transferPairId).filter(Boolean));
-  s.transactions = s.transactions.filter((t) => t.importJobId !== jobId);
+/** The other side of a removed pair stays a transfer, without one. */
+export function remove(s: DemoState, gone: (t: Tx) => boolean) {
+  const pairs = new Set(
+    s.transactions
+      .filter(gone)
+      .map((t) => t.transferPairId)
+      .filter(Boolean),
+  );
+  s.transactions = s.transactions.filter((t) => !gone(t));
   for (const t of s.transactions)
     if (pairs.has(t.transferPairId)) t.transferPairId = null;
 }

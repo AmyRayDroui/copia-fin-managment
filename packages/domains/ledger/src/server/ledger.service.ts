@@ -15,6 +15,7 @@ import {
 import {
   LedgerRepository,
   type CategoryView,
+  type ManualPatch,
   type NewTransaction,
   type TransactionFilter,
   type TransactionPatch,
@@ -26,6 +27,9 @@ const fail = (code: string) => new GraphQLError(code, { extensions: { code } });
 export const DEFAULT_PAGE = 50;
 export const MAX_PAGE = 200;
 export const MAX_BULK = 1000;
+export const MAX_AMOUNT = 999_999_999_999.99; // fits NUMERIC(14,2)
+export const MAX_DESCRIPTION = 200;
+export const MAX_NOTE = 1000;
 /** How far apart the two sides of a transfer may be when someone looks for the other side. */
 export const PAIR_DAYS = 10;
 export const MAX_CANDIDATES = 10;
@@ -58,6 +62,15 @@ function decodeCursor(cursor: string) {
 export interface TransactionConnection {
   edges: { cursor: string; node: TransactionView }[];
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
+}
+export interface ManualInput {
+  accountId: string;
+  date: string;
+  /** Signed: negative is money out. */
+  amount: number;
+  description: string;
+  categoryId?: string | null;
+  note?: string | null;
 }
 export interface CategoryInput {
   name: string;
@@ -290,6 +303,113 @@ export class LedgerService {
     return count;
   }
 
+  // ---- rows typed in by hand ----
+
+  /** Checks the given fields only; the currency always follows the account. */
+  private async manualFields(
+    tenant: TenantContext,
+    input: Partial<ManualInput>,
+  ): Promise<ManualPatch> {
+    const out: ManualPatch = {};
+    if (input.amount != null) {
+      try {
+        MoneyScalar.parseValue(input.amount);
+      } catch {
+        throw fail('INVALID_TRANSACTION');
+      }
+      if (input.amount === 0 || Math.abs(input.amount) > MAX_AMOUNT)
+        throw fail('INVALID_TRANSACTION');
+      out.amount = input.amount;
+    }
+    if (input.date != null) {
+      if (!isDay(input.date)) throw fail('INVALID_TRANSACTION');
+      out.date = input.date;
+    }
+    if (input.description != null) {
+      out.description = input.description.trim();
+      if (!out.description || out.description.length > MAX_DESCRIPTION)
+        throw fail('INVALID_TRANSACTION');
+    }
+    if (input.note !== undefined) {
+      out.note = input.note?.trim() || null;
+      if (out.note && out.note.length > MAX_NOTE)
+        throw fail('INVALID_TRANSACTION');
+    }
+    if (input.categoryId !== undefined) {
+      await this.assertCategory(tenant, input.categoryId);
+      out.categoryId = input.categoryId;
+    }
+    if (input.accountId != null) {
+      const account = (await this.accounts.list(tenant)).find(
+        (a) => a.id === input.accountId,
+      );
+      if (!account) throw fail('ACCOUNT_NOT_FOUND');
+      out.accountId = account.id;
+      out.currency = account.currency;
+    }
+    return out;
+  }
+
+  /** `manual:<uuid>` can never equal an import's key, so a manual row never blocks an import. */
+  async createTransaction(
+    tenant: TenantContext,
+    input: ManualInput,
+  ): Promise<TransactionView> {
+    const fields = await this.manualFields(tenant, input);
+    const created = await this.repo.createTransaction(tenant.householdId, {
+      ...(fields as Required<ManualPatch>), // every required input was checked above
+      origin: 'manual',
+      dedupeKey: `manual:${randomUUID()}`,
+    });
+    await this.changed(tenant, 1);
+    return created;
+  }
+
+  private async lockManual(tenant: TenantContext, id: string) {
+    const rows = await this.repo.lockWithPairs(tenant.householdId, [id]);
+    const row = rows.find((r) => r.id === id);
+    if (!row) throw fail('TRANSACTION_NOT_FOUND');
+    if (row.origin !== 'manual') throw fail('TRANSACTION_IMPORTED');
+    return row;
+  }
+
+  /** Omitted (or null, where a value is required) = unchanged. */
+  async updateManualTransaction(
+    tenant: TenantContext,
+    id: string,
+    input: Partial<ManualInput>,
+  ): Promise<TransactionView> {
+    const patch = await this.manualFields(tenant, input);
+    return this.repo.transaction(async () => {
+      const row = await this.lockManual(tenant, id);
+      const differs = (k: 'accountId' | 'date' | 'amount') =>
+        patch[k] !== undefined && patch[k] !== row[k];
+      // The two sides of a pair have to keep matching (INV-10).
+      if (row.transferPairId && (differs('accountId') || differs('amount')))
+        throw fail('TRANSACTION_PAIRED');
+      if (
+        row.kind === 'transfer' &&
+        patch.accountId === row.counterpartAccountId
+      )
+        throw fail('INVALID_TRANSFER');
+      const updated = await this.repo.updateTransaction(
+        tenant.householdId,
+        id,
+        patch,
+      );
+      await this.changed(tenant, 1);
+      return updated!; // locked above
+    });
+  }
+
+  /** Imported rows go only with their import (rollback), so that importing again stays harmless. */
+  async deleteTransaction(tenant: TenantContext, id: string): Promise<boolean> {
+    return this.repo.transaction(async () => {
+      await this.lockManual(tenant, id);
+      return (await this.remove(tenant, [id])) === 1;
+    });
+  }
+
   // ---- transfers ----
 
   /**
@@ -428,9 +548,19 @@ export class LedgerService {
     tenant: TenantContext,
     importJobId: string,
   ): Promise<number> {
-    const count = await this.repo.transaction(() =>
-      this.repo.deleteByImportJob(tenant.householdId, importJobId),
-    );
+    return this.repo.transaction(async () => {
+      const ids = await this.repo.idsOfImportJob(
+        tenant.householdId,
+        importJobId,
+      );
+      return this.remove(tenant, ids);
+    });
+  }
+
+  /** Call inside `repo.transaction`: the rows and whatever points at them go together. */
+  private async remove(tenant: TenantContext, ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const count = await this.repo.deleteTransactions(tenant.householdId, ids);
     await this.changed(tenant, count);
     return count;
   }

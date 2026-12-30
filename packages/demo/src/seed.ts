@@ -138,6 +138,7 @@ export const newTx = (
   currency: 'ILS',
   categoryId: null,
   importJobId: null,
+  origin: 'import',
   kind: 'regular',
   counterpartAccountId: null,
   transferPairId: null,
@@ -167,6 +168,7 @@ export function seedTransactions(now: Date): Tx[] {
         description: from,
         amount: round2(typical * (0.95 + rand() * 0.1)),
         categoryId: categoryId(key),
+        origin: key === 'other_income' ? 'manual' : 'import',
       });
     if (cardBill)
       add({

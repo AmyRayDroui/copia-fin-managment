@@ -15,10 +15,10 @@ import {
   LedgerRepository,
   type CategoryData,
   type CategoryView,
+  type ManualPatch,
   type NewTransaction,
   type PageCursor,
   type TransactionFilter,
-  type TransactionPatch,
   type TransactionView,
   type TransferPatch,
 } from './ledger.repository.js';
@@ -48,9 +48,17 @@ const toView = (r: TxRow): TransactionView => ({
   categoryId: r.categoryId,
   note: r.note,
   importJobId: r.importJobId,
+  origin: r.origin,
   kind: r.kind,
   counterpartAccountId: r.counterpartAccountId,
   transferPairId: r.transferPairId,
+});
+
+const toRow = (householdId: string, r: NewTransaction) => ({
+  ...r,
+  householdId,
+  date: asDate(r.date),
+  amount: r.amount.toFixed(2),
 });
 
 // Covered by ledger.int.test.ts (real Postgres), not by the unit run.
@@ -197,11 +205,15 @@ export class PrismaLedgerRepository
   async updateTransaction(
     householdId: string,
     id: string,
-    patch: TransactionPatch,
+    { date, amount, ...patch }: ManualPatch,
   ): Promise<TransactionView | null> {
     const { count } = await this.client.transaction.updateMany({
       where: { id, householdId },
-      data: patch,
+      data: {
+        ...patch,
+        ...(date !== undefined && { date: asDate(date) }),
+        ...(amount !== undefined && { amount: amount.toFixed(2) }),
+      },
     });
     return count === 0 ? null : this.findTransaction(householdId, id);
   }
@@ -229,15 +241,19 @@ export class PrismaLedgerRepository
   ): Promise<number> {
     // skipDuplicates compiles to INSERT ... ON CONFLICT DO NOTHING; count = rows actually inserted.
     const { count } = await this.client.transaction.createMany({
-      data: rows.map((r) => ({
-        ...r,
-        householdId,
-        date: asDate(r.date),
-        amount: r.amount.toFixed(2),
-      })),
+      data: rows.map((r) => toRow(householdId, r)),
       skipDuplicates: true,
     });
     return count;
+  }
+
+  async createTransaction(
+    householdId: string,
+    row: NewTransaction,
+  ): Promise<TransactionView> {
+    return toView(
+      await this.client.transaction.create({ data: toRow(householdId, row) }),
+    );
   }
 
   async lockWithPairs(
@@ -304,22 +320,33 @@ export class PrismaLedgerRepository
     });
   }
 
-  async deleteByImportJob(
+  async deleteTransactions(
     householdId: string,
-    importJobId: string,
+    ids: string[],
   ): Promise<number> {
+    // Arrays, not IN lists: an import can have more rows than a statement may have parameters.
     await this.client.$executeRaw`
       UPDATE "Transaction" SET "transferPairId" = NULL
       WHERE "householdId" = ${householdId}
-        AND "importJobId" IS DISTINCT FROM ${importJobId}
+        AND "id" <> ALL(${ids}::text[])
         AND "transferPairId" IN (
           SELECT "transferPairId" FROM "Transaction"
-          WHERE "householdId" = ${householdId} AND "importJobId" = ${importJobId}
+          WHERE "householdId" = ${householdId} AND "id" = ANY(${ids}::text[])
         )`;
-    const { count } = await this.client.transaction.deleteMany({
+    return this.client.$executeRaw`
+      DELETE FROM "Transaction"
+      WHERE "householdId" = ${householdId} AND "id" = ANY(${ids}::text[])`;
+  }
+
+  async idsOfImportJob(
+    householdId: string,
+    importJobId: string,
+  ): Promise<string[]> {
+    const rows = await this.client.transaction.findMany({
       where: { householdId, importJobId },
+      select: { id: true },
     });
-    return count;
+    return rows.map((r) => r.id);
   }
 
   countByImportJob(householdId: string, importJobId: string): Promise<number> {

@@ -40,6 +40,8 @@ export class TransactionObject {
   @Field(() => ID, { nullable: true }) categoryId!: string | null;
   @Field(() => String, { nullable: true }) note!: string | null;
   @Field(() => ID, { nullable: true }) importJobId!: string | null;
+  /** import | manual; only a manual row can be edited in full or deleted. */
+  @Field(() => String) origin!: string;
   /** regular | transfer; transfers count as neither income nor expense. */
   @Field(() => String) kind!: string;
   /** Transfers: the other account, when known. */
@@ -100,6 +102,29 @@ export class UpdateTransactionInput {
   @Field(() => String, { nullable: true }) note?: string | null;
 }
 
+@InputType()
+export class CreateTransactionInput {
+  @Field(() => ID) accountId!: string;
+  /** YYYY-MM-DD */
+  @Field(() => String) date!: string;
+  /** Signed: negative is money out. */
+  @Field(() => MoneyScalar) amount!: number;
+  @Field(() => String) description!: string;
+  @Field(() => ID, { nullable: true }) categoryId?: string | null;
+  @Field(() => String, { nullable: true }) note?: string | null;
+}
+
+/** Omitted = unchanged. */
+@InputType()
+export class UpdateManualTransactionInput {
+  @Field(() => ID, { nullable: true }) accountId?: string;
+  @Field(() => String, { nullable: true }) date?: string;
+  @Field(() => MoneyScalar, { nullable: true }) amount?: number;
+  @Field(() => String, { nullable: true }) description?: string;
+  @Field(() => ID, { nullable: true }) categoryId?: string | null;
+  @Field(() => String, { nullable: true }) note?: string | null;
+}
+
 // Tenant from the context only; id arguments are matched inside it by the repository.
 @Resolver()
 @UseGuards(TenantGuard)
@@ -157,6 +182,35 @@ export class LedgerResolver {
     input: UpdateTransactionInput,
   ) {
     return this.ledger.updateTransaction(t, id, input);
+  }
+
+  @Mutation(() => TransactionObject)
+  createTransaction(
+    @Tenant() t: TenantContext,
+    @Args('input', { type: () => CreateTransactionInput })
+    input: CreateTransactionInput,
+  ) {
+    return this.ledger.createTransaction(t, input);
+  }
+
+  /** Rows added by hand only; an imported one keeps its account, date, amount and description. */
+  @Mutation(() => TransactionObject)
+  updateManualTransaction(
+    @Tenant() t: TenantContext,
+    @Args('id', { type: () => ID }) id: string,
+    @Args('input', { type: () => UpdateManualTransactionInput })
+    input: UpdateManualTransactionInput,
+  ) {
+    return this.ledger.updateManualTransaction(t, id, input);
+  }
+
+  /** Rows added by hand only; imported ones go with their import (`rollbackImport`). */
+  @Mutation(() => Boolean)
+  deleteTransaction(
+    @Tenant() t: TenantContext,
+    @Args('id', { type: () => ID }) id: string,
+  ) {
+    return this.ledger.deleteTransaction(t, id);
   }
 
   /** Transactions that could be the other side of a transfer, nearest date first. */

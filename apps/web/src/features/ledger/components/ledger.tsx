@@ -1,19 +1,23 @@
 'use client';
 
 import { NetworkStatus } from '@apollo/client';
-import { useMutation, useQuery } from '@apollo/client/react';
+import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { AccountsDocument } from '@hl/accounts/client';
+import { manualAccount } from '@hl/ledger';
 import {
   BulkCategorizeDocument,
   CategoriesDocument,
+  DeleteTransactionDocument,
   TransactionsDocument,
   UpdateTransactionDocument,
   type TransactionRowFragment,
 } from '@hl/ledger/client';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { ConfirmDialog } from '../../../components/dialog';
 import { ErrorBox } from '../../../components/error-box';
 import { useToast } from '../../../components/toaster';
+import { onTransactionsChanged } from '../../../lib/live/handlers';
 import { useDebounced } from '../../../lib/use-debounced';
 import { useErrorText } from '../../../lib/use-error-text';
 import { useNearEnd } from '../../../lib/use-near-end';
@@ -34,9 +38,14 @@ import {
 import { prune, toggle, toggleAll, type Selection } from '../lib/selection';
 import { FiltersBar } from './filters';
 import { TransactionDialog } from './transaction-dialog';
+import { TransactionForm } from './transaction-form';
 import { TransactionTable } from './transaction-table';
 
 const NONE = '__none__';
+
+type Open =
+  | { kind: 'add' }
+  | { kind: 'details' | 'edit' | 'delete'; tx: TransactionRowFragment };
 
 /** Transactions: filters, cursor-paginated table with infinite scroll, inline + bulk categorize. */
 export function Ledger({
@@ -108,10 +117,21 @@ export function Ledger({
     [picked, rows],
   );
   const [bulkCategory, setBulkCategory] = useState('');
-  const [open, setOpen] = useState<TransactionRowFragment | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
+  const close = () => setOpen(null);
 
   const [update] = useMutation(UpdateTransactionDocument);
   const [bulk, bulkState] = useMutation(BulkCategorizeDocument);
+  const [remove, removing] = useMutation(DeleteTransactionDocument);
+  const client = useApolloClient();
+  const deleteRow = (tx: TransactionRowFragment) =>
+    void remove({ variables: { id: tx.id } }).then(
+      () => {
+        onTransactionsChanged(client);
+        close();
+      },
+      () => undefined, // a failure shows in the dialog
+    );
 
   const categorize = (tx: TransactionRowFragment, categoryId: string | null) =>
     void update({
@@ -189,7 +209,7 @@ export function Ledger({
             )
           }
           onCategorize={categorize}
-          onOpen={setOpen}
+          onOpen={(tx) => setOpen({ kind: 'details', tx })}
         />
         <div ref={sentinel} className="grid justify-items-center gap-2 py-2">
           <p role="status" className="text-sm text-muted">
@@ -219,9 +239,20 @@ export function Ledger({
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <h1 className="text-2xl font-extrabold tracking-tight">
-        {t('ledger.transactions.title')}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold tracking-tight">
+          {t('ledger.transactions.title')}
+        </h1>
+        {accountOptions.length ? (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setOpen({ kind: 'add' })}
+          >
+            {t('ledger.entry.add')}
+          </button>
+        ) : null}
+      </div>
       <FiltersBar
         value={filters}
         onChange={setFilters}
@@ -265,11 +296,37 @@ export function Ledger({
         </div>
       ) : null}
       {body}
-      {open ? (
+      {open?.kind === 'details' ? (
         <TransactionDialog
-          tx={open}
+          tx={open.tx}
           accounts={accountOptions}
-          onClose={() => setOpen(null)}
+          onEdit={() => setOpen({ kind: 'edit', tx: open.tx })}
+          onDelete={() => setOpen({ kind: 'delete', tx: open.tx })}
+          onClose={close}
+        />
+      ) : null}
+      {open?.kind === 'add' || open?.kind === 'edit' ? (
+        <TransactionForm
+          {...(open.kind === 'edit' && { tx: open.tx })}
+          accounts={accountOptions}
+          defaultAccount={
+            manualAccount(accounts.data?.accounts ?? [])?.id ?? ''
+          }
+          categories={categoryOptions}
+          onClose={close}
+        />
+      ) : null}
+      {open?.kind === 'delete' ? (
+        <ConfirmDialog
+          title={t('ledger.entry.deleteTitle')}
+          message={t('ledger.entry.deleteMessage', {
+            description: open.tx.description,
+          })}
+          confirmLabel={t('common.action.delete')}
+          busy={removing.loading}
+          error={removing.error && errorText(removing.error)}
+          onCancel={close}
+          onConfirm={() => deleteRow(open.tx)}
         />
       ) : null}
     </div>

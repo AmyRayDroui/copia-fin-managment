@@ -1,8 +1,10 @@
 import { NetworkStatus } from '@apollo/client';
-import { useMutation, useQuery } from '@apollo/client/react';
+import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { AccountsDocument } from '@hl/accounts/client';
+import { manualAccount } from '@hl/ledger';
 import {
   CategoriesDocument,
+  DeleteTransactionDocument,
   MarkTransferDocument,
   TransactionsDocument,
   TransferCandidatesDocument,
@@ -13,6 +15,7 @@ import {
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -33,6 +36,7 @@ import {
   monthYear,
   recentMonths,
 } from '../../../lib/format';
+import { onTransactionsChanged } from '../../../lib/live/handlers';
 import { useErrorText } from '../../../lib/use-error-text';
 import { useApp } from '../../../providers/app';
 import { categoryLabel } from '../../insights/lib/labels';
@@ -44,6 +48,7 @@ import {
 } from '../lib/filters';
 import { optimisticCategorize } from '../lib/optimistic';
 import { transferOptions, type TransferTarget } from '../lib/transfer';
+import { EntrySheet } from './entry-sheet';
 import { PickSheet } from './pick-sheet';
 
 const MONTHS = 12;
@@ -56,6 +61,10 @@ export function Transactions() {
   const [editing, setEditing] = useState<TransactionRowFragment | null>(null);
   /** The row on the "what is the other side" sheet. */
   const [moving, setMoving] = useState<TransactionRowFragment | null>(null);
+  /** The add / edit form: `new`, or the row being edited. */
+  const [entry, setEntry] = useState<'new' | TransactionRowFragment | null>(
+    null,
+  );
   const [notice, setNotice] = useState<string | null>(null);
   const months = useMemo(() => recentMonths(new Date(), MONTHS).reverse(), []);
 
@@ -73,6 +82,8 @@ export function Transactions() {
   });
   const [update] = useMutation(UpdateTransactionDocument);
   const [mark] = useMutation(MarkTransferDocument);
+  const [remove] = useMutation(DeleteTransactionDocument);
+  const client = useApolloClient();
   const [unmark] = useMutation(UnmarkTransferDocument);
 
   // Keep the previous rows while a new filter loads.
@@ -129,6 +140,25 @@ export function Transactions() {
     unmark({ variables: { id: tx.id } }).catch(failed);
   };
 
+  const confirmDelete = (tx: TransactionRowFragment) =>
+    Alert.alert(
+      t('ledger.entry.deleteTitle'),
+      t('ledger.entry.deleteMessage', { description: tx.description }),
+      [
+        { text: t('common.action.cancel'), style: 'cancel' },
+        {
+          text: t('common.action.delete'),
+          style: 'destructive',
+          onPress: () => {
+            close();
+            remove({ variables: { id: tx.id } })
+              .then(() => onTransactionsChanged(client))
+              .catch(failed);
+          },
+        },
+      ],
+    );
+
   /** What a row's second line says: its category, or where the transfer went. */
   const purpose = (tx: TransactionRowFragment) => {
     if (tx.kind !== 'transfer') return labelFor(tx.categoryId);
@@ -143,6 +173,9 @@ export function Transactions() {
 
   const filterBar = (
     <View style={styles.filters}>
+      {accounts.data?.accounts.length ? (
+        <Button label={t('ledger.entry.add')} onPress={() => setEntry('new')} />
+      ) : null}
       <FlatList
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -342,6 +375,23 @@ export function Transactions() {
         onPick={(id) => editing && categorize(editing, id)}
         onClose={close}
       >
+        {editing?.origin === 'manual' ? (
+          <View style={styles.actions}>
+            <Button
+              variant="outline"
+              label={t('common.action.edit')}
+              onPress={() => {
+                setEntry(editing);
+                setEditing(null);
+              }}
+            />
+            <Button
+              variant="outline"
+              label={t('common.action.delete')}
+              onPress={() => confirmDelete(editing)}
+            />
+          </View>
+        ) : null}
         {editing?.kind === 'transfer' ? (
           <Button
             label={t('ledger.transfer.unmark')}
@@ -377,6 +427,20 @@ export function Transactions() {
         onPick={(target) => moving && markTransfer(moving, target)}
         onClose={close}
       />
+      {entry ? (
+        <EntrySheet
+          {...(entry !== 'new' && { tx: entry })}
+          accounts={(accounts.data?.accounts ?? []).map((a) => ({
+            id: a.id,
+            label: a.name,
+          }))}
+          defaultAccount={
+            manualAccount(accounts.data?.accounts ?? [])?.id ?? ''
+          }
+          categories={options}
+          onClose={() => setEntry(null)}
+        />
+      ) : null}
     </>
   );
 }
@@ -417,6 +481,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   grow: { flex: 1 },
+  actions: { flexDirection: 'row', gap: 10 },
   empty: { gap: 12, alignItems: 'flex-start', paddingVertical: 24 },
   footer: { paddingVertical: 16 },
 });

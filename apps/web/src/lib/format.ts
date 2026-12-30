@@ -57,6 +57,10 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export const currentMonth = (now: Date): string =>
   `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
 
+/** Today as `YYYY-MM-DD`, in the user's own timezone. */
+export const today = (now: Date): string =>
+  `${currentMonth(now)}-${pad(now.getDate())}`;
+
 /** The last `count` months ending at `now`'s month, oldest first. */
 export function recentMonths(now: Date, count: number): string[] {
   const last = currentMonth(now);

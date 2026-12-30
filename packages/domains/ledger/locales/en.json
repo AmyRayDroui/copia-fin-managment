@@ -8,7 +8,9 @@
     "INVALID_FILTER": "The filter is not valid.",
     "INVALID_CURSOR": "The page cursor is not valid.",
     "INVALID_TRANSFER": "These cannot be the two sides of one transfer.",
-    "TRANSFER_ALREADY_PAIRED": "This transaction is already paired with another one."
+    "TRANSFER_ALREADY_PAIRED": "This transaction is already paired with another one.",
+    "TRANSACTION_IMPORTED": "This transaction came from an import, so it can only be removed by undoing that import.",
+    "TRANSACTION_PAIRED": "This is one side of a transfer. Undo the transfer first, then change the amount or the account."
   },
   "categories": {
     "salary": "Salary",
@@ -92,5 +94,28 @@
     "mark": "Mark as transfer",
     "unmark": "Not a transfer",
     "paired": "Both sides of this transfer are linked. Undoing it changes both."
+  },
+  "entry": {
+    "add": "Add transaction",
+    "editTitle": "Edit transaction",
+    "hint": "For what no import brings, such as cash. A transaction that you also import would be counted twice.",
+    "amount": "Amount",
+    "direction": "Direction",
+    "out": "Money out",
+    "in": "Money in",
+    "account": "Account",
+    "date": "Date",
+    "description": "Description",
+    "descriptionHint": "Left empty, the category is used.",
+    "category": "Category",
+    "note": "Note",
+    "badAmount": "Enter an amount above zero, with at most two decimals.",
+    "needsAccount": "Add an account in Settings first.",
+    "manual": "Added by hand.",
+    "deleteTitle": "Delete transaction",
+    "deleteMessage": "Delete “{description}”? This cannot be undone.",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "erase": "Erase the last digit"
   }
 }

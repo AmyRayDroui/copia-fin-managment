@@ -192,6 +192,48 @@ describe('ledger (real Postgres via testcontainers)', () => {
     ).rejects.toThrow();
   });
 
+  it('a row typed in by hand: no import can collide with it, and only it can be deleted', async () => {
+    const input = {
+      accountId: accA.id,
+      date: '2026-03-10',
+      amount: -960.4,
+      description: 'Row 960',
+    };
+    const manual = await ledger.createTransaction(A, input);
+    expect(manual).toMatchObject({ ...input, origin: 'manual' });
+    expect(await ledger.insertMany(A, [row(960, { amount: -960.4 })])).toBe(1);
+    const imported = await db.transaction.findFirstOrThrow({
+      where: { dedupeKey: 'k960' },
+    });
+    await expect(
+      ledger.deleteTransaction(A, imported.id),
+    ).rejects.toMatchObject({ extensions: { code: 'TRANSACTION_IMPORTED' } });
+    expect(
+      await ledger.updateManualTransaction(A, manual.id, {
+        date: '2026-03-31',
+        amount: 0.1,
+      }),
+    ).toMatchObject({ date: '2026-03-31', amount: 0.1 });
+
+    const card = await accounts.create(A, {
+      name: 'Manual card',
+      type: 'card',
+      currency: 'ILS',
+    });
+    const other = await ledger.createTransaction(A, {
+      ...input,
+      accountId: card.id,
+      amount: -0.1,
+    });
+    await ledger.markTransfer(A, manual.id, { pairWithId: other.id });
+    expect(await ledger.deleteTransaction(A, manual.id)).toBe(true);
+    expect(
+      await db.transaction.findUniqueOrThrow({ where: { id: other.id } }),
+    ).toMatchObject({ kind: 'transfer', transferPairId: null });
+    await ledger.deleteTransaction(A, other.id);
+    expect(await db.transaction.count({ where: { origin: 'manual' } })).toBe(0);
+  });
+
   it('insertMany: ON CONFLICT DO NOTHING on (accountId, dedupeKey), returns the inserted count', async () => {
     const rows = [row(100), row(101), row(102)];
     expect(await ledger.insertMany(A, rows)).toBe(3);
