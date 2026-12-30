@@ -6,6 +6,7 @@ import { LocaleSwitcher } from '../../../components/locale-switcher';
 import { AccountsSection } from './accounts-section';
 import { BudgetsSection } from './budgets-section';
 import { CategoriesSection } from './categories-section';
+import { DataSection } from './data-section';
 import { HouseholdSection } from './household-section';
 import { RulesSection } from './rules-section';
 import { Section } from './section';
@@ -16,11 +17,12 @@ export const SECTIONS = [
   'rules',
   'budgets',
   'household',
+  'data',
   'language',
 ] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
-/** Settings: one section at a time (accounts, categories, rules, budgets, household, language). */
+/** Settings: one section at a time (accounts, categories, rules, budgets, household, data, language). */
 export function Settings() {
   const t = useTranslations();
   // An invite link (`/settings?invite=<token>`) opens the household section with the token filled in.
@@ -56,6 +58,7 @@ export function Settings() {
       {section === 'household' ? (
         <HouseholdSection initialToken={invite} />
       ) : null}
+      {section === 'data' ? <DataSection /> : null}
       {section === 'language' ? (
         <Section title={t('common.settings.language')}>
           <p className="text-sm text-muted">

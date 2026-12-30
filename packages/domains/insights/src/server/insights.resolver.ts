@@ -43,6 +43,34 @@ export class MonthSummaryObject extends MonthTotalsObject {
   @Field(() => [MonthTotalsObject]) trend!: MonthTotalsObject[];
 }
 
+@ObjectType('Totals')
+export class TotalsObject {
+  @Field(() => MoneyScalar) income!: number;
+  @Field(() => MoneyScalar) expense!: number;
+  @Field(() => MoneyScalar) net!: number;
+}
+
+@ObjectType('YearCategory')
+export class YearCategoryObject extends CategorySummaryObject {
+  /** The same category in the previous year, up to `previousTo`. */
+  @Field(() => MoneyScalar) previous!: number;
+}
+
+@ObjectType('YearSummary')
+export class YearSummaryObject extends TotalsObject {
+  @Field(() => Int) year!: number;
+  /** January to December. They add up to the year. */
+  @Field(() => [MonthTotalsObject]) months!: MonthTotalsObject[];
+  /** Largest first. */
+  @Field(() => [YearCategoryObject]) byCategory!: YearCategoryObject[];
+  /** Transfers dated this year: not part of any total here. */
+  @Field(() => Int) transfersLeftOut!: number;
+  /** YYYY-MM-DD: 31 December; for a year that is not over yet, the same day a year ago. */
+  @Field(() => String) previousTo!: string;
+  /** Null when there is nothing to compare with. */
+  @Field(() => TotalsObject, { nullable: true }) previous!: TotalsObject | null;
+}
+
 @ObjectType('SummaryChanged')
 export class SummaryChangedObject {
   /** Signal only: refetch `monthSummary` for the month on screen. */
@@ -66,6 +94,14 @@ export class InsightsResolver {
     @Args('month', { type: () => String }) month: string,
   ) {
     return this.service.monthSummary(t, month);
+  }
+
+  @Query(() => YearSummaryObject)
+  yearSummary(
+    @Tenant() t: TenantContext,
+    @Args('year', { type: () => Int }) year: number,
+  ) {
+    return this.service.yearSummary(t, year);
   }
 
   @Subscription(() => SummaryChangedObject, {

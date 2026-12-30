@@ -1,0 +1,43 @@
+{
+  "name": "@hl/exports",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/shared/index.ts",
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./server": {
+      "source": "./src/server/index.ts",
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    },
+    "./locales/*": "./locales/*"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@hl/config": "workspace:*",
+    "@vitest/coverage-v8": "4.1.12",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@hl/accounts": "workspace:*",
+    "@hl/bills": "workspace:*",
+    "@hl/goals": "workspace:*",
+    "@hl/i18n": "workspace:*",
+    "@hl/ledger": "workspace:*",
+    "@hl/networth": "workspace:*",
+    "@hl/tenancy": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "graphql": "^16.15.0",
+    "reflect-metadata": "^0.2.2"
+  }
+}

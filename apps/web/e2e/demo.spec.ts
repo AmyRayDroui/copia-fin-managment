@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { LOCALES, tr, type Locale } from './catalogs';
 import { fakeStatement, FAKE_ROWS } from './fixtures';
 
@@ -355,6 +356,79 @@ for (const locale of LOCALES) {
       ).toBeVisible();
     });
 
+    test('the year: from the dashboard, back a year, and down to its transactions', async ({
+      page,
+    }) => {
+      await page
+        .getByRole('link', { name: tr(locale, 'insights.year.open') })
+        .click();
+      await expect(
+        page.getByRole('heading', {
+          level: 1,
+          name: tr(locale, 'insights.year.title'),
+        }),
+      ).toBeVisible();
+      await expect(page.getByTestId('kpi-expense')).toContainText(/\d/);
+      await expect(page.getByRole('table')).not.toHaveCount(0);
+      await page
+        .getByRole('button', {
+          name: tr(locale, 'insights.year.previousYear'),
+        })
+        .click();
+      const link = page.getByRole('link', {
+        name: tr(locale, 'insights.year.transactions'),
+      });
+      await expect(link).toHaveAttribute(
+        'href',
+        `/transactions?year=${new Date().getFullYear() - 1}`,
+      );
+      await link.click();
+      await expect(tableRows(page)).toHaveCount(50);
+    });
+
+    test('your data: downloads what the filters show, then deletes the household', async ({
+      page,
+    }) => {
+      await goTo(page, locale, 'transactions');
+      await page
+        .getByRole('searchbox', { name: tr(locale, 'ledger.filters.text') })
+        .fill('salary');
+      await expect(tableRows(page)).toHaveCount(18);
+      const download = page.waitForEvent('download');
+      await page
+        .getByRole('button', { name: tr(locale, 'exports.downloadShown') })
+        .click();
+      const file = await download;
+      expect(file.suggestedFilename()).toMatch(/^copia-transactions-.*\.csv$/);
+      const text = await readFile(await file.path(), 'utf8');
+      const [header, ...lines] = text.trimEnd().split('\r\n');
+      expect(header).toMatch(
+        new RegExp(`^\uFEFF${tr(locale, 'exports.columns.date')},`),
+      );
+      expect(lines).toHaveLength(18);
+
+      await goTo(page, locale, 'settings');
+      await page
+        .getByRole('button', { name: tr(locale, 'common.settings.data') })
+        .click();
+      const title = tr(locale, 'identity.household.delete.title');
+      await page.getByRole('button', { name: title }).click();
+      const dialog = page.getByRole('dialog', { name: title });
+      const go = dialog.getByRole('button', {
+        name: tr(locale, 'common.action.delete'),
+      });
+      await expect(go).toBeDisabled();
+      await dialog
+        .getByRole('textbox')
+        .fill(tr(locale, 'identity.household.delete.word'));
+      await go.click();
+      await expect(dialog).toBeHidden();
+      await goTo(page, locale, 'transactions');
+      await expect(
+        page.getByText(tr(locale, 'ledger.transactions.empty')),
+      ).toBeVisible();
+    });
+
     test('settings: add an account', async ({ page }) => {
       await goTo(page, locale, 'settings');
       await page
@@ -393,6 +467,7 @@ for (const locale of LOCALES)
       '/transactions',
       '/bills',
       '/net-worth',
+      '/year',
       '/import',
       '/settings',
     ]) {

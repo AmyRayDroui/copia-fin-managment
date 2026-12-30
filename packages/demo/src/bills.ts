@@ -35,6 +35,10 @@ export function billOperations(s: DemoState): Operations {
   const { from, to } = billsRange(today);
   const bills: Bill[] = [];
   let occurrences: Occurrence[] = [];
+  s.onWipe.push(() => {
+    bills.length = 0;
+    occurrences = [];
+  });
 
   const plan = (bill: Bill) => {
     const month = (d: string) => d.slice(0, 7);

@@ -1,0 +1,54 @@
+{
+  "errors": {
+    "EXPORT_NOT_FOUND": "אין קובץ כזה.",
+    "INVALID_EXPORT": "לא ניתן היה ליצור את הקובץ.",
+    "EXPORT_FAILED": "ההורדה לא הסתיימה. נסו שוב."
+  },
+  "title": "הורדת הנתונים",
+  "intro": "כקובצי CSV, שנפתחים ב־Excel, ב־Numbers וב־Google Sheets.",
+  "download": "הורדת CSV",
+  "downloadShown": "הורדת התנועות האלה כ־CSV",
+  "files": {
+    "transactions": "תנועות",
+    "bills": "תשלומים קבועים",
+    "valuations": "נכסים וחובות, עם כל הערכים",
+    "goals": "יעדים"
+  },
+  "yes": "כן",
+  "no": "לא",
+  "kinds": {
+    "regular": "רגילה",
+    "transfer": "העברה"
+  },
+  "origins": {
+    "import": "יובאה",
+    "manual": "נוספה ידנית"
+  },
+  "columns": {
+    "date": "תאריך",
+    "account": "חשבון",
+    "description": "תיאור",
+    "merchant": "בית עסק",
+    "amount": "סכום",
+    "currency": "מטבע",
+    "category": "קטגוריה",
+    "kind": "סוג תנועה",
+    "otherAccount": "החשבון השני",
+    "origin": "מקור",
+    "note": "הערה",
+    "name": "שם",
+    "expected": "סכום צפוי",
+    "estimate": "הסכום משתנה",
+    "everyMonths": "כל כמה חודשים",
+    "startsOn": "מועד ראשון",
+    "endsOn": "מסתיים בתאריך",
+    "type": "סוג",
+    "value": "ערך",
+    "closedOn": "נסגר בתאריך",
+    "target": "סכום היעד",
+    "targetDate": "תאריך יעד",
+    "saved": "נחסך",
+    "follows": "עוקב אחרי"
+  },
+  "downloadNamed": "הורדת {name}"
+}

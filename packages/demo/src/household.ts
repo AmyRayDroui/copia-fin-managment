@@ -1,3 +1,4 @@
+import { DELETE_CONFIRMATION } from '@hl/identity';
 import {
   drop,
   fail,
@@ -87,6 +88,30 @@ export function householdOperations(s: DemoState): Operations {
         throw fail('LAST_OWNER');
       drop(households, h.id);
       return { leaveHousehold: true };
+    },
+    DeleteHousehold: (v) => {
+      if (v['confirmation'] !== DELETE_CONFIRMATION)
+        throw fail('CONFIRMATION_REQUIRED');
+      const h = current();
+      if (
+        !h.members.some((m) => m['role'] === 'owner' && m['userId'] === me.id)
+      )
+        throw fail('FORBIDDEN');
+      drop(households, h.id);
+      if (households.length === 0)
+        households.push({
+          id: s.nextId('household'),
+          members: [
+            {
+              id: s.nextId('member'),
+              userId: me.id,
+              role: 'owner',
+              displayName: me.displayName,
+            },
+          ],
+        });
+      s.wipe();
+      return { deleteHousehold: true };
     },
     InviteMember: () => ({
       inviteMember: {

@@ -56,6 +56,12 @@ describe('fromSearch', () => {
       EMPTY_FILTERS,
     );
     expect(fromSearch({ month: ['2026-02'] })).toEqual(EMPTY_FILTERS);
+    expect(fromSearch({ year: '2026' })).toEqual({
+      ...EMPTY_FILTERS,
+      from: '2026-01-01',
+      to: '2026-12-31',
+    });
+    expect(fromSearch({ year: '26' })).toEqual(EMPTY_FILTERS);
   });
 });
 

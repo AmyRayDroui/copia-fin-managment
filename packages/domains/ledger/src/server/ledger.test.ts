@@ -232,6 +232,7 @@ class MemoryRepo extends LedgerRepository {
     ).length;
   }
   aggregateByCategory = vi.fn(async () => []);
+  aggregateByMonth = vi.fn(async () => []);
 }
 
 const A = { householdId: 'hh-a' };
@@ -926,6 +927,10 @@ describe('transfers', () => {
 describe('aggregateByCategory', () => {
   it('delegates to the repository scoped by the tenant and validates the range', async () => {
     const { service, repo } = setup();
+    await service.aggregateByMonth(A, { from: '2026-01-01', to: '2026-12-31' });
+    await expect(
+      service.aggregateByMonth(A, { from: '2026-02-01', to: '2026-01-31' }),
+    ).rejects.toMatchObject(code('INVALID_FILTER'));
     await service.aggregateByCategory(A, {
       from: '2026-01-01',
       to: '2026-01-31',

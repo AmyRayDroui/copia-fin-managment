@@ -2,12 +2,16 @@ import { ApolloProvider } from '@apollo/client/react';
 import { dir, type Locale } from '@hl/i18n';
 import { loadCatalogs } from '@hl/i18n/server';
 import { render } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { resolve } from 'node:path';
 import type { ReactElement } from 'react';
 import { type DemoBackend, createDemoBackend, createDemoLink } from '@hl/demo';
 import { createApolloClient } from '../lib/apollo/client';
-import { SessionContext, UploadContext } from '../components/session';
+import {
+  ExportContext,
+  SessionContext,
+  UploadContext,
+} from '../components/session';
 import { ToastProvider } from '../components/toaster';
 
 const ROOT = resolve(__dirname, '../../../..');
@@ -40,13 +44,26 @@ export function renderApp(
     getToken: async () => null,
     link: createDemoLink(0, backend),
   });
+  const t = createTranslator({ locale, messages: catalogs[locale] });
   const tree = (
     <NextIntlClientProvider locale={locale} messages={catalogs[locale]}>
       <ApolloProvider client={client}>
         {signedIn ? (
           <SessionContext value={{ signedIn: true }}>
             <UploadContext value={backend.upload}>
-              <ToastProvider>{ui}</ToastProvider>
+              <ExportContext
+                value={async ({ kind, filter }) =>
+                  new Blob([
+                    await backend.exportCsv(
+                      kind,
+                      (filter ?? {}) as object,
+                      t as (key: string) => string,
+                    ),
+                  ])
+                }
+              >
+                <ToastProvider>{ui}</ToastProvider>
+              </ExportContext>
             </UploadContext>
           </SessionContext>
         ) : (

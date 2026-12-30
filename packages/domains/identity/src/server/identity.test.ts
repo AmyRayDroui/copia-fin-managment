@@ -107,6 +107,12 @@ class MemoryRepo extends IdentityRepository {
     this.members.splice(this.members.indexOf(m), 1);
     return null;
   }
+  async deleteHousehold(householdId: string, userId: string) {
+    if ((await this.roleOf(userId, householdId)) !== 'owner') return null;
+    const all = this.members.filter((m) => m.householdId === householdId);
+    this.members = this.members.filter((m) => m.householdId !== householdId);
+    return all.map((m) => m.userId);
+  }
   async roleOf(userId: string, householdId: string) {
     return (
       this.members.find(
@@ -385,6 +391,26 @@ describe('members', () => {
     await expect(service.leaveHousehold(owner)).rejects.toMatchObject(
       refused('MEMBER_NOT_FOUND'),
     );
+  });
+
+  it('an owner deletes the household for everyone, with the word typed out', async () => {
+    const { service, login, pair, realtime } = setup();
+    const { owner, own, guest } = await pair();
+    for (const word of ['', 'delete', 'yes'])
+      await expect(service.deleteHousehold(owner, word)).rejects.toMatchObject(
+        refused('CONFIRMATION_REQUIRED'),
+      );
+    await expect(
+      service.deleteHousehold(guest, 'DELETE'),
+    ).rejects.toMatchObject(refused('FORBIDDEN'));
+    expect(realtime.disconnect).not.toHaveBeenCalled();
+    expect(await service.deleteHousehold(owner, 'DELETE')).toBe(true);
+    expect(realtime.disconnect.mock.calls).toEqual([
+      [{ householdId: owner.householdId, userId: owner.userId }],
+      [{ householdId: owner.householdId, userId: guest.userId }],
+    ]);
+    expect((await login('guest')).householdId).toBe(own.householdId);
+    expect((await login('owner')).householdId).not.toBe(owner.householdId);
   });
 
   it('shows display names to the other members; an empty name clears it', async () => {

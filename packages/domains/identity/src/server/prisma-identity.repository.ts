@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@hl/db';
+import { deleteHouseholdRows, type PrismaClient } from '@hl/db';
 import type { OnModuleDestroy } from '@nestjs/common';
 import type { AuthTenant } from './auth.js';
 import {
@@ -159,6 +159,25 @@ export class PrismaIdentityRepository
     });
   }
 
+  deleteHousehold(
+    householdId: string,
+    userId: string,
+  ): Promise<string[] | null> {
+    return this.db.$transaction(
+      async (tx) => {
+        // Nobody joins or leaves while it is being deleted.
+        await tx.$queryRaw`SELECT 1 FROM "Household" WHERE "id" = ${householdId} FOR UPDATE`;
+        const members = await tx.member.findMany({ where: { householdId } });
+        if (!members.some((m) => m.userId === userId && m.role === 'owner'))
+          return null;
+        await deleteHouseholdRows(tx, householdId);
+        await tx.household.delete({ where: { id: householdId } });
+        return members.map((m) => m.userId);
+      },
+      { timeout: 60_000 },
+    );
+  }
+
   async roleOf(userId: string, householdId: string): Promise<Role | null> {
     const m = await this.db.member.findUnique({
       where: { userId_householdId: { userId, householdId } },
@@ -182,6 +201,10 @@ export class PrismaIdentityRepository
     now: Date,
   ): Promise<string | null> {
     return this.db.$transaction(async (tx) => {
+      // The household before the invite, the order in which deleting it locks them.
+      await tx.$queryRaw`
+        SELECT 1 FROM "Household" h JOIN "Invite" i ON i."householdId" = h."id"
+        WHERE i."tokenHash" = ${tokenHash} FOR KEY SHARE OF h`;
       const claimed = await tx.invite.updateMany({
         where: { tokenHash, usedAt: null, expiresAt: { gt: now } },
         data: { usedAt: now },

@@ -58,7 +58,7 @@ packages/
     money/  i18n/  messaging/  realtime/  tenancy/
   domains/                         one package per capability (src/shared, src/server, src/client, locales/)
     identity/  accounts/  ledger/  categorization/  budgeting/  ingestion/  insights/  bills/
-    networth/  goals/
+    networth/  goals/  exports/
   db/                              Prisma multi-file schema (one .prisma per domain) + client
   graphql/                         codegen output shared by web and mobile
   config/                          tsconfig / eslint presets

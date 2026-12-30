@@ -7,9 +7,15 @@ import {
 } from '@nestjs/common';
 import { ImportJobRepository } from './import-job.repository.js';
 import { WORKER_OPTIONS, type WorkerOptions } from './options.js';
-import { removeUpload } from './upload-files.js';
+import { removeUpload, uploadsBefore } from './upload-files.js';
 
-/** Deletes uploaded files once their job finished more than `fileRetentionMs` ago. */
+/** An upload is saved just before its job is; this is ample time for that. */
+const ORPHAN_AFTER_MS = 60 * 60_000;
+
+/**
+ * Deletes uploaded files once their job finished more than `fileRetentionMs` ago, and files whose
+ * job is gone (its household was deleted).
+ */
 @Injectable()
 export class FileCleanupService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(FileCleanupService.name);
@@ -43,6 +49,10 @@ export class FileCleanupService implements OnModuleInit, OnModuleDestroy {
       await removeUpload(this.opts.uploadDir, filePath);
       await this.jobs.clearFile(id);
     }
-    return stale.length;
+    const old = await uploadsBefore(this.opts.uploadDir, now - ORPHAN_AFTER_MS);
+    const known = new Set(old.length ? await this.jobs.knownFiles(old) : []);
+    const orphans = old.filter((name) => !known.has(name));
+    for (const name of orphans) await removeUpload(this.opts.uploadDir, name);
+    return stale.length + orphans.length;
   }
 }

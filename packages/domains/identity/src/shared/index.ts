@@ -1,3 +1,6 @@
+/** What `deleteHousehold` wants to hear, so that no stray call can delete anything. */
+export const DELETE_CONFIRMATION = 'DELETE';
+
 /** How to name a household for one of its members: their own, or after one of its owners. */
 export function householdName(
   household: {

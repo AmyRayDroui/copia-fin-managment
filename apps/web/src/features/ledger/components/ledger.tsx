@@ -21,11 +21,13 @@ import { onTransactionsChanged } from '../../../lib/live/handlers';
 import { useDebounced } from '../../../lib/use-debounced';
 import { useErrorText } from '../../../lib/use-error-text';
 import { useNearEnd } from '../../../lib/use-near-end';
+import { ExportButton } from '../../exports/components/export-button';
 import { categoryLabel } from '../../insights/lib/labels';
 import {
   EMPTY_FILTERS,
   hasFilters,
   invalidRange,
+  toFilter,
   toVariables,
   type LedgerFilters,
 } from '../lib/filters';
@@ -245,13 +247,25 @@ export function Ledger({
           {t('ledger.transactions.title')}
         </h1>
         {accountOptions.length ? (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setOpen({ kind: 'add' })}
-          >
-            {t('ledger.entry.add')}
-          </button>
+          <div className="flex flex-wrap gap-2.5">
+            <ExportButton
+              kind="transactions"
+              filter={toFilter(applied)}
+              label={t(
+                hasFilters(applied)
+                  ? 'exports.downloadShown'
+                  : 'exports.download',
+              )}
+              disabled={badRange || rows.length === 0}
+            />
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setOpen({ kind: 'add' })}
+            >
+              {t('ledger.entry.add')}
+            </button>
+          </div>
         ) : null}
       </div>
       <Suggestions accountName={accountName} />

@@ -7,7 +7,8 @@
     "HOUSEHOLD_NOT_FOUND": "You are not a member of this household.",
     "MEMBER_NOT_FOUND": "This person is no longer in the household.",
     "LAST_OWNER": "You are the only owner. Make another member an owner before you leave.",
-    "INVALID_DISPLAY_NAME": "Use a name of up to 60 characters."
+    "INVALID_DISPLAY_NAME": "Use a name of up to 60 characters.",
+    "CONFIRMATION_REQUIRED": "Type the word shown to confirm."
   },
   "household": {
     "title": "Household",
@@ -53,6 +54,14 @@
     "leaveMessage": "You lose access to this household. Everything you added stays with it, and you can only come back with a new invite.",
     "joinConfirmTitle": "Join this household?",
     "joinConfirmMessage": "You will see the other household’s data. Your own household and everything in it stays, and you can switch back at any time.",
-    "nameLabel": "Display name"
+    "nameLabel": "Display name",
+    "delete": {
+      "title": "Delete this household",
+      "hint": "Deletes everything in it for all members: accounts, transactions, imports, categories, rules, budgets, bills, net worth and goals.",
+      "message": "This deletes everything in the household for {count, plural, one {you} other {all # members}}, at once. It cannot be undone, and nobody can restore it for you. Export your data first if you may need it.",
+      "label": "Type \"{word}\" to confirm",
+      "word": "DELETE",
+      "done": "The household was deleted. You are now in a new, empty one or in another household of yours."
+    }
   }
 }

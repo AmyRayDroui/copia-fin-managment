@@ -2,9 +2,9 @@ import { useQuery } from '@apollo/client/react';
 import { BudgetsDocument } from '@hl/budgeting/client';
 import { MonthSummaryDocument } from '@hl/insights/client';
 import { CategoriesDocument } from '@hl/ledger/client';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
-import { AppText, ErrorBox, Skeleton } from '../../../components/ui';
+import { AppText, ErrorBox, Segmented, Skeleton } from '../../../components/ui';
 import { recentMonths } from '../../../lib/format';
 import { useErrorText } from '../../../lib/use-error-text';
 import { useApp } from '../../../providers/app';
@@ -15,11 +15,34 @@ import { CategoryChart } from './category-chart';
 import { KpiRow } from './kpis';
 import { MonthCarousel } from './month-carousel';
 import { TrendChart } from './trend';
+import { Year } from './year';
 
 export const CAROUSEL_MONTHS = 12;
 
-/** Dashboard: month carousel, category donut with budget bars, KPI tiles, 6-month trend. */
+type View = 'byMonth' | 'byYear';
+
+/** The home screen: one month, or the whole year. */
 export function Dashboard() {
+  const { t } = useApp();
+  const [view, setView] = useState<View>('byMonth');
+  const Shown = view === 'byMonth' ? Month : Year;
+  return (
+    <Shown>
+      <Segmented<View>
+        label={t('insights.year.view')}
+        value={view}
+        options={(['byMonth', 'byYear'] as const).map((v) => ({
+          value: v,
+          label: t(`insights.year.${v}`),
+        }))}
+        onChange={setView}
+      />
+    </Shown>
+  );
+}
+
+/** Month carousel, category donut with budget bars, KPI tiles, 6-month trend. */
+function Month({ children }: { children: ReactNode }) {
   const { t, colors } = useApp();
   const errorText = useErrorText();
   const months = useMemo(() => recentMonths(new Date(), CAROUSEL_MONTHS), []);
@@ -91,7 +114,11 @@ export function Dashboard() {
             {t('insights.dashboard.transfers', { count: s.transfersLeftOut })}
           </AppText>
         ) : null}
-        <TrendChart trend={s.trend} month={month} />
+        <TrendChart
+          title={t('insights.dashboard.trend')}
+          trend={s.trend}
+          month={month}
+        />
       </>
     );
   }
@@ -107,6 +134,7 @@ export function Dashboard() {
         />
       }
     >
+      {children}
       <MonthCarousel months={months} value={month} onChange={setMonth} />
       {body}
       <NextBills />

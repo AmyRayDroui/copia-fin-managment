@@ -3,11 +3,12 @@
 import { useAuth } from '@clerk/nextjs';
 import { ApolloProvider } from '@apollo/client/react';
 import { useCallback, useMemo, useRef, type ReactNode } from 'react';
+import { downloadCsv, type ExportFn } from '../features/exports/lib/download';
 import type { UploadFn } from '../features/ingestion/lib/upload';
 import { createApolloClient } from '../lib/apollo/client';
 import { uploadImport } from '../features/ingestion/lib/upload';
 import { onReconnect } from '../lib/live/handlers';
-import { SessionContext, UploadContext } from './session';
+import { ExportContext, SessionContext, UploadContext } from './session';
 
 /** Apollo client authenticated with the Clerk session token (HTTP header and WS connectionParams). */
 export function ClerkApolloProvider({ children }: { children: ReactNode }) {
@@ -31,10 +32,20 @@ export function ClerkApolloProvider({ children }: { children: ReactNode }) {
       }),
     [],
   );
+  const exportCsv = useCallback<ExportFn>(
+    (input) =>
+      downloadCsv(input, {
+        apiUrl: process.env.NEXT_PUBLIC_API_URL,
+        getToken: () => latest.current(),
+      }),
+    [],
+  );
   return (
     <SessionContext value={{ signedIn: Boolean(isSignedIn) }}>
       <UploadContext value={upload}>
-        <ApolloProvider client={client}>{children}</ApolloProvider>
+        <ExportContext value={exportCsv}>
+          <ApolloProvider client={client}>{children}</ApolloProvider>
+        </ExportContext>
       </UploadContext>
     </SessionContext>
   );

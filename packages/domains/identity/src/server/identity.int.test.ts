@@ -136,6 +136,162 @@ describe('identity (real Postgres via testcontainers)', () => {
     ).toBe(1);
   });
 
+  /** A row in every table a household has something in. */
+  const fill = async (householdId: string, invitedById: string) => {
+    const hh = { householdId };
+    const day = new Date('2026-01-31');
+    const name = 'demo';
+    const account = () =>
+      db.account.create({
+        data: { ...hh, name, type: 'bank', currency: 'ILS' },
+      });
+    const [{ id: accountId }, { id: other }] = [
+      await account(),
+      await account(),
+    ];
+    const category = (parentId?: string) =>
+      db.category.create({
+        data: { ...hh, name, kind: 'expense', color: '#000000', parentId },
+      });
+    const { id: parentId } = await category();
+    const { id: categoryId } = await category(parentId);
+    const row = {
+      ...hh,
+      accountId,
+      date: day,
+      amount: '-5',
+      currency: 'ILS',
+      description: name,
+    };
+    const { id: transactionId } = await db.transaction.create({
+      data: { ...row, categoryId, dedupeKey: '1' },
+    });
+    await db.transaction.create({
+      data: {
+        ...row,
+        kind: 'transfer',
+        counterpartAccountId: other,
+        dedupeKey: '2',
+      },
+    });
+    await db.balanceCheck.create({
+      data: { ...hh, accountId, date: day, balance: '1' },
+    });
+    await db.dismissedSuggestion.create({ data: { ...hh, key: 'k' } });
+    await db.dismissedBillSuggestion.create({ data: { ...hh, key: 'k' } });
+    await db.rule.create({
+      data: { ...hh, match: 'contains', pattern: 'x', categoryId, priority: 1 },
+    });
+    await db.budget.create({
+      data: { ...hh, categoryId, month: '2026-01', planned: '1' },
+    });
+    await db.importJob.create({ data: { ...hh, accountId } });
+    await db.bill.create({
+      data: {
+        ...hh,
+        name,
+        accountId,
+        categoryId,
+        expectedAmount: '5',
+        everyMonths: 1,
+        dayOfMonth: 31,
+        startsOn: day,
+        occurrences: { create: { ...hh, dueDate: day, transactionId } },
+      },
+    });
+    const { id: linkedHoldingId } = await db.holding.create({
+      data: {
+        ...hh,
+        name,
+        kind: 'savings',
+        valuations: { create: { ...hh, date: day, value: '1' } },
+      },
+    });
+    await db.goal.create({
+      data: {
+        ...hh,
+        name,
+        target: '1',
+        linkedHoldingId,
+        contributions: { create: { ...hh, date: day, amount: '1' } },
+      },
+    });
+    await db.goal.create({
+      data: { ...hh, name, target: '1', linkedAccountId: accountId },
+    });
+    await db.invite.create({
+      data: { ...hh, invitedById, tokenHash: householdId, expiresAt: day },
+    });
+  };
+  /** Rows per table, from the catalog: a new table without a row in `fill` shows up as 0. */
+  const rowsOf = async (householdId: string) => {
+    const tables = await db.$queryRaw<{ name: string }[]>`
+      SELECT table_name::text AS name FROM information_schema.columns
+      WHERE table_schema = 'public' AND column_name = 'householdId' ORDER BY 1`;
+    const counts: Record<string, number> = {};
+    for (const { name } of tables) {
+      const [r] = await db.$queryRawUnsafe<{ n: number }[]>(
+        `SELECT COUNT(*)::int AS n FROM "${name}" WHERE "householdId" = $1`,
+        householdId,
+      );
+      counts[name] = r!.n;
+    }
+    return counts;
+  };
+
+  it('deletes a household from every table, and only that one', async () => {
+    const { owner, own, guest } = await joined('gone');
+    const stays = await login('stays');
+    await fill(owner.householdId, owner.userId);
+    await fill(stays.householdId, stays.userId);
+    const before = await rowsOf(owner.householdId);
+    const others = await rowsOf(stays.householdId);
+    expect(Object.keys(before).length).toBeGreaterThan(15);
+    expect(Object.entries(before).filter(([, n]) => n === 0)).toEqual([]);
+
+    await expect(
+      service.deleteHousehold(guest, 'DELETE'),
+    ).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } });
+    expect(await rowsOf(owner.householdId)).toEqual(before);
+
+    expect(await service.deleteHousehold(owner, 'DELETE')).toBe(true);
+    expect(
+      Object.values(await rowsOf(owner.householdId)).every((n) => n === 0),
+    ).toBe(true);
+    expect(await db.household.count({ where: { id: owner.householdId } })).toBe(
+      0,
+    );
+    expect(await rowsOf(stays.householdId)).toEqual(others);
+    // The guest is back in their own household; the owner starts over.
+    expect((await login('gone_guest')).householdId).toBe(own.householdId);
+    const fresh = await login('gone_owner');
+    expect(fresh.userId).toBe(owner.userId);
+    expect(fresh.householdId).not.toBe(owner.householdId);
+  });
+
+  it.each([1, 2, 3, 4, 5])(
+    'deleting twice at once while someone joins leaves nothing behind (%d)',
+    async (n) => {
+      const owner = await login(`twice_owner_${n}`);
+      const guest = await login(`twice_guest_${n}`);
+      const { token } = await service.inviteMember(owner);
+      const results = await Promise.allSettled([
+        service.deleteHousehold(owner, 'DELETE'),
+        service.deleteHousehold(owner, 'DELETE'),
+        service.acceptInvite(guest, token),
+      ]);
+      expect(
+        results.slice(0, 2).filter((r) => r.status === 'fulfilled'),
+      ).toHaveLength(1);
+      expect(
+        Object.values(await rowsOf(owner.householdId)).every((n) => n === 0),
+      ).toBe(true);
+      expect((await login(`twice_guest_${n}`)).householdId).toBe(
+        guest.householdId,
+      );
+    },
+  );
+
   it('rejects an expired invite', async () => {
     const owner = await login('clerk_owner2');
     const guest = await login('clerk_guest2');

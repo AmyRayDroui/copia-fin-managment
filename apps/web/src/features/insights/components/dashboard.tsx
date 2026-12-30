@@ -122,7 +122,16 @@ export function Dashboard() {
           slices={slices}
           labelOf={labelOf}
         />
-        <TrendChart trend={s.trend} month={shown.current} />
+        <TrendChart
+          title={t('insights.dashboard.trend')}
+          trend={s.trend}
+          month={shown.current}
+          action={
+            <Link className="font-bold underline" href="/year">
+              {t('insights.year.open')}
+            </Link>
+          }
+        />
       </div>
     );
   }

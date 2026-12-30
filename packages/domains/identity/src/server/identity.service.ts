@@ -1,5 +1,6 @@
 import { isLocale } from '@hl/i18n';
 import { RealtimeService } from '@hl/realtime/server';
+import { DELETE_CONFIRMATION } from '../shared/index.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { GraphQLError } from 'graphql';
@@ -110,6 +111,24 @@ export class IdentityService {
     );
     if (!me) throw fail('MEMBER_NOT_FOUND');
     await this.remove(tenant.householdId, me);
+    return true;
+  }
+
+  /**
+   * Everything in the household, for every member and for good. Each of them gets a fresh one (or
+   * another one they are in) with their next request.
+   */
+  async deleteHousehold(
+    tenant: AuthTenant,
+    confirmation: string,
+  ): Promise<boolean> {
+    if (confirmation !== DELETE_CONFIRMATION)
+      throw fail('CONFIRMATION_REQUIRED');
+    const { householdId } = tenant;
+    const users = await this.repo.deleteHousehold(householdId, tenant.userId);
+    if (!users) throw fail('FORBIDDEN');
+    for (const userId of users)
+      await this.realtime.disconnect({ householdId, userId });
     return true;
   }
 

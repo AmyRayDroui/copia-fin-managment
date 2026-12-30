@@ -105,6 +105,12 @@ export function netWorthOperations(s: DemoState): Operations {
     },
   ];
 
+  s.onWipe.push(() => {
+    holdings.length = 0;
+    goals.length = 0;
+    checks.clear();
+  });
+
   const difference = (id: string, c: { date: string; balance: number }) => {
     const ours = balanceOn(s, id, c.date);
     return ours === undefined

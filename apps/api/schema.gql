@@ -262,6 +262,7 @@ type Mutation {
   deleteContribution(id: ID!): Goal!
   deleteGoal(id: ID!): Boolean!
   deleteHolding(id: ID!): Boolean!
+  deleteHousehold(confirmation: String!): Boolean!
   deleteRule(id: ID!): Boolean!
   deleteTransaction(id: ID!): Boolean!
   deleteValuation(date: String!, holdingId: ID!): Holding!
@@ -328,6 +329,7 @@ type Query {
   suggestions: [Suggestion!]!
   transactions(after: String, filter: TransactionFilterInput, first: Int): TransactionConnection!
   transferCandidates(id: ID!): [Transaction!]!
+  yearSummary(year: Int!): YearSummary!
 }
 
 type Rule {
@@ -364,6 +366,12 @@ type Suggestion {
 
 type SummaryChanged {
   changed: Boolean!
+}
+
+type Totals {
+  expense: Money!
+  income: Money!
+  net: Money!
 }
 
 type Transaction {
@@ -456,4 +464,24 @@ type Valuation {
 input ValuationInput {
   date: String!
   value: Money!
+}
+
+type YearCategory {
+  categoryId: ID
+  count: Int!
+  kind: String!
+  previous: Money!
+  total: Money!
+}
+
+type YearSummary {
+  byCategory: [YearCategory!]!
+  expense: Money!
+  income: Money!
+  months: [MonthTotals!]!
+  net: Money!
+  previous: Totals
+  previousTo: String!
+  transfersLeftOut: Int!
+  year: Int!
 }

@@ -8,6 +8,7 @@ import { DemoRoot } from '../../../demo/enabled';
 import { schemes, type SchemePref } from '../../../lib/theme/scheme';
 import { useApp } from '../../../providers/app';
 import { useSession } from '../../../providers/session';
+import { DeleteHousehold } from './delete-household';
 import { HouseholdCard } from './household-card';
 
 /** Settings: language (en/he; a direction change restarts the app), theme, sign out. */
@@ -61,6 +62,7 @@ export function Settings() {
           onChange={setSchemePref}
         />
       </Card>
+      <DeleteHousehold />
       {canSignOut ? (
         <Button
           variant="outline"

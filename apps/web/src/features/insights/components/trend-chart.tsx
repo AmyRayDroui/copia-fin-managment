@@ -3,29 +3,36 @@
 import type { Locale } from '@hl/i18n';
 import { dir } from '@hl/i18n';
 import { useLocale, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { monthLabel } from '../../../lib/format';
 import { TREND_VIEW, trendGeometry, type TrendMonth } from '../lib/trend';
 
-/** Six months of income vs. spending bars; the selected month is emphasised. Mirrored in RTL. */
+/** Income vs. spending bars per month; the selected one, if any, is emphasised. Mirrored in RTL. */
 export function TrendChart({
+  title,
   trend,
   month,
+  action,
+  children,
 }: {
+  title: string;
   trend: TrendMonth[];
-  month: string;
+  month?: string;
+  /** Next to the title. */
+  action?: ReactNode;
+  children?: ReactNode;
 }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
-  const geo = trendGeometry(trend, month, dir(locale) === 'rtl');
+  const geo = trendGeometry(trend, month ?? '', dir(locale) === 'rtl');
   const { width, height } = TREND_VIEW;
   return (
     <section className="card trend">
-      <h2>{t('insights.dashboard.trend')}</h2>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={t('insights.dashboard.trend')}
-      >
+      <div className="flex flex-wrap items-baseline justify-between gap-2.5">
+        <h2>{title}</h2>
+        {action}
+      </div>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
         {geo.gridY.map((y, i) => (
           <line
             key={i}
@@ -39,7 +46,7 @@ export function TrendChart({
           />
         ))}
         {geo.bars.map((b, i) => {
-          const dim = b.selected ? 1 : 0.5;
+          const dim = b.selected || !month ? 1 : 0.5;
           const delay = { animationDelay: `${i * 60}ms` };
           return (
             <g key={b.month}>
@@ -85,6 +92,7 @@ export function TrendChart({
           {t('insights.dashboard.expense')}
         </span>
       </div>
+      {children}
     </section>
   );
 }

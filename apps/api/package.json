@@ -33,6 +33,7 @@
     "@hl/budgeting": "workspace:*",
     "@hl/categorization": "workspace:*",
     "@hl/db": "workspace:*",
+    "@hl/exports": "workspace:*",
     "@hl/goals": "workspace:*",
     "@hl/identity": "workspace:*",
     "@hl/ingestion": "workspace:*",

@@ -56,6 +56,8 @@ export class DemoState {
   ];
   readonly jobs: Row[] = [];
   readonly dismissed = new Set<string>();
+  /** Domains that keep rows of their own empty them here. */
+  readonly onWipe: (() => void)[] = [];
   /** `month|categoryId` -> what someone planned instead of the default. */
   readonly planned = new Map<string, number>();
   readonly defaultBudgets = new Map(DEMO_BUDGETS);
@@ -71,6 +73,16 @@ export class DemoState {
 
   nextId(kind: string) {
     return `demo-${kind}-${++this.seq}`;
+  }
+
+  /** A household that was just created: the built-in categories and nothing else. */
+  wipe() {
+    this.transactions = [];
+    for (const rows of [this.accounts, this.rules, this.jobs]) rows.length = 0;
+    this.categories.splice(0, this.categories.length, ...demoCategories());
+    for (const kept of [this.dismissed, this.planned, this.defaultBudgets])
+      kept.clear();
+    this.onWipe.forEach((empty) => empty());
   }
 
   subscribe(op: string, listener: Listener) {

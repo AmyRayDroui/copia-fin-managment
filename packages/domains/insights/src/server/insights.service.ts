@@ -7,7 +7,7 @@ import {
 } from '@hl/budgeting';
 import { LedgerService } from '@hl/ledger/server';
 import { round2, sum } from '@hl/money';
-import type { CategoryTotal } from '@hl/ledger';
+import type { CategoryTotal, MonthCategoryTotal } from '@hl/ledger';
 import type { TenantContext } from '@hl/tenancy';
 import { Inject, Injectable } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
@@ -35,6 +35,20 @@ export interface MonthSummary extends MonthTotals {
   transfersLeftOut: number;
   /** The last 6 months ending at `month`, oldest first. */
   trend: MonthTotals[];
+}
+
+export type Totals = Omit<MonthTotals, 'month'>;
+export interface YearSummary extends Totals {
+  year: number;
+  /** January to December, also the ones without any row. */
+  months: MonthTotals[];
+  /** Per category, with the same category in the part of the previous year up to `previousTo`. */
+  byCategory: (CategorySummary & { previous: number })[];
+  transfersLeftOut: number;
+  /** YYYY-MM-DD: its last day; for a year that is not over yet, the same day a year ago. */
+  previousTo: string;
+  /** Null when there is nothing to compare with. */
+  previous: Totals | null;
 }
 
 @Injectable()
@@ -75,6 +89,97 @@ export class InsightsService {
       })),
     };
   }
+
+  async yearSummary(
+    tenant: TenantContext,
+    year: number,
+    today = new Date().toISOString().slice(0, 10),
+  ): Promise<YearSummary> {
+    if (!Number.isInteger(year) || year < 1900 || year > 9998)
+      throw fail('INVALID_YEAR');
+    const range = { from: `${year}-01-01`, to: `${year}-12-31` };
+    const sameDay = today.slice(5) === '02-29' ? '02-28' : today.slice(5);
+    const previousTo = `${year - 1}-${today.startsWith(`${year}-`) ? sameDay : '12-31'}`;
+    const [categories, transfersLeftOut, rows, before] = await Promise.all([
+      this.ledger.categories(tenant),
+      this.ledger.countTransfers(tenant, range),
+      this.ledger.aggregateByMonth(tenant, range),
+      this.ledger.aggregateByMonth(tenant, {
+        from: `${year - 1}-01-01`,
+        to: previousTo,
+      }),
+    ]);
+    const kinds = new Map(
+      categories.map((c) => [c.id, c.kind as CategoryKind]),
+    );
+    const current = monthly(year, rows, kinds);
+    const previous = monthly(year - 1, before, kinds);
+    const was = perCategory(previous);
+    const is = perCategory(current);
+    return {
+      year,
+      ...totals(current),
+      months: current.map(({ month, income, expense, net }) => ({
+        month,
+        income,
+        expense,
+        net,
+      })),
+      byCategory: [...new Set([...is.keys(), ...was.keys()])]
+        .map((key) => {
+          const { categoryId, kind } = (is.get(key) ?? was.get(key))!;
+          return {
+            categoryId,
+            kind,
+            total: is.get(key)?.total ?? 0,
+            count: is.get(key)?.count ?? 0,
+            previous: was.get(key)?.total ?? 0,
+          };
+        })
+        .sort((a, b) => b.total - a.total || b.previous - a.previous),
+      transfersLeftOut,
+      previousTo,
+      previous: before.length > 0 ? totals(previous) : null,
+    };
+  }
+}
+
+type Month = ReturnType<typeof summarize>;
+
+function monthly(
+  year: number,
+  rows: MonthCategoryTotal[],
+  kinds: Map<string, CategoryKind>,
+): Month[] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = shiftMonth(`${year}-01`, i);
+    return summarize(
+      month,
+      rows.filter((r) => r.month === month),
+      kinds,
+    );
+  });
+}
+
+/** The year is the sum of its months, never a query of its own that could disagree with them. */
+function totals(months: Month[]): Totals {
+  const income = sum(months.map((m) => m.income));
+  const expense = sum(months.map((m) => m.expense));
+  return { income, expense, net: round2(income - expense) };
+}
+
+function perCategory(months: Month[]): Map<string, CategorySummary> {
+  const out = new Map<string, CategorySummary>();
+  for (const c of months.flatMap((m) => m.byCategory)) {
+    const key = `${c.kind}|${c.categoryId}`;
+    const so = out.get(key);
+    out.set(key, {
+      ...c,
+      total: sum([so?.total ?? 0, c.total]),
+      count: (so?.count ?? 0) + c.count,
+    });
+  }
+  return out;
 }
 
 /**

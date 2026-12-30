@@ -57,4 +57,6 @@ export abstract class ImportJobRepository {
     before: Date,
   ): Promise<{ id: string; filePath: string }[]>;
   abstract clearFile(id: string): Promise<void>;
+  /** Which of these stored names a job still has. */
+  abstract knownFiles(names: string[]): Promise<string[]>;
 }

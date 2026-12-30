@@ -535,6 +535,12 @@ body {
     border-block-end: 1px solid var(--line);
     white-space: nowrap;
   }
+  .year-tbl tbody th {
+    font-size: 14px;
+    color: var(--ink);
+    border-block-start: 1px solid var(--line);
+    white-space: normal;
+  }
   .bar-r {
     transform-box: fill-box;
     transform-origin: 50% 100%;
@@ -955,11 +961,15 @@ body {
   .kpi b {
     font-size: 18px;
   }
-  /* seven digits need more room than a third of a phone */
-  .nw-kpis {
+  /* the chart is scaled down to fit, its labels with it */
+  .trend text {
+    font-size: 18px;
+  }
+  /* long amounts need more room than a third of a phone */
+  .kpis-wide {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .nw-kpis .k-net {
+  .kpis-wide .k-net {
     grid-column: 1 / -1;
   }
   .nw-months .nw-odd {

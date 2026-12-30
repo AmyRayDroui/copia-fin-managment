@@ -8,6 +8,7 @@ import bills_en from '@hl/bills/locales/en.json';
 import budgeting_en from '@hl/budgeting/locales/en.json';
 import categorization_en from '@hl/categorization/locales/en.json';
 import goals_en from '@hl/goals/locales/en.json';
+import exports_en from '@hl/exports/locales/en.json';
 import identity_en from '@hl/identity/locales/en.json';
 import ingestion_en from '@hl/ingestion/locales/en.json';
 import insights_en from '@hl/insights/locales/en.json';
@@ -20,6 +21,7 @@ import bills_he from '@hl/bills/locales/he.json';
 import budgeting_he from '@hl/budgeting/locales/he.json';
 import categorization_he from '@hl/categorization/locales/he.json';
 import goals_he from '@hl/goals/locales/he.json';
+import exports_he from '@hl/exports/locales/he.json';
 import identity_he from '@hl/identity/locales/he.json';
 import ingestion_he from '@hl/ingestion/locales/he.json';
 import insights_he from '@hl/insights/locales/he.json';
@@ -37,6 +39,7 @@ export const catalogs: Record<Locale, Record<string, Messages>> = {
     budgeting: budgeting_en,
     categorization: categorization_en,
     goals: goals_en,
+    exports: exports_en,
     identity: identity_en,
     ingestion: ingestion_en,
     insights: insights_en,
@@ -51,6 +54,7 @@ export const catalogs: Record<Locale, Record<string, Messages>> = {
     budgeting: budgeting_he,
     categorization: categorization_he,
     goals: goals_he,
+    exports: exports_he,
     identity: identity_he,
     ingestion: ingestion_he,
     insights: insights_he,
