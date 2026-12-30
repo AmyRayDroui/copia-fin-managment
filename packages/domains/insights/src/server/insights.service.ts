@@ -31,6 +31,8 @@ export interface MonthTotals {
 }
 export interface MonthSummary extends MonthTotals {
   byCategory: CategorySummary[];
+  /** Transfers dated this month: not part of any total here. */
+  transfersLeftOut: number;
   /** The last 6 months ending at `month`, oldest first. */
   trend: MonthTotals[];
 }
@@ -47,8 +49,9 @@ export class InsightsService {
     const months = Array.from({ length: TREND_MONTHS }, (_, i) =>
       shiftMonth(month, i + 1 - TREND_MONTHS),
     );
-    const [categories, ...perMonth] = await Promise.all([
+    const [categories, transfersLeftOut, ...perMonth] = await Promise.all([
       this.ledger.categories(tenant),
+      this.ledger.countTransfers(tenant, monthRange(month)),
       ...months.map((m) =>
         this.ledger.aggregateByCategory(tenant, monthRange(m)),
       ),
@@ -63,6 +66,7 @@ export class InsightsService {
     return {
       ...current,
       byCategory,
+      transfersLeftOut,
       trend: summaries.map(({ month: m, income, expense, net }) => ({
         month: m,
         income,

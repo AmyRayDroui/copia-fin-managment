@@ -17,6 +17,7 @@ model Account {
 
   // Back-relation of ledger's Transaction.account. RESTRICT: an account with rows cannot be deleted.
   transactions Transaction[]
+  counterparts Transaction[] @relation("TransferCounterpart")
 
   @@index([householdId])
 }

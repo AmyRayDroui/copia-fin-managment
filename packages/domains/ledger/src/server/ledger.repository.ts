@@ -1,5 +1,9 @@
 import type { Money } from '@hl/money';
-import type { CategoryKind, CategoryTotal } from '../shared/index.js';
+import type {
+  CategoryKind,
+  CategoryTotal,
+  TransactionKind,
+} from '../shared/index.js';
 
 export interface CategoryView {
   id: string;
@@ -21,13 +25,23 @@ export interface TransactionView {
   categoryId: string | null;
   note: string | null;
   importJobId: string | null;
+  kind: TransactionKind;
+  /** Transfers only: the other account, when known. */
+  counterpartAccountId: string | null;
+  /** Transfers only: the same value on both sides of a pair. */
+  transferPairId: string | null;
 }
+export type TransferPatch = Pick<
+  TransactionView,
+  'kind' | 'counterpartAccountId' | 'transferPairId'
+>;
 export interface TransactionFilter {
   from?: string;
   to?: string;
   accountId?: string;
   categoryId?: string;
   text?: string;
+  kind?: TransactionKind;
   /** Only rows without a category (internal: not part of the GraphQL filter). */
   uncategorized?: boolean;
 }
@@ -63,6 +77,8 @@ export interface CategoryData {
 export abstract class LedgerRepository {
   /** Runs `fn` in one database transaction; other domains' repositories join it through `clientFor`. */
   abstract transaction<T>(fn: () => Promise<T>): Promise<T>;
+  /** Runs `fn` once the open transaction commits; at once when there is none. */
+  abstract afterCommit(fn: () => Promise<void>): Promise<void>;
   /** Idempotent and race-safe: creates the missing system categories. */
   abstract ensureSystemCategories(
     householdId: string,
@@ -94,6 +110,10 @@ export abstract class LedgerRepository {
     after: PageCursor | null,
     take: number,
   ): Promise<TransactionView[]>;
+  abstract findTransaction(
+    householdId: string,
+    id: string,
+  ): Promise<TransactionView | null>;
   abstract updateTransaction(
     householdId: string,
     id: string,
@@ -114,7 +134,26 @@ export abstract class LedgerRepository {
     householdId: string,
     rows: NewTransaction[],
   ): Promise<number>;
-  /** Deletes the rows that came from one import job (ingestion rollback); returns the deleted count. */
+  /** Locks the given rows and the other side of any pair among them, until the transaction ends. */
+  abstract lockWithPairs(
+    householdId: string,
+    ids: string[],
+  ): Promise<TransactionView[]>;
+  abstract setTransfer(
+    householdId: string,
+    id: string,
+    patch: TransferPatch,
+  ): Promise<void>;
+  /** Unpaired rows of other accounts with the opposite amount, dated `from..to`. */
+  abstract oppositeRows(
+    tx: TransactionView,
+    householdId: string,
+    range: { from: string; to: string },
+  ): Promise<TransactionView[]>;
+  /**
+   * Deletes the rows that came from one import job (ingestion rollback); returns the deleted count.
+   * The other side of a pair stays a transfer, but no longer points at a row that is gone.
+   */
   abstract deleteByImportJob(
     householdId: string,
     importJobId: string,
@@ -124,7 +163,16 @@ export abstract class LedgerRepository {
     householdId: string,
     importJobId: string,
   ): Promise<number>;
-  /** Exact SQL SUM on NUMERIC, grouped by category, over `from..to` (inclusive, `YYYY-MM-DD`). */
+  /** Rows of one kind over `from..to` (inclusive). */
+  abstract countKind(
+    householdId: string,
+    kind: TransactionKind,
+    range: { from: string; to: string },
+  ): Promise<number>;
+  /**
+   * Exact SQL SUM on NUMERIC, grouped by category, over `from..to` (inclusive, `YYYY-MM-DD`).
+   * Transfers are left out: they are neither income nor expense.
+   */
   abstract aggregateByCategory(
     householdId: string,
     range: { from: string; to: string; accountId?: string },

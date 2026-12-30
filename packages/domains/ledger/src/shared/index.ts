@@ -3,6 +3,10 @@ import type { Money } from '@hl/money';
 export const categoryKinds = ['income', 'expense'] as const;
 export type CategoryKind = (typeof categoryKinds)[number];
 
+/** A transfer moves money between the household's own accounts: it is neither income nor expense. */
+export const transactionKinds = ['regular', 'transfer'] as const;
+export type TransactionKind = (typeof transactionKinds)[number];
+
 /** Routing key published (with `{ householdId, count }`) whenever a household's transactions change. */
 export const TRANSACTIONS_CHANGED = 'ledger.transactions.changed';
 

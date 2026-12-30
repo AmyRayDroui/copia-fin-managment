@@ -4,10 +4,12 @@ import { MoneyScalar } from '@hl/money/server';
 import type { TenantContext } from '@hl/tenancy';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
+import { randomUUID } from 'node:crypto';
 import {
   categoryKinds,
   SYSTEM_CATEGORIES,
   TRANSACTIONS_CHANGED,
+  transactionKinds,
   type CategoryTotal,
 } from '../shared/index.js';
 import {
@@ -24,6 +26,9 @@ const fail = (code: string) => new GraphQLError(code, { extensions: { code } });
 export const DEFAULT_PAGE = 50;
 export const MAX_PAGE = 200;
 export const MAX_BULK = 1000;
+/** How far apart the two sides of a transfer may be when someone looks for the other side. */
+export const PAIR_DAYS = 10;
+export const MAX_CANDIDATES = 10;
 
 const isDay = (s: string) => {
   const d = new Date(s);
@@ -33,6 +38,10 @@ const isDay = (s: string) => {
     d.toISOString().slice(0, 10) === s
   );
 };
+const shiftDay = (s: string, days: number) =>
+  new Date(Date.parse(s) + days * 86_400_000).toISOString().slice(0, 10);
+const daysApart = (a: string, b: string) =>
+  Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 const isColor = (s: string) => /^#[0-9a-fA-F]{6}$/.test(s);
 
 function assertDay(s: string | undefined, code: string) {
@@ -81,17 +90,24 @@ export class LedgerService {
     this.cleanups.push(cleanup);
   }
 
-  /** A failed publish must not fail (or roll back) a write that already committed. */
+  /**
+   * Published after the commit, so whoever reacts sees the new data. A failed publish must not
+   * fail a write that already committed.
+   */
   private async changed(tenant: TenantContext, count: number) {
     if (count === 0) return;
-    try {
-      await this.messaging.publish(TRANSACTIONS_CHANGED, {
-        householdId: tenant.householdId,
-        count,
-      });
-    } catch (e) {
-      this.log.warn(`could not publish ${TRANSACTIONS_CHANGED}: ${String(e)}`);
-    }
+    await this.repo.afterCommit(async () => {
+      try {
+        await this.messaging.publish(TRANSACTIONS_CHANGED, {
+          householdId: tenant.householdId,
+          count,
+        });
+      } catch (e) {
+        this.log.warn(
+          `could not publish ${TRANSACTIONS_CHANGED}: ${String(e)}`,
+        );
+      }
+    });
   }
 
   // ---- categories (system categories are created lazily, see categories()) ----
@@ -205,6 +221,8 @@ export class LedgerService {
       throw fail('INVALID_FILTER');
     assertDay(filter.from, 'INVALID_FILTER');
     assertDay(filter.to, 'INVALID_FILTER');
+    if (filter.kind != null && !transactionKinds.includes(filter.kind))
+      throw fail('INVALID_FILTER');
     const text = filter.text?.trim();
     const rows = await this.repo.page(
       tenant.householdId,
@@ -272,6 +290,105 @@ export class LedgerService {
     return count;
   }
 
+  // ---- transfers ----
+
+  /**
+   * Marks a row as a transfer, optionally to a known account, or paired with its other side. Both
+   * sides of a pair are transfers of opposite amounts in different accounts (INV-10).
+   */
+  async markTransfer(
+    tenant: TenantContext,
+    id: string,
+    to: { counterpartAccountId?: string | null; pairWithId?: string | null },
+  ): Promise<TransactionView> {
+    const { counterpartAccountId, pairWithId } = to;
+    if (counterpartAccountId)
+      await this.accounts.assertOwned(tenant, [counterpartAccountId]);
+    return this.repo.transaction(async () => {
+      const rows = await this.repo.lockWithPairs(
+        tenant.householdId,
+        pairWithId ? [id, pairWithId] : [id],
+      );
+      const get = (rowId: string) => {
+        const row = rows.find((r) => r.id === rowId);
+        if (!row) throw fail('TRANSACTION_NOT_FOUND');
+        if (row.transferPairId) throw fail('TRANSFER_ALREADY_PAIRED');
+        return row;
+      };
+      const row = get(id);
+      const other = pairWithId ? get(pairWithId) : null;
+      const counterpart = other?.accountId ?? counterpartAccountId ?? null;
+      if (
+        counterpart === row.accountId ||
+        (counterpartAccountId && counterpartAccountId !== counterpart) ||
+        (other &&
+          (row.amount === 0 ||
+            row.amount !== -other.amount ||
+            row.currency !== other.currency))
+      )
+        throw fail('INVALID_TRANSFER');
+      const patch = {
+        kind: 'transfer' as const,
+        counterpartAccountId: counterpart,
+        transferPairId: other && randomUUID(),
+      };
+      await this.repo.setTransfer(tenant.householdId, id, patch);
+      if (other)
+        await this.repo.setTransfer(tenant.householdId, other.id, {
+          ...patch,
+          counterpartAccountId: row.accountId,
+        });
+      await this.changed(tenant, other ? 2 : 1);
+      return { ...row, ...patch };
+    });
+  }
+
+  /** Back to regular income or expense, on both sides of a pair. */
+  async unmarkTransfer(
+    tenant: TenantContext,
+    id: string,
+  ): Promise<TransactionView> {
+    const patch = {
+      kind: 'regular' as const,
+      counterpartAccountId: null,
+      transferPairId: null,
+    };
+    return this.repo.transaction(async () => {
+      const rows = await this.repo.lockWithPairs(tenant.householdId, [id]);
+      const row = rows.find((r) => r.id === id);
+      if (!row) throw fail('TRANSACTION_NOT_FOUND');
+      for (const r of rows)
+        await this.repo.setTransfer(tenant.householdId, r.id, patch);
+      await this.changed(tenant, rows.length);
+      return { ...row, ...patch };
+    });
+  }
+
+  /** Rows that could be the other side of this one, nearest date first. */
+  async transferCandidates(
+    tenant: TenantContext,
+    id: string,
+  ): Promise<TransactionView[]> {
+    const row = await this.repo.findTransaction(tenant.householdId, id);
+    if (!row) throw fail('TRANSACTION_NOT_FOUND');
+    if (row.amount === 0) return [];
+    const found = await this.repo.oppositeRows(row, tenant.householdId, {
+      from: shiftDay(row.date, -PAIR_DAYS),
+      to: shiftDay(row.date, PAIR_DAYS),
+    });
+    return found
+      .sort((a, b) => daysApart(a.date, row.date) - daysApart(b.date, row.date))
+      .slice(0, MAX_CANDIDATES);
+  }
+
+  /** How many transfers `aggregateByCategory` leaves out of the same range. */
+  countTransfers(
+    tenant: TenantContext,
+    range: { from: string; to: string },
+  ): Promise<number> {
+    return this.repo.countKind(tenant.householdId, 'transfer', range);
+  }
+
   /** Bulk insert for ingestion; duplicates of (accountId, dedupeKey) are skipped. Returns the inserted count. */
   async insertMany(
     tenant: TenantContext,
@@ -311,9 +428,8 @@ export class LedgerService {
     tenant: TenantContext,
     importJobId: string,
   ): Promise<number> {
-    const count = await this.repo.deleteByImportJob(
-      tenant.householdId,
-      importJobId,
+    const count = await this.repo.transaction(() =>
+      this.repo.deleteByImportJob(tenant.householdId, importJobId),
     );
     await this.changed(tenant, count);
     return count;
@@ -327,7 +443,10 @@ export class LedgerService {
     return this.repo.countByImportJob(tenant.householdId, importJobId);
   }
 
-  /** Exact totals per category: SQL SUM on NUMERIC, never summed as floats in JS. For budgeting / insights. */
+  /**
+   * Exact totals per category, without transfers: SQL SUM on NUMERIC, never summed as floats in
+   * JS. For budgeting / insights.
+   */
   aggregateByCategory(
     tenant: TenantContext,
     range: { from: string; to: string; accountId?: string },

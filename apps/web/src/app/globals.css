@@ -637,6 +637,8 @@ body {
 
   /* ledger table */
   .tbl-wrap {
+    /* Keeps the visually hidden labels inside it, instead of widening the page. */
+    position: relative;
     overflow-x: auto;
   }
   .tbl {

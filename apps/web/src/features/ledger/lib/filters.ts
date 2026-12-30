@@ -1,3 +1,5 @@
+import { isMonth, monthRange } from '@hl/budgeting';
+import { transactionKinds, type TransactionKind } from '@hl/ledger';
 import type { TransactionsQueryVariables } from '@hl/ledger/client';
 
 export interface LedgerFilters {
@@ -6,6 +8,7 @@ export interface LedgerFilters {
   to: string;
   accountId: string;
   categoryId: string;
+  kind: TransactionKind | '';
   text: string;
 }
 
@@ -14,10 +17,23 @@ export const EMPTY_FILTERS: LedgerFilters = {
   to: '',
   accountId: '',
   categoryId: '',
+  kind: '',
   text: '',
 };
 
 export const PAGE_SIZE = 50;
+
+/** `/transactions?month=2026-12&kind=transfer`, as other pages link to it; anything else is ignored. */
+export function fromSearch(
+  params: Record<string, string | string[] | undefined>,
+): LedgerFilters {
+  const { month, kind } = params;
+  return {
+    ...EMPTY_FILTERS,
+    ...(typeof month === 'string' && isMonth(month) ? monthRange(month) : {}),
+    kind: transactionKinds.find((k) => k === kind) ?? '',
+  };
+}
 
 export const hasFilters = (f: LedgerFilters) =>
   Object.values(f).some((v) => v.trim() !== '');
@@ -36,6 +52,7 @@ export function toFilter(
     ...(f.to ? { to: f.to } : {}),
     ...(f.accountId ? { accountId: f.accountId } : {}),
     ...(f.categoryId ? { categoryId: f.categoryId } : {}),
+    ...(f.kind ? { kind: f.kind } : {}),
     ...(text ? { text } : {}),
   };
   return Object.keys(filter).length ? filter : undefined;

@@ -20,7 +20,7 @@ pnpm turbo run build --filter=@hl/mobile^...
 pnpm mobile:demo            # = EXPO_PUBLIC_HL_DEMO=1 expo start
 ```
 
-Signed in on an in-memory fake API (`src/demo/`: summaries, budgets, paginated transactions,
+Signed in on an in-memory fake API (`packages/demo`, shared with web: summaries, budgets, paginated transactions,
 re-categorizing, and the live events that follow it). Press `i` (iOS simulator), `a` (Android
 emulator) or scan the QR code with Expo Go. Fake data only (SPEC §13). It is guarded by `__DEV__` and
 the flag, written so Metro drops the branch: a production bundle contains none of it (verified by
@@ -92,7 +92,7 @@ app/                expo-router routes: _layout (providers, auth gate), sign-in,
 src/features/<d>/   components/ (tsx) + lib/ (pure ts), per domain
 src/lib/            Apollo client + cache policy, live controller/handlers, i18n, theme, prefs, formatting
 src/platform/       the only .ts files that import React Native / Expo (excluded from coverage)
-src/demo/           dev-only fake API
+src/demo/           switches demo mode on (the fake API is `packages/demo`)
 locales/            mobile-only strings (namespace `mobile`)
 ```
 

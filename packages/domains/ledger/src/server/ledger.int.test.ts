@@ -112,6 +112,86 @@ describe('ledger (real Postgres via testcontainers)', () => {
     ).toBe(1);
   });
 
+  it('pairs and unpairs transfers, and a rollback leaves no half pair', async () => {
+    const card = await accounts.create(A, {
+      name: 'Transfer card',
+      type: 'card',
+      currency: 'ILS',
+    });
+    const add = async (n: number, over: object) => {
+      await ledger.insertMany(A, [row(n, over)]);
+      return (await db.transaction.findFirstOrThrow({
+        where: { dedupeKey: `k${n}` },
+      }))!.id;
+    };
+    const bank = await add(950, { amount: -77.7, importJobId: 'job-bank' });
+    const side = await add(951, { amount: 77.7, accountId: card.id });
+    const spare = await add(952, { amount: 77.7, accountId: card.id });
+    const read = (id: string) =>
+      db.transaction.findUniqueOrThrow({
+        where: { id },
+        select: {
+          kind: true,
+          transferPairId: true,
+          counterpartAccountId: true,
+        },
+      });
+
+    expect(
+      (await ledger.transferCandidates(A, bank)).map((t) => t.id).sort(),
+    ).toEqual([side, spare].sort());
+    expect(await ledger.transferCandidates(A, side)).toHaveLength(1);
+
+    // Two people pick a different other side at the same moment: one wins, nothing is half done.
+    const race = await Promise.allSettled(
+      [side, spare].map((pairWithId) =>
+        ledger.markTransfer(A, bank, { pairWithId }),
+      ),
+    );
+    expect(race.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const won = race[0]!.status === 'fulfilled' ? side : spare;
+    const pair = await read(bank);
+    expect(pair).toMatchObject({
+      kind: 'transfer',
+      counterpartAccountId: card.id,
+    });
+    expect(await read(won)).toEqual({
+      ...pair,
+      counterpartAccountId: accA.id,
+    });
+
+    // Both sides unmarked at once: no deadlock, both regular.
+    await Promise.all([bank, won].map((id) => ledger.unmarkTransfer(A, id)));
+    const regular = {
+      kind: 'regular',
+      transferPairId: null,
+      counterpartAccountId: null,
+    };
+    expect([await read(bank), await read(won)]).toEqual([regular, regular]);
+
+    await ledger.markTransfer(A, bank, { pairWithId: won });
+    expect(await ledger.deleteByImportJob(A, 'job-bank')).toBe(1);
+    expect(await read(won)).toEqual({
+      kind: 'transfer',
+      transferPairId: null,
+      counterpartAccountId: accA.id,
+    });
+
+    // The database refuses what the service would never write.
+    await expect(
+      db.transaction.update({
+        where: { id: won },
+        data: { kind: 'regular' },
+      }),
+    ).rejects.toThrow('Transaction_transfer_fields_check');
+    await expect(
+      db.transaction.updateMany({
+        where: { id: { in: [side, spare] } },
+        data: { kind: 'transfer', transferPairId: 'same-account-twice' },
+      }),
+    ).rejects.toThrow();
+  });
+
   it('insertMany: ON CONFLICT DO NOTHING on (accountId, dedupeKey), returns the inserted count', async () => {
     const rows = [row(100), row(101), row(102)];
     expect(await ledger.insertMany(A, rows)).toBe(3);

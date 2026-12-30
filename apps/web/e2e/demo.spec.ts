@@ -30,6 +30,9 @@ const goTo = async (
     .click();
 };
 const tableRows = (page: Page) => page.locator('tbody tr');
+/** Rows with a category to choose: everything but transfers. */
+const spendingRows = (page: Page) =>
+  tableRows(page).filter({ has: page.getByRole('combobox') });
 
 for (const locale of LOCALES) {
   test.describe(`demo mode, ${locale}`, () => {
@@ -157,7 +160,7 @@ for (const locale of LOCALES) {
       await page
         .getByRole('searchbox', { name: tr(locale, 'ledger.filters.text') })
         .fill('salary');
-      await expect(tableRows(page)).toHaveCount(12);
+      await expect(tableRows(page)).toHaveCount(18);
       await page
         .getByRole('button', { name: tr(locale, 'ledger.filters.clear') })
         .click();
@@ -167,7 +170,7 @@ for (const locale of LOCALES) {
         .toBeGreaterThanOrEqual(50);
 
       // Inline: the select changes at once (optimistic) and sticks.
-      const select = tableRows(page).first().getByRole('combobox');
+      const select = spendingRows(page).first().getByRole('combobox');
       const health = await page
         .locator('option', { hasText: tr(locale, 'ledger.categories.health') })
         .first()
@@ -176,8 +179,8 @@ for (const locale of LOCALES) {
       await expect(select).toHaveValue(health!);
 
       // Bulk: select two rows, then apply a category to both.
-      await tableRows(page).nth(1).getByRole('checkbox').check();
-      await tableRows(page).nth(2).getByRole('checkbox').check();
+      await spendingRows(page).nth(1).getByRole('checkbox').check();
+      await spendingRows(page).nth(2).getByRole('checkbox').check();
       const bar = page.getByRole('region', {
         name: tr(locale, 'ledger.bulk.label'),
       });
@@ -193,12 +196,49 @@ for (const locale of LOCALES) {
         .getByRole('button', { name: tr(locale, 'ledger.bulk.apply') })
         .click();
       await expect(bar).toBeHidden();
-      await expect(tableRows(page).nth(1).getByRole('combobox')).toHaveValue(
+      await expect(spendingRows(page).nth(1).getByRole('combobox')).toHaveValue(
         transport!,
       );
-      await expect(tableRows(page).nth(2).getByRole('combobox')).toHaveValue(
+      await expect(spendingRows(page).nth(2).getByRole('combobox')).toHaveValue(
         transport!,
       );
+    });
+
+    test('transfers: the dashboard links to them, and undoing one adds it to the spending', async ({
+      page,
+    }) => {
+      // The previous month: complete, whatever day it is today.
+      await page
+        .getByRole('button', {
+          name: tr(locale, 'insights.dashboard.previousMonth'),
+        })
+        .click();
+      const spent = page.getByTestId('kpi-expense');
+      const show = page.getByRole('link', {
+        name: tr(locale, 'insights.dashboard.showTransfers'),
+      });
+      await expect(show).toHaveAttribute('href', /month=.*kind=transfer/);
+      await page.waitForTimeout(1500); // the numbers count up
+      const before = await spent.textContent();
+      await show.click();
+      await expect(tableRows(page)).toHaveCount(1);
+      await expect(tableRows(page)).toContainText(
+        tr(locale, 'ledger.transfer.marker'),
+      );
+      await tableRows(page).getByRole('button').click();
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: tr(locale, 'ledger.transfer.unmark') })
+        .click();
+      await expect(tableRows(page)).toHaveCount(0); // the filter shows transfers only
+      await goTo(page, locale, 'dashboard');
+      await page
+        .getByRole('button', {
+          name: tr(locale, 'insights.dashboard.previousMonth'),
+        })
+        .click();
+      await expect(show).toHaveCount(0);
+      await expect(spent).not.toHaveText(before!);
     });
 
     test('import: upload a fake statement, see progress, the finished toast, the error report, and the rows', async ({
@@ -330,10 +370,19 @@ test('mobile: the page links become a bottom tab bar', async ({ page }) => {
   expect(box!.width).toBeCloseTo(375, 0);
   await bar.getByRole('link', { name: tr('en', 'common.nav.import') }).click();
   await expect(page).toHaveURL(/\/import$/);
-  // No horizontal overflow on a phone.
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
 });
+
+for (const locale of LOCALES)
+  test(`mobile: no page is wider than the phone, ${locale}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const path of ['/', '/transactions', '/import', '/settings']) {
+      await open(page, locale, path);
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        path,
+      ).toBeLessThanOrEqual(375);
+    }
+  });

@@ -408,6 +408,9 @@ importers:
       '@hl/categorization':
         specifier: workspace:*
         version: link:../../packages/domains/categorization
+      '@hl/demo':
+        specifier: workspace:*
+        version: link:../../packages/demo
       '@hl/graphql':
         specifier: workspace:*
         version: link:../../packages/graphql
@@ -547,6 +550,9 @@ importers:
       '@hl/categorization':
         specifier: workspace:*
         version: link:../../packages/domains/categorization
+      '@hl/demo':
+        specifier: workspace:*
+        version: link:../../packages/demo
       '@hl/graphql':
         specifier: workspace:*
         version: link:../../packages/graphql
@@ -733,6 +739,37 @@ importers:
       prisma:
         specifier: ^7.10.1
         version: 7.10.1(@types/node@20.19.43)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+
+  packages/demo:
+    dependencies:
+      '@apollo/client':
+        specifier: ^4.3.11
+        version: 4.3.11(graphql-ws@6.5.0(graphql@16.15.0)(ws@8.23.2))(graphql@16.15.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rxjs@7.8.2)
+      '@hl/budgeting':
+        specifier: workspace:*
+        version: link:../domains/budgeting
+      '@hl/graphql':
+        specifier: workspace:*
+        version: link:../graphql
+      '@hl/money':
+        specifier: workspace:*
+        version: link:../kernel/money
+      graphql:
+        specifier: ^16.15.0
+        version: 16.15.0
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+    devDependencies:
+      '@hl/config':
+        specifier: workspace:*
+        version: link:../config
+      '@vitest/coverage-v8':
+        specifier: 4.1.12
+        version: 4.1.12(vitest@4.1.12)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.2))(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/domains/accounts:
     dependencies:

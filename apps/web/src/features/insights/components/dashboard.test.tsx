@@ -1,17 +1,18 @@
 import { ApolloLink } from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';
 import { dir } from '@hl/i18n';
+import type { MonthSummaryQuery } from '@hl/insights/client';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApolloClient } from '../../../lib/apollo/client';
-import { demoMonthSummary } from '../../../lib/demo/fixtures';
 import { formatMoney } from '../../../lib/format';
 import { REDUCED, stubMatchMedia } from '../../../testing/matchmedia';
 import { catalogs, renderApp } from '../../../testing/render';
 import { render } from '@testing-library/react';
+import { createDemoBackend, createDemoLink } from '@hl/demo';
 import { Dashboard } from './dashboard';
 
 // "Today" is mid-December 2026, so the carousel ends at 2026-12 and covers 2026-01..2026-12.
@@ -25,6 +26,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const summaryOf = (month: string) =>
+  createDemoBackend().resolve('MonthSummary', { month })![
+    'monthSummary'
+  ] as MonthSummaryQuery['monthSummary'];
 const kpi = (name: 'income' | 'expense' | 'net') =>
   screen.getByTestId(`kpi-${name}`);
 
@@ -33,7 +38,7 @@ describe('Dashboard (fake demo data)', () => {
     const { container } = renderApp(<Dashboard />);
     expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
 
-    const { monthSummary: s } = demoMonthSummary('2026-12');
+    const s = summaryOf('2026-12');
     await waitFor(() =>
       expect(kpi('income')).toHaveTextContent(formatMoney(s.income, 'en')),
     );
@@ -46,6 +51,18 @@ describe('Dashboard (fake demo data)', () => {
     expect(screen.getByRole('option', { selected: true })).toHaveAccessibleName(
       'December 2026',
     );
+  });
+
+  it('says how many transfers were left out, and links to them', async () => {
+    renderApp(<Dashboard />);
+    expect(
+      await screen.findByText(
+        /1 transfer between your accounts is not counted here/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Show transfers' }),
+    ).toHaveAttribute('href', '/transactions?month=2026-12&kind=transfer');
   });
 
   it('lists categories largest first with budget status, merging the tail into "Other"', async () => {
@@ -90,7 +107,7 @@ describe('Dashboard (fake demo data)', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Previous month' }),
     );
-    const { monthSummary: s } = demoMonthSummary('2026-11');
+    const s = summaryOf('2026-11');
     await waitFor(() =>
       expect(kpi('expense')).toHaveTextContent(formatMoney(s.expense, 'en')),
     );
@@ -109,7 +126,7 @@ describe('Dashboard (fake demo data)', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('מגמה ל־6 חודשים')).toBeInTheDocument();
     expect(screen.getAllByText(/תקציב/).length).toBeGreaterThan(0);
-    const { monthSummary: s } = demoMonthSummary('2026-12');
+    const s = summaryOf('2026-12');
     const squash = (x: string | null) => (x ?? '').replace(/\s/g, '');
     expect(squash(kpi('income').textContent)).toBe(
       squash(formatMoney(s.income, 'he')),
@@ -123,7 +140,6 @@ describe('Dashboard (fake demo data)', () => {
         ? new Observable((o) => o.error(new Error('network down')))
         : forward(operation),
     );
-    const { createDemoLink } = await import('../../../lib/demo/link');
     const client = createApolloClient({
       getToken: async () => null,
       link: failThenServe.concat(createDemoLink(0)),

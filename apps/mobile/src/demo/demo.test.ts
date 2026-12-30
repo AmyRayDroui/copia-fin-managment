@@ -7,15 +7,14 @@ import {
   UpdateTransactionDocument,
 } from '@hl/ledger/client';
 import { BudgetsDocument } from '@hl/budgeting/client';
+import { createDemoBackend, createDemoLink } from '@hl/demo';
 import { describe, expect, it, vi } from 'vitest';
 import { createApolloClient } from '../lib/apollo/client';
-import { createDemoBackend } from './backend';
-import { createDemoLink, resolveDemo } from './link';
 
 const NOW = new Date(2026, 11, 16);
 
 function setup() {
-  const backend = createDemoBackend(NOW);
+  const backend = createDemoBackend({ now: NOW });
   const client = createApolloClient({
     getToken: async () => null,
     link: createDemoLink(0, backend),
@@ -109,14 +108,6 @@ describe('demo backend + link (fake data, no network)', () => {
         `,
       }),
     ).rejects.toThrow(/no data for Nope/);
-    expect(resolveDemo('Nope', {})).toBeUndefined();
-    expect(resolveDemo('Me', {})).toBeDefined();
-    expect(resolveDemo('MyHouseholds', {})).toMatchObject({
-      myHouseholds: [{ members: [{ role: 'owner' }] }],
-    });
-    expect(resolveDemo('UpdateLocale', { locale: 'he' })).toEqual({
-      updateLocale: { id: 'demo-user', locale: 'he' },
-    });
   });
 
   it('subscriptions deliver events to the client and stop when disposed', async () => {

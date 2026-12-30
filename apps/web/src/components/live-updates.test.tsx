@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { createDemoBackend } from '@hl/demo';
 import { ImportPage } from '../features/ingestion/components/import-page';
 import { Ledger } from '../features/ledger/components/ledger';
-import { createDemoBackend } from '../lib/demo/backend';
 import { renderApp } from '../testing/render';
 import { LiveUpdates } from './live-updates';
 

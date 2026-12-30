@@ -36,6 +36,7 @@ const setup = (
       { id: 'pay', kind: 'income' },
     ]),
     aggregateByCategory,
+    countTransfers: vi.fn(async () => 3),
   };
   return {
     ledger,
@@ -46,7 +47,7 @@ const setup = (
 
 describe('InsightsService', () => {
   it('summarizes income, expense, net, categories and a 6-month trend (oldest first)', async () => {
-    const { service, aggregateByCategory } = setup({
+    const { service, ledger, aggregateByCategory } = setup({
       '2026-01': [{ categoryId: 'food', total: -0.1, count: 1 }],
       '2026-03': [
         { categoryId: 'pay', total: 1000.1, count: 1 },
@@ -71,6 +72,11 @@ describe('InsightsService', () => {
       income: 1005.6,
       expense: 1.3,
       net: 1004.3,
+      transfersLeftOut: 3,
+    });
+    expect(ledger.countTransfers).toHaveBeenCalledExactlyOnceWith(A, {
+      from: '2026-03-01',
+      to: '2026-03-31',
     });
     expect(s.byCategory).toEqual([
       { categoryId: 'pay', kind: 'income', total: 1000.1, count: 1 },

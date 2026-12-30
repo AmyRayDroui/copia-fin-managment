@@ -21,7 +21,7 @@ Env comes from the repo-root `.env` (see `.env.example`, "Web" section): `CLERK_
   publishable key (`pk_test_` + base64 of `<host>$`) so the build and the server start; sign-in
   can't work with it. Real deployments must pass real keys at build time (`NEXT_PUBLIC_*` is inlined).
 - **Looking at the UI**: demo mode renders every page (dashboard, transactions, import, settings)
-  from an in-memory fake API (`src/lib/demo/backend.ts`: pagination, filters, categorize, a simulated
+  from an in-memory fake API (`packages/demo`, shared with mobile: pagination, filters, categorize, a simulated
   import with progress events, accounts/categories/rules/budgets CRUD), with no Clerk and no API:
 
   ```sh
@@ -29,7 +29,7 @@ Env comes from the repo-root `.env` (see `.env.example`, "Web" section): `CLERK_
   ```
 
   It is guarded twice: `NODE_ENV !== 'production'` and the flag, both in the literal form the
-  bundler folds away, so a production build contains none of it (`src/lib/demo`,
+  bundler folds away, so a production build contains none of it (`@hl/demo`,
   `src/components/demo-providers.tsx`, and the `proxy.ts` bypass). Fake data only (SPEC §13).
 
 ## Layout
@@ -57,7 +57,7 @@ e2e/                Playwright smoke tests (see "End-to-end tests")
   `pnpm --filter @hl/graphql generate` (turbo does it before builds), export the generated
   `XxxDocument` / types from that domain's `src/client/index.ts`, then
   `useQuery(XxxDocument, ...)` from `@apollo/client/react` in a feature component.
-  To serve it in demo mode add a case to `src/lib/demo/link.ts`.
+  To serve it in demo mode add it to `packages/demo` (one file per domain).
 - **A subscription**: the same, with a `subscription` operation. The split link in
   `src/lib/apollo/client.ts` already routes it to graphql-ws (token in `connectionParams`, socket
   opens lazily on the first subscription). The three live ones (`transactionsChanged`,
