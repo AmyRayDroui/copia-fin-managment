@@ -30,7 +30,9 @@ const clients: Client[] = [];
 const removed = new Set<string>();
 
 beforeAll(async () => {
-  rabbit = await new RabbitMQContainer('rabbitmq:4-alpine').start();
+  rabbit = await new RabbitMQContainer('rabbitmq:4-alpine')
+    .withStartupTimeout(90_000)
+    .start();
   process.env['RABBITMQ_URL'] = rabbit.getAmqpUrl();
   process.env['DATABASE_URL'] = 'postgresql://unused:unused@127.0.0.1:1/unused';
   process.env['LOG_LEVEL'] = 'silent';

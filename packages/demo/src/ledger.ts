@@ -70,8 +70,19 @@ export const ledgerOperations = (s: DemoState): Operations => ({
       },
     };
   },
+  Drafts: () => ({ drafts: s.drafts.map(tx) }),
+  ConfirmDraft: (v) => {
+    const row = find(s.drafts, v['id']);
+    drop(s.drafts, row.id);
+    row.origin = 'manual';
+    row.description ||= String(v['description'] ?? '');
+    s.transactions.push(row);
+    sortTxs(s.transactions);
+    s.touched();
+    return { confirmDraft: tx(row) };
+  },
   UpdateTransaction: (v) => {
-    const row = find(s.transactions, v['id']);
+    const row = find([...s.transactions, ...s.drafts], v['id']);
     const patch = input(v);
     if ('categoryId' in patch)
       row.categoryId = patch['categoryId'] as string | null;
@@ -115,8 +126,11 @@ export const ledgerOperations = (s: DemoState): Operations => ({
     return { updateManualTransaction: tx(row) };
   },
   DeleteTransaction: (v) => {
-    const { id } = manual(s, v['id']);
-    remove(s, (t) => t.id === id);
+    if (s.drafts.some((d) => d.id === v['id'])) drop(s.drafts, v['id']);
+    else {
+      const { id } = manual(s, v['id']);
+      remove(s, (t) => t.id === id);
+    }
     s.touched();
     return { deleteTransaction: true };
   },

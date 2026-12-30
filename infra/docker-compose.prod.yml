@@ -27,6 +27,8 @@ services:
       CLERK_JWT_KEY: ${CLERK_JWT_KEY:?}
       CLERK_AUTHORIZED_PARTIES: ${CLERK_AUTHORIZED_PARTIES:?} # the web origin(s)
       CORS_ORIGINS: ${CORS_ORIGINS:?} # the web origin(s)
+      CONNECTIONS_KEY: ${CONNECTIONS_KEY:-} # optional, see docs/connections.md
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-}
       UPLOAD_DIR: /data/uploads
       NODE_OPTIONS: --max-old-space-size=384
     volumes:
@@ -45,6 +47,7 @@ services:
       NODE_ENV: production
       DATABASE_URL: *db-url
       RABBITMQ_URL: *mq-url
+      CONNECTIONS_KEY: ${CONNECTIONS_KEY:-} # the same as the API's
       UPLOAD_DIR: /data/uploads # same volume as the API
       NODE_OPTIONS: --max-old-space-size=512
     volumes:

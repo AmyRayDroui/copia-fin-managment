@@ -196,6 +196,18 @@ export const newTx = (
   ...over,
 });
 
+/** What the connected app reported yesterday; no statement has it yet. */
+export const seedDrafts = (now: Date): Tx[] => [
+  newTx({
+    id: 'demo-draft-1',
+    accountId: CARD,
+    date: dayOf(new Date(now.getTime() - 86_400_000)),
+    description: 'Demo Market',
+    amount: -184.9,
+    origin: 'draft',
+  }),
+];
+
 export const sortTxs = (rows: Tx[]) =>
   rows.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 

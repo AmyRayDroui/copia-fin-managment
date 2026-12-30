@@ -260,7 +260,8 @@ export class BillsService {
     const { bill } = await this.require(tenant, id);
     if (transactionId) {
       const payment = await this.ledger.transaction(tenant, transactionId);
-      if (payment.amount >= 0) throw fail('INVALID_MATCH');
+      if (payment.amount >= 0 || payment.origin === 'draft')
+        throw fail('INVALID_MATCH');
       const result = await this.repo.match(
         tenant.householdId,
         id,

@@ -33,6 +33,7 @@ enum TransactionKind {
 enum TransactionOrigin {
   import
   manual // typed in by a person, who can also change and delete it
+  draft // from a connected app; in no total until a person confirms it or its bank row arrives
 }
 
 model Transaction {
@@ -50,7 +51,8 @@ model Transaction {
   dedupeKey   String
   createdAt   DateTime @default(now())
 
-  origin TransactionOrigin @default(import)
+  origin         TransactionOrigin @default(import)
+  mergedDraftKey String? // the draft an imported row replaced: it can replace only one
 
   // A CHECK in the migration keeps the next two NULL unless kind = transfer.
   kind                 TransactionKind @default(regular)

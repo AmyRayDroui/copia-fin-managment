@@ -429,6 +429,40 @@ for (const locale of LOCALES) {
       ).toBeVisible();
     });
 
+    test('connected apps: a purchase paid in cash joins the list, and disconnecting asks first', async ({
+      page,
+    }) => {
+      await goTo(page, locale, 'transactions');
+      const drafts = page.getByRole('region', {
+        name: tr(locale, 'ledger.drafts.title'),
+      });
+      const row = tableRows(page).filter({ hasText: '184.90' });
+      await expect(drafts).toContainText('184.90');
+      await expect(row).toHaveCount(0);
+      await drafts
+        .getByText(tr(locale, 'ledger.drafts.confirm'), { exact: true })
+        .click();
+      await expect(drafts).toHaveCount(0);
+      await expect(row).toHaveCount(1);
+
+      await goTo(page, locale, 'settings');
+      await page
+        .getByRole('button', {
+          name: tr(locale, 'common.settings.connections'),
+        })
+        .click();
+      await expect(page.getByText('chores.example.com')).toBeVisible();
+      const disconnect = tr(locale, 'connections.disconnect.button');
+      await page.getByText(disconnect, { exact: true }).click();
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: disconnect, exact: true })
+        .click();
+      await expect(
+        page.getByText(tr(locale, 'connections.none')),
+      ).toBeVisible();
+    });
+
     test('settings: add an account', async ({ page }) => {
       await goTo(page, locale, 'settings');
       await page
@@ -478,4 +512,18 @@ for (const locale of LOCALES)
         path,
       ).toBeLessThanOrEqual(375);
     }
+    // The widest settings section: addresses and codes do not wrap.
+    await page
+      .getByRole('button', { name: tr(locale, 'common.settings.connections') })
+      .click();
+    await page
+      .getByRole('button', { name: tr(locale, 'connections.create.button') })
+      .click();
+    await expect(
+      page.getByLabel(tr(locale, 'connections.create.code'), { exact: true }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      'connected apps',
+    ).toBeLessThanOrEqual(375);
   });

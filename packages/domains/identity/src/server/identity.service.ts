@@ -61,7 +61,8 @@ export class IdentityService {
     return (await this.repo.roleOf(tenant.userId, tenant.householdId)) !== null;
   }
 
-  private async requireOwner(tenant: AuthTenant): Promise<void> {
+  /** For domains that depend on identity, too. */
+  async requireOwner(tenant: AuthTenant): Promise<void> {
     if ((await this.repo.roleOf(tenant.userId, tenant.householdId)) !== 'owner')
       throw fail('FORBIDDEN');
   }

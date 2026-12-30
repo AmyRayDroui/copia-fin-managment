@@ -410,6 +410,143 @@ describe('Settings: your data', () => {
   });
 });
 
+describe('Settings: connected apps', () => {
+  const refuse = (
+    backend: ReturnType<typeof setup>['backend'],
+    operation: string,
+    code: string,
+  ) => {
+    const { resolve } = backend;
+    backend.resolve = (op, v) => {
+      if (op === operation) throw Object.assign(new Error(code), { code });
+      return resolve(op, v);
+    };
+    return () => (backend.resolve = resolve);
+  };
+  const start = async () => {
+    const utils = setup();
+    await open('Connected apps');
+    await screen.findByText('chores.example.com');
+    return utils;
+  };
+
+  it('says what is shared, and moves purchases to another account', async () => {
+    const { backend } = await start();
+    expect(screen.getByText(/never sees balances/)).toBeInTheDocument();
+    const [current] = await screen.findAllByRole('combobox', {
+      name: 'Account for its purchases',
+    });
+    await waitFor(() => expect(current).toHaveValue('demo-acc-card'));
+    const restore = refuse(backend, 'SetConnectionAccount', 'FORBIDDEN');
+    await userEvent.selectOptions(current!, 'Demo Checking');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    restore();
+    await userEvent.selectOptions(current!, 'Demo Checking');
+    await waitFor(() => expect(current).toHaveValue('demo-acc-checking'));
+  });
+
+  it('shows a code to type into the other app until it is used', async () => {
+    const { backend } = await start();
+    const create = await screen.findByRole('button', { name: 'Create a code' });
+    const restore = refuse(backend, 'CreatePairingCode', 'CONNECTIONS_OFF');
+    await userEvent.click(create);
+    expect(await screen.findByRole('alert')).toHaveTextContent('not set up');
+    restore();
+    await userEvent.click(create);
+    const code = await screen.findByLabelText('Code');
+    expect((code as HTMLInputElement).value).toMatch(/^\w{4}-\w{4}-\w{4}$/);
+    expect(screen.getByLabelText('Address')).toHaveValue(
+      'https://copia.example.com',
+    );
+    fireEvent.focus(code);
+    // The other app used it: the list finds out by itself, and the code goes away.
+    backend.resolve('ConnectApp', {
+      input: { url: 'https://two.example', draftAccountId: 'demo-acc-card' },
+    });
+    expect(
+      await screen.findByText('two.example', undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByLabelText('Code')).toBeNull());
+  }, 10_000);
+
+  it('connects with an address and a code, or explains why not', async () => {
+    await start();
+    const url = await screen.findByLabelText('Its address');
+    const connect = screen.getByRole('button', { name: 'Connect' });
+    expect(connect).toBeDisabled();
+    await userEvent.selectOptions(
+      screen.getAllByRole('combobox', {
+        name: 'Account for its purchases',
+      })[1]!,
+      'Demo Checking',
+    );
+    await userEvent.type(url, 'http://two.example');
+    await userEvent.type(screen.getByLabelText('Its code'), 'ABCD');
+    await userEvent.click(connect);
+    expect(await screen.findByRole('alert')).toHaveTextContent('https://');
+    await userEvent.clear(url);
+    await userEvent.type(url, 'https://two.example');
+    await userEvent.click(connect);
+    expect(await screen.findByText('two.example')).toBeInTheDocument();
+    expect(url).toHaveValue('');
+  });
+
+  it('disconnects after asking', async () => {
+    const { backend } = await start();
+    const ask = async () => {
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Disconnect chores.example.com',
+        }),
+      );
+      return within(await dialog());
+    };
+    let d = await ask();
+    await userEvent.click(d.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    d = await ask();
+    const restore = refuse(backend, 'DisconnectApp', 'CONNECTION_NOT_FOUND');
+    await userEvent.click(d.getByRole('button', { name: 'Disconnect' }));
+    expect(await d.findByRole('alert')).toHaveTextContent('no longer exists');
+    restore();
+    await userEvent.click(d.getByRole('button', { name: 'Disconnect' }));
+    expect(
+      await screen.findByText('Nothing is connected.'),
+    ).toBeInTheDocument();
+  });
+
+  it('is only to look at for members, and explains when it is off', async () => {
+    const { backend } = setup();
+    cleanup();
+    backend.resolve('AcceptInvite'); // a member there, not an owner
+    renderApp(<Settings />, 'en', { signedIn: true, backend });
+    await open('Connected apps');
+    expect(await screen.findByText(/Only an owner/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Disconnect/ })).toBeNull();
+    expect(
+      screen.getByRole('combobox', { name: 'Account for its purchases' }),
+    ).toBeDisabled();
+    cleanup();
+
+    const { resolve } = backend;
+    backend.resolve = (op, v) =>
+      op === 'Connections'
+        ? {
+            connections: {
+              __typename: 'Connections',
+              enabled: false,
+              baseUrl: null,
+              links: [],
+            },
+          }
+        : resolve(op, v);
+    renderApp(<Settings />, 'en', { signedIn: true, backend });
+    await open('Connected apps');
+    expect(await screen.findByText(/docs\/connections.md/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create a code' })).toBeNull();
+  });
+});
+
 describe('Settings: language and RTL', () => {
   it('offers the language switcher', async () => {
     setup();

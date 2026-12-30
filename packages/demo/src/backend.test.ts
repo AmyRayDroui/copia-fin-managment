@@ -528,6 +528,51 @@ describe('demo backend: files and deletion', () => {
   });
 });
 
+describe('demo backend: the connected app', () => {
+  it('a waiting purchase counts only once it is confirmed', () => {
+    const b = make();
+    const spent = () =>
+      call(b, 'MonthSummary', { month: '2026-12' })['monthSummary'].expense;
+    const before = spent();
+    const [draft] = call(b, 'Drafts')['drafts'];
+    expect(draft).toMatchObject({ amount: -184.9, origin: 'draft' });
+    call(b, 'UpdateTransaction', {
+      id: draft.id,
+      input: { categoryId: 'demo-cat-groceries' },
+    });
+    expect(spent()).toBe(before);
+    call(b, 'ConfirmDraft', { id: draft.id });
+    expect(call(b, 'Drafts')['drafts']).toEqual([]);
+    expect(spent()).toBeCloseTo(before + 184.9, 2);
+
+    const other = make();
+    call(other, 'DeleteTransaction', { id: draft.id });
+    expect(call(other, 'Drafts')['drafts']).toEqual([]);
+  });
+
+  it('connects, moves to another account and disconnects', () => {
+    const b = make();
+    const links = () => call(b, 'Connections')['connections'].links;
+    expect(links()).toHaveLength(1);
+    expect(call(b, 'CreatePairingCode')['createPairingCode'].code).toMatch(
+      /^\w{4}-\w{4}-\w{4}$/,
+    );
+    expect(() =>
+      call(b, 'ConnectApp', { input: { url: 'chores.example' } }),
+    ).toThrow(expect.objectContaining({ code: 'INVALID_PEER_URL' }));
+    const { id } = call(b, 'ConnectApp', {
+      input: { url: 'https://two.example/x', draftAccountId: 'a' },
+    })['connectApp'];
+    call(b, 'SetConnectionAccount', { id, draftAccountId: 'b' });
+    expect(links()[1]).toMatchObject({
+      host: 'two.example',
+      draftAccountId: 'b',
+    });
+    call(b, 'DisconnectApp', { id });
+    expect(links()).toHaveLength(1);
+  });
+});
+
 describe('demo backend: rows typed in by hand', () => {
   it('adds, edits and deletes one, and the totals follow', () => {
     const b = make();

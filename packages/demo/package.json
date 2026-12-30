@@ -25,6 +25,7 @@
     "@apollo/client": "^4.3.11",
     "@hl/bills": "workspace:*",
     "@hl/budgeting": "workspace:*",
+    "@hl/connections": "workspace:*",
     "@hl/exports": "workspace:*",
     "@hl/goals": "workspace:*",
     "@hl/graphql": "workspace:*",

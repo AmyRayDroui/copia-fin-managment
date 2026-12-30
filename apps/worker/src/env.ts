@@ -18,6 +18,18 @@ const schema = z.object({
   IMPORT_FILE_RETENTION_HOURS: z.coerce.number().positive().default(24),
   // 0 disables the uploaded-file cleanup timer.
   IMPORT_CLEANUP_INTERVAL_MINUTES: z.coerce.number().min(0).default(60),
+  // Connected apps: the same key as the API; without it nothing is sent (docs/connections.md).
+  CONNECTIONS_KEY: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, {
+        message: 'must be 32 bytes in base64 (openssl rand -base64 32)',
+      })
+      .optional(),
+  ),
+  // How often events that did not arrive are looked at again; 0 disables sending on a timer.
+  CONNECTIONS_INTERVAL_SECONDS: z.coerce.number().min(0).default(60),
   // How often bills are planned 60 days ahead; 0 disables it. Running it often is harmless.
   BILLS_INTERVAL_MINUTES: z.coerce.number().min(0).default(360),
 });

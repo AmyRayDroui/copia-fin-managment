@@ -32,6 +32,7 @@
     "@hl/bills": "workspace:*",
     "@hl/budgeting": "workspace:*",
     "@hl/categorization": "workspace:*",
+    "@hl/connections": "workspace:*",
     "@hl/db": "workspace:*",
     "@hl/exports": "workspace:*",
     "@hl/goals": "workspace:*",

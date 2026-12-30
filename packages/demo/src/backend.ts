@@ -1,4 +1,5 @@
 import { billOperations } from './bills.js';
+import { connectionOperations } from './connections.js';
 import { createExport } from './exports.js';
 import { householdOperations } from './household.js';
 import { createUpload, importOperations } from './imports.js';
@@ -43,6 +44,7 @@ export function createDemoBackend({
     ...netWorthOperations(state),
     ...settingsOperations(state),
     ...householdOperations(state),
+    ...connectionOperations(state),
     ...importOperations(state),
   };
   return {

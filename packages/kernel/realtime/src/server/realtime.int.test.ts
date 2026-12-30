@@ -11,7 +11,9 @@ describe('realtime (RabbitMQ via testcontainers)', () => {
   let messaging: MessagingService;
 
   beforeAll(async () => {
-    rabbit = await new RabbitMQContainer('rabbitmq:4-alpine').start();
+    rabbit = await new RabbitMQContainer('rabbitmq:4-alpine')
+      .withStartupTimeout(90_000)
+      .start();
     messaging = new MessagingService(rabbit.getAmqpUrl());
   }, 120_000);
 

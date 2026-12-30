@@ -1,7 +1,9 @@
 import {
+  CARD,
   demoCategories,
   DEMO_BUDGETS,
   seedAccounts,
+  seedDrafts,
   seedTransactions,
   type Tx,
 } from './seed.js';
@@ -62,6 +64,9 @@ export class DemoState {
   readonly planned = new Map<string, number>();
   readonly defaultBudgets = new Map(DEMO_BUDGETS);
   transactions: Tx[];
+  /** Purchases from the connected app, waiting for the bank. */
+  drafts: Tx[];
+  readonly links: Row[];
 
   constructor(
     readonly now: Date,
@@ -69,6 +74,16 @@ export class DemoState {
   ) {
     this.transactions = seedTransactions(now);
     this.accounts = seedAccounts(now);
+    this.drafts = seedDrafts(now);
+    this.links = [
+      {
+        id: 'demo-link-chores',
+        host: 'chores.example.com',
+        draftAccountId: CARD,
+        createdAt: new Date(now.getTime() - 40 * 86_400_000).toISOString(),
+        failing: false,
+      },
+    ];
   }
 
   nextId(kind: string) {
@@ -78,7 +93,9 @@ export class DemoState {
   /** A household that was just created: the built-in categories and nothing else. */
   wipe() {
     this.transactions = [];
-    for (const rows of [this.accounts, this.rules, this.jobs]) rows.length = 0;
+    this.drafts = [];
+    for (const rows of [this.accounts, this.rules, this.jobs, this.links])
+      rows.length = 0;
     this.categories.splice(0, this.categories.length, ...demoCategories());
     for (const kept of [this.dismissed, this.planned, this.defaultBudgets])
       kept.clear();

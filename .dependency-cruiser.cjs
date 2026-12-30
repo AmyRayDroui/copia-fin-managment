@@ -15,6 +15,7 @@ const mayDependOn = {
   networth: ['accounts', 'ledger'],
   goals: ['networth'],
   exports: ['accounts', 'ledger', 'bills', 'networth', 'goals'],
+  connections: ['identity', 'accounts', 'ledger', 'bills'],
 };
 
 /** @type {import('dependency-cruiser').IConfiguration} */

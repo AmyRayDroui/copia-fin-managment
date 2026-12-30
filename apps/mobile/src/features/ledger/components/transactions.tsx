@@ -50,6 +50,7 @@ import { optimisticCategorize } from '../lib/optimistic';
 import { transferOptions, type TransferTarget } from '../lib/transfer';
 import { EntrySheet } from './entry-sheet';
 import { PickSheet } from './pick-sheet';
+import { DraftCard } from './draft-card';
 import { SuggestionCard } from './suggestion-card';
 
 const MONTHS = 12;
@@ -178,6 +179,11 @@ export function Transactions() {
       {accounts.data?.accounts.length ? (
         <Button label={t('ledger.entry.add')} onPress={() => setEntry('new')} />
       ) : null}
+      <DraftCard
+        accountName={accountName}
+        onDelete={confirmDelete}
+        onError={failed}
+      />
       <SuggestionCard accountName={accountName} onError={failed} />
       <FlatList
         horizontal

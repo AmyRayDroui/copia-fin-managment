@@ -219,6 +219,23 @@ describe('identity (real Postgres via testcontainers)', () => {
     await db.goal.create({
       data: { ...hh, name, target: '1', linkedAccountId: accountId },
     });
+    await db.pairingCode.create({
+      data: { ...hh, codeHash: householdId, expiresAt: day },
+    });
+    const linkId = `link-${householdId}`;
+    await db.connectionLink.create({
+      data: {
+        ...hh,
+        id: linkId,
+        peerUrl: 'https://chores.example',
+        secretEncrypted: new Uint8Array(),
+        draftAccountId: accountId,
+        inbox: { create: { ...hh, eventId: 'e1' } },
+        outbox: {
+          create: { ...hh, id: linkId, type: 't', subject: 's', data: {} },
+        },
+      },
+    });
     await db.invite.create({
       data: { ...hh, invitedById, tokenHash: householdId, expiresAt: day },
     });

@@ -1,0 +1,41 @@
+query Connections {
+  connections {
+    enabled
+    baseUrl
+    links {
+      id
+      host
+      draftAccountId
+      createdAt
+      failing
+    }
+  }
+}
+
+mutation CreatePairingCode($draftAccountId: ID!) {
+  createPairingCode(draftAccountId: $draftAccountId) {
+    code
+    expiresAt
+  }
+}
+
+mutation ConnectApp($input: ConnectAppInput!) {
+  connectApp(input: $input) {
+    id
+    host
+    draftAccountId
+    createdAt
+    failing
+  }
+}
+
+mutation SetConnectionAccount($id: ID!, $draftAccountId: ID!) {
+  setConnectionAccount(id: $id, draftAccountId: $draftAccountId) {
+    id
+    draftAccountId
+  }
+}
+
+mutation DisconnectApp($id: ID!) {
+  disconnectApp(id: $id)
+}

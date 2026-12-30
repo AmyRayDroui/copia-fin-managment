@@ -13,6 +13,7 @@ export interface LiveClient {
 const TRANSACTIONS = {
   fields: [
     'transactions',
+    'drafts',
     'suggestions',
     'monthSummary',
     'yearSummary',
@@ -34,6 +35,7 @@ const EVERYTHING = {
 };
 const OPERATIONS: Record<string, string> = {
   transactions: 'Transactions',
+  drafts: 'Drafts',
   suggestions: 'Suggestions',
   monthSummary: 'MonthSummary',
   yearSummary: 'YearSummary',

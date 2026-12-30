@@ -7,8 +7,15 @@ export type CategoryKind = (typeof categoryKinds)[number];
 export const transactionKinds = ['regular', 'transfer'] as const;
 export type TransactionKind = (typeof transactionKinds)[number];
 
-/** Only a manual row can be edited in full or deleted; an imported one belongs to its import. */
-export type TransactionOrigin = 'import' | 'manual';
+/**
+ * Only a manual row can be edited in full or deleted; an imported one belongs to its import. A
+ * draft comes from a connected app and is in no total, balance or list of transactions: it waits
+ * until a person confirms it or the bank's own row arrives.
+ */
+export type TransactionOrigin = 'import' | 'manual' | 'draft';
+
+/** How far a draft and its bank row may be apart. */
+export const DRAFT_DAYS = 5;
 
 /** Routing key published (with `{ householdId, count }`) whenever a household's transactions change. */
 export const TRANSACTIONS_CHANGED = 'ledger.transactions.changed';
