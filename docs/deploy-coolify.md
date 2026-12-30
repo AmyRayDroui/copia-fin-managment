@@ -1,4 +1,7 @@
-# Deploying HomeLedger (runbook)
+# Deploying Copia (runbook)
+
+The Coolify project, the database, the backup files and the server paths keep their original
+`homeledger` name: renaming them would mean moving live data for no benefit.
 
 `example.com` stands for your domain. Nothing here has been run against a real server by the repo's
 tooling (see "What was and was not tested" at the end).

@@ -1,4 +1,4 @@
-# HomeLedger
+# Copia
 
 A household finance tracker: import your bank and credit-card exports (`.xlsx`), get them
 categorized automatically, and watch budgets and monthly trends update live on web and mobile.

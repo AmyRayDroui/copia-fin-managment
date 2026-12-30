@@ -27,7 +27,8 @@ if (existsSync(rootEnv)) {
 }
 
 const config: ExpoConfig = {
-  name: 'HomeLedger',
+  name: 'Copia',
+  // The slug, scheme and app IDs keep the old name: changing them would make it a different app.
   slug: 'homeledger',
   scheme: 'homeledger',
   version: '0.1.0',
