@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { movePriority, nextPriority, sortRules, type Rule } from './rules';
+import {
+  movePriority,
+  nextPriority,
+  parseTarget,
+  ruleTarget,
+  sortRules,
+  type Rule,
+} from './rules';
 
 const rule = (id: string, priority: number): Rule => ({
   id,
   match: 'contains',
   pattern: id,
   categoryId: 'c',
+  transferAccountId: null,
   priority,
 });
 
@@ -54,5 +62,25 @@ describe('rule order', () => {
     expect(nextPriority([])).toBe(10);
     expect(nextPriority([rule('a', 10), rule('b', 40)])).toBe(50);
     expect(nextPriority([rule('a', 100_000)])).toBe(100_000);
+  });
+});
+
+describe('rule target', () => {
+  it('goes to the form and back', () => {
+    const base = rule('a', 1);
+    const toAccount = {
+      ...base,
+      categoryId: null,
+      transferAccountId: 'a:1',
+    };
+    expect(parseTarget(ruleTarget(base))).toEqual({
+      categoryId: base.categoryId,
+    });
+    expect(parseTarget(ruleTarget(toAccount))).toEqual({
+      transferAccountId: 'a:1',
+    });
+    expect(ruleTarget(undefined)).toBe('');
+    expect(parseTarget('')).toBeUndefined();
+    expect(parseTarget('category:')).toBeUndefined();
   });
 });

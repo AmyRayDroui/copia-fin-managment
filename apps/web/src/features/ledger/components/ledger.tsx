@@ -37,6 +37,7 @@ import {
 } from '../lib/optimistic';
 import { prune, toggle, toggleAll, type Selection } from '../lib/selection';
 import { FiltersBar } from './filters';
+import { Suggestions } from './suggestions';
 import { TransactionDialog } from './transaction-dialog';
 import { TransactionForm } from './transaction-form';
 import { TransactionTable } from './transaction-table';
@@ -253,6 +254,7 @@ export function Ledger({
           </button>
         ) : null}
       </div>
+      <Suggestions accountName={accountName} />
       <FiltersBar
         value={filters}
         onChange={setFilters}

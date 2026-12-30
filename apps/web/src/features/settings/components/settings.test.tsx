@@ -114,7 +114,7 @@ describe('Settings: rules', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     let d = within(await dialog());
     await userEvent.type(d.getByLabelText('Text to match'), 'fake shop');
-    await userEvent.selectOptions(d.getByLabelText('Category'), 'Shopping');
+    await userEvent.selectOptions(d.getByLabelText('What to do'), 'Shopping');
     expect(d.getByLabelText('Priority')).toHaveValue('20');
     await userEvent.click(d.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('fake shop')).toBeInTheDocument();
@@ -131,6 +131,19 @@ describe('Settings: rules', () => {
     expect(
       screen.getByRole('button', { name: 'Move fake shop earlier' }),
     ).toBeDisabled();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Edit fake shop' }),
+    );
+    d = within(await dialog());
+    await userEvent.selectOptions(
+      d.getByLabelText('What to do'),
+      'Demo Credit Card',
+    );
+    await userEvent.click(d.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(/Transfer with Demo Credit Card/),
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit cafe' }));
     d = within(await dialog());

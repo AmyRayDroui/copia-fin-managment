@@ -19,7 +19,9 @@ export class RuleObject {
   /** `contains` or `regex` */
   @Field(() => String) match!: string;
   @Field(() => String) pattern!: string;
-  @Field(() => ID) categoryId!: string;
+  /** Exactly one of the two is set: the category, or the account of the transfer. */
+  @Field(() => ID, { nullable: true }) categoryId!: string | null;
+  @Field(() => ID, { nullable: true }) transferAccountId!: string | null;
   /** Lower runs first. */
   @Field(() => Int) priority!: number;
 }
@@ -28,7 +30,9 @@ export class RuleObject {
 export class CreateRuleInput {
   @Field(() => String) match!: string;
   @Field(() => String) pattern!: string;
-  @Field(() => ID) categoryId!: string;
+  /** Exactly one of the two. */
+  @Field(() => ID, { nullable: true }) categoryId?: string | null;
+  @Field(() => ID, { nullable: true }) transferAccountId?: string | null;
   @Field(() => Int) priority!: number;
 }
 
@@ -36,7 +40,9 @@ export class CreateRuleInput {
 export class UpdateRuleInput {
   @Field(() => String, { nullable: true }) match?: string;
   @Field(() => String, { nullable: true }) pattern?: string;
-  @Field(() => ID, { nullable: true }) categoryId?: string;
+  /** Setting one of the two clears the other. */
+  @Field(() => ID, { nullable: true }) categoryId?: string | null;
+  @Field(() => ID, { nullable: true }) transferAccountId?: string | null;
   @Field(() => Int, { nullable: true }) priority?: number;
 }
 
@@ -71,7 +77,7 @@ export class CategorizationResolver {
     return this.service.update(t, id, input);
   }
 
-  /** Re-runs the rules over uncategorized transactions; returns how many were categorized. */
+  /** Re-runs the rules over uncategorized transactions; returns how many changed. */
   @Mutation(() => Int)
   applyRules(@Tenant() t: TenantContext) {
     return this.service.applyRules(t);

@@ -275,6 +275,37 @@ describe('import pipeline E2E (Postgres + RabbitMQ via testcontainers)', () => {
     expect((await waitForJob(id, 'completed')).inserted).toBe(3);
   }, 60_000);
 
+  it('a rule marks the card payment as a transfer while the bank file is imported', async () => {
+    const card = await app.get(AccountsService).create(A, {
+      name: 'Rule card',
+      type: 'card',
+      currency: 'ILS',
+    });
+    await app.get(CategorizationService).create(A, {
+      match: 'contains',
+      pattern: 'monthly card',
+      transferAccountId: card.id,
+      priority: 1,
+    });
+    const file = [
+      'Date,Description,Amount',
+      '10/06/2026,Monthly card payment,"-3.000,00"',
+      '11/06/2026,Bakery,"-9,00"',
+    ];
+    const { id } = (await (
+      await upload('june.csv', file.join('\n'))
+    ).json()) as { id: string };
+    await waitForJob(id, 'completed');
+    const rows = await db.transaction.findMany({
+      where: { importJobId: id },
+      orderBy: { date: 'asc' },
+    });
+    expect(rows).toMatchObject([
+      { kind: 'transfer', counterpartAccountId: card.id, categoryId: null },
+      { kind: 'regular', counterpartAccountId: null },
+    ]);
+  }, 60_000);
+
   it('rollback is atomic: if marking the job fails, the rows and their transfer pair come back', async () => {
     const own = ['Date,Description,Amount', '07/03/2026,Atomic Cafe,"-9,00"'];
     const { id } = (await (

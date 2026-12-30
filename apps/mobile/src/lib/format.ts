@@ -95,3 +95,6 @@ export function recentMonths(now: Date, count: number): string[] {
     shiftMonth(last, i + 1 - count),
   );
 }
+
+/** Keeps a name's own direction, so a number after it does not join it in the other language. */
+export const isolate = (name: string) => `\u2068${name}\u2069`;

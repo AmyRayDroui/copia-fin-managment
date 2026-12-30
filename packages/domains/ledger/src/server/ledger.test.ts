@@ -140,6 +140,19 @@ class MemoryRepo extends LedgerRepository {
   async setTransfer(hh: string, id: string, p: TransferPatch) {
     Object.assign((await this.findTransaction(hh, id))!, p);
   }
+  async setTransferIfUntouched(hh: string, ids: string[], account: string) {
+    const hit = this.txs.filter(
+      (t) =>
+        t.householdId === hh &&
+        ids.includes(t.id) &&
+        t.kind === 'regular' &&
+        t.categoryId === null &&
+        t.accountId !== account,
+    );
+    for (const t of hit)
+      Object.assign(t, { kind: 'transfer', counterpartAccountId: account });
+    return hit.length;
+  }
   async oppositeRows(
     tx: TransactionView,
     hh: string,
@@ -532,12 +545,18 @@ describe('writes emit ledger.transactions.changed', () => {
       row(1, { date: '2026-02-30' }),
       row(1, { dedupeKey: '' }),
       row(1, { currency: 'ils' }),
+      row(1, { counterpartAccountId: 'acc-a' }), // to itself
     ])
       await expect(service.insertMany(A, [bad])).rejects.toMatchObject(
         code('INVALID_TRANSACTION'),
       );
     await expect(
       service.insertMany(A, [row(1, { accountId: 'acc-b' })]),
+    ).rejects.toMatchObject(code('ACCOUNT_NOT_FOUND'));
+    await expect(
+      service.insertMany(A, [
+        row(1, { kind: 'transfer', counterpartAccountId: 'acc-b' }),
+      ]),
     ).rejects.toMatchObject(code('ACCOUNT_NOT_FOUND'));
     await expect(
       service.insertMany(A, [row(1, { categoryId: 'nope' })]),
@@ -877,6 +896,23 @@ describe('transfers', () => {
       service.unmarkTransfer(B, bank.id),
     ])
       await expect(act).rejects.toMatchObject(code('TRANSACTION_NOT_FOUND'));
+  });
+
+  it('rules mark many at once, but leave what someone has touched', async () => {
+    const { service, repo, messaging, bank, near, other } = await seed();
+    near.categoryId = 'c1'; // someone chose a category
+    expect(
+      await service.bulkMarkTransfer(A, [bank.id, near.id, other.id], 'card-a'),
+    ).toBe(1);
+    expect(repo.txs.filter((t) => t.kind === 'transfer')).toEqual([bank]);
+    expect(messaging.publish).toHaveBeenCalledOnce();
+    await expect(
+      service.bulkMarkTransfer(A, [], 'card-a'),
+    ).rejects.toMatchObject(code('INVALID_TRANSACTION'));
+    await expect(
+      service.bulkMarkTransfer(A, [bank.id], 'acc-b'),
+    ).rejects.toMatchObject(code('ACCOUNT_NOT_FOUND'));
+    expect(await service.accountIds(A)).toEqual(['acc-a', 'card-a']);
   });
 
   it('counts transfers of a range', async () => {

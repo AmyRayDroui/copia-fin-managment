@@ -10,7 +10,8 @@
     "INVALID_TRANSFER": "אלה לא יכולים להיות שני הצדדים של אותה העברה.",
     "TRANSFER_ALREADY_PAIRED": "התנועה כבר מוצמדת לתנועה אחרת.",
     "TRANSACTION_IMPORTED": "התנועה הגיעה מייבוא, ולכן אפשר להסיר אותה רק בביטול הייבוא.",
-    "TRANSACTION_PAIRED": "זה צד אחד של העברה. בטלו קודם את ההעברה, ואז שנו את הסכום או את החשבון."
+    "TRANSACTION_PAIRED": "זה צד אחד של העברה. בטלו קודם את ההעברה, ואז שנו את הסכום או את החשבון.",
+    "SUGGESTION_NOT_FOUND": "ההצעה כבר לא רלוונטית."
   },
   "categories": {
     "salary": "משכורת",
@@ -117,5 +118,14 @@
     "previousDay": "היום הקודם",
     "nextDay": "היום הבא",
     "erase": "מחיקת הספרה האחרונה"
+  },
+  "suggestions": {
+    "title": "האם אלה העברות?",
+    "intro": "נראה שזה כסף שעבר בין החשבונות שלכם. אם תאשרו, הוא יפסיק להיספר כהכנסה או כהוצאה.",
+    "pair": "{amount} מתוך {from} ({fromDate}) אל {to} ({toDate})",
+    "settlement": "{amount} מתוך {from} ב־{date} שווה ל{count, plural, one {קנייה אחת} other {־# קניות}} עם {to}, {start} – {end}",
+    "yes": "כן, העברה",
+    "no": "לא",
+    "showAll": "{count, plural, one {הצגת עוד אחת} other {הצגת עוד #}}"
   }
 }

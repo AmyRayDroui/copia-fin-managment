@@ -9,6 +9,8 @@ type Category = CategoriesQuery['categories'][number];
 
 /** Enough history for the oldest month on the dashboard to have a full trend. */
 export const DEMO_MONTHS = 18;
+/** Two months ago. */
+const UNMARKED_MONTH = DEMO_MONTHS - 3;
 export const CHECKING = 'demo-acc-checking';
 export const CARD = 'demo-acc-card';
 
@@ -176,8 +178,11 @@ export function seedTransactions(now: Date): Tx[] {
         date: day(10),
         description: 'Card Payment Demo',
         amount: -cardBill,
-        kind: 'transfer',
-        counterpartAccountId: CARD,
+        // One was never marked, so there is something to suggest.
+        ...(i !== UNMARKED_MONTH && {
+          kind: 'transfer',
+          counterpartAccountId: CARD,
+        }),
       });
     const purchases: number[] = [];
     for (const { key, typical, rows, account, from } of EXPENSE) {

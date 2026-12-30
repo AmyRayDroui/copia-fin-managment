@@ -63,6 +63,8 @@ export interface NewTransaction {
   note?: string | null;
   importJobId?: string | null;
   origin?: TransactionOrigin;
+  kind?: TransactionKind;
+  counterpartAccountId?: string | null;
   dedupeKey: string;
 }
 export interface TransactionPatch {
@@ -160,6 +162,15 @@ export abstract class LedgerRepository {
     id: string,
     patch: TransferPatch,
   ): Promise<void>;
+  /**
+   * Marks rows a rule matched. Whatever someone has touched since (a category, a transfer) stays,
+   * and so does a row of the account itself.
+   */
+  abstract setTransferIfUntouched(
+    householdId: string,
+    ids: string[],
+    counterpartAccountId: string,
+  ): Promise<number>;
   /** Unpaired rows of other accounts with the opposite amount, dated `from..to`. */
   abstract oppositeRows(
     tx: TransactionView,

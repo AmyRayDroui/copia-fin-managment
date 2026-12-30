@@ -23,6 +23,7 @@ export default defineConfig({
         'src/**/*.test.ts',
         'src/client/index.ts',
         'src/server/prisma-ledger.repository.ts',
+        'src/server/prisma-suggestions.repository.ts',
       ],
       reporter: ['text-summary', 'lcov', 'json-summary'],
       reportsDirectory: 'coverage',

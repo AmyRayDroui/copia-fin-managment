@@ -31,7 +31,12 @@ describe('live handlers', () => {
       'Categories',
     ]);
     onTransactionsChanged(client);
-    expect(evicted).toEqual(['transactions', 'monthSummary', 'budgets']);
+    expect(evicted).toEqual([
+      'transactions',
+      'suggestions',
+      'monthSummary',
+      'budgets',
+    ]);
     expect(refetchQueries.mock.calls[0]![0].include).toEqual([
       'Transactions',
       'MonthSummary',
@@ -55,14 +60,19 @@ describe('live handlers', () => {
   it('coming back to the foreground refreshes everything live', () => {
     const { client, evicted, refetchQueries } = fakeClient(['Budgets']);
     onResume(client);
-    expect(evicted).toEqual(['transactions', 'monthSummary', 'budgets']);
+    expect(evicted).toEqual([
+      'transactions',
+      'suggestions',
+      'monthSummary',
+      'budgets',
+    ]);
     expect(refetchQueries.mock.calls[0]![0].include).toEqual(['Budgets']);
   });
 
   it('refetches nothing (but still evicts) when no query is mounted', () => {
     const { client, evicted, refetchQueries } = fakeClient([]);
     onTransactionsChanged(client);
-    expect(evicted).toHaveLength(3);
+    expect(evicted).toHaveLength(4);
     expect(refetchQueries.mock.calls[0]![0].include).toEqual([]);
   });
 });

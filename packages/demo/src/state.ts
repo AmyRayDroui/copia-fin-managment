@@ -64,10 +64,12 @@ export class DemoState {
       match: 'contains',
       pattern: 'cafe',
       categoryId: 'demo-cat-dining',
+      transferAccountId: null,
       priority: 10,
     },
   ];
   readonly jobs: Row[] = [];
+  readonly dismissed = new Set<string>();
   /** `month|categoryId` -> what someone planned instead of the default. */
   readonly planned = new Map<string, number>();
   readonly defaultBudgets = new Map(DEMO_BUDGETS);

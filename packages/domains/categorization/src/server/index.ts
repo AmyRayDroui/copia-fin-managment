@@ -11,4 +11,4 @@ export {
   CategorizationService,
   type RuleInput,
 } from './categorization.service.js';
-export { categorize, compilePattern } from './rule-engine.js';
+export { applyRule, compilePattern, type RuleOutcome } from './rule-engine.js';

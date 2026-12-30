@@ -67,3 +67,12 @@ model Transaction {
   @@index([householdId, kind, date])
   @@index([categoryId])
 }
+
+// Transfer suggestions are worked out on demand; only a person's "no" is kept.
+model DismissedSuggestion {
+  householdId String
+  key         String // Suggestion.id: made of transaction and account ids
+  createdAt   DateTime @default(now())
+
+  @@id([householdId, key])
+}

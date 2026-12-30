@@ -1,4 +1,4 @@
-// categorization domain: household rules that assign a category from the transaction description.
+// categorization domain: household rules that act on a transaction's description.
 
 enum RuleMatch {
   contains
@@ -10,7 +10,9 @@ model Rule {
   householdId String
   match       RuleMatch
   pattern     String
-  categoryId  String // owned by ledger; deliberately no relation
+  // Exactly one of the next two (CHECK in the migration). Owned by ledger and accounts; deliberately no relations.
+  categoryId        String? // set = put it in this category
+  transferAccountId String? // set = it is a transfer to (or from) this account
   priority    Int // lower runs first
   createdAt   DateTime  @default(now())
 

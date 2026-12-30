@@ -9,6 +9,8 @@ import {
   type Operations,
 } from './state.js';
 
+const NO_TARGET = { categoryId: null, transferAccountId: null };
+
 export function settingsOperations(s: DemoState): Operations {
   const checkCurrency = (currency: unknown) => {
     const household = s.accounts[0]?.['currency'];
@@ -37,14 +39,19 @@ export function settingsOperations(s: DemoState): Operations {
     },
     Rules: () => ({ rules: typedAll('Rule', s.rules) }),
     CreateRule: (v) => {
-      const r = { id: s.nextId('rule'), ...input(v) };
+      const r = { id: s.nextId('rule'), ...NO_TARGET, ...input(v) };
       s.rules.push(r);
       return { createRule: typed('Rule', r) };
     },
     UpdateRule: (v) => ({
       updateRule: typed(
         'Rule',
-        Object.assign(find(s.rules, v['id']), input(v)),
+        Object.assign(
+          find(s.rules, v['id']),
+          (input(v)['categoryId'] || input(v)['transferAccountId']) &&
+            NO_TARGET,
+          input(v),
+        ),
       ),
     }),
     DeleteRule: (v) => ({ deleteRule: drop(s.rules, v['id']) }),

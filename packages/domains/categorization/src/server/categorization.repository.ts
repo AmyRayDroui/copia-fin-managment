@@ -1,10 +1,14 @@
 import type { RuleLike, RuleMatch } from '../shared/index.js';
 
-export type RuleView = RuleLike;
+export interface RuleView extends RuleLike {
+  transferAccountId: string | null;
+}
 export interface RuleData {
   match: RuleMatch;
   pattern: string;
-  categoryId: string;
+  /** Exactly one of the two is set. */
+  categoryId: string | null;
+  transferAccountId: string | null;
   priority: number;
 }
 

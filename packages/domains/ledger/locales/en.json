@@ -10,7 +10,8 @@
     "INVALID_TRANSFER": "These cannot be the two sides of one transfer.",
     "TRANSFER_ALREADY_PAIRED": "This transaction is already paired with another one.",
     "TRANSACTION_IMPORTED": "This transaction came from an import, so it can only be removed by undoing that import.",
-    "TRANSACTION_PAIRED": "This is one side of a transfer. Undo the transfer first, then change the amount or the account."
+    "TRANSACTION_PAIRED": "This is one side of a transfer. Undo the transfer first, then change the amount or the account.",
+    "SUGGESTION_NOT_FOUND": "This suggestion is no longer relevant."
   },
   "categories": {
     "salary": "Salary",
@@ -117,5 +118,14 @@
     "previousDay": "Previous day",
     "nextDay": "Next day",
     "erase": "Erase the last digit"
+  },
+  "suggestions": {
+    "title": "Are these transfers?",
+    "intro": "These look like money moving between your own accounts. If you say yes, they stop counting as income or spending.",
+    "pair": "{amount} from {from} ({fromDate}) to {to} ({toDate})",
+    "settlement": "{amount} from {from} on {date} equals {count, plural, one {# purchase} other {# purchases}} with {to}, {start} – {end}",
+    "yes": "Yes, a transfer",
+    "no": "No",
+    "showAll": "{count, plural, one {Show # more} other {Show # more}}"
   }
 }

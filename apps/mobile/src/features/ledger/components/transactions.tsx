@@ -50,6 +50,7 @@ import { optimisticCategorize } from '../lib/optimistic';
 import { transferOptions, type TransferTarget } from '../lib/transfer';
 import { EntrySheet } from './entry-sheet';
 import { PickSheet } from './pick-sheet';
+import { SuggestionCard } from './suggestion-card';
 
 const MONTHS = 12;
 
@@ -159,12 +160,13 @@ export function Transactions() {
       ],
     );
 
+  const accountName = (id: string) =>
+    accounts.data?.accounts.find((a) => a.id === id)?.name ?? '';
+
   /** What a row's second line says: its category, or where the transfer went. */
   const purpose = (tx: TransactionRowFragment) => {
     if (tx.kind !== 'transfer') return labelFor(tx.categoryId);
-    const account = accounts.data?.accounts.find(
-      (a) => a.id === tx.counterpartAccountId,
-    )?.name;
+    const account = accountName(tx.counterpartAccountId ?? '');
     const marker = t('ledger.transfer.marker');
     if (!account) return marker;
     const where = tx.amount < 0 ? 'to' : 'from';
@@ -176,6 +178,7 @@ export function Transactions() {
       {accounts.data?.accounts.length ? (
         <Button label={t('ledger.entry.add')} onPress={() => setEntry('new')} />
       ) : null}
+      <SuggestionCard accountName={accountName} onError={failed} />
       <FlatList
         horizontal
         showsHorizontalScrollIndicator={false}

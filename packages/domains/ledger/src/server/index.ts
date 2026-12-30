@@ -13,6 +13,7 @@ export {
   type LedgerCleanup,
   type TransactionConnection,
 } from './ledger.service.js';
+export { SuggestionsService, type Suggestion } from './suggestions.service.js';
 export { toMoney } from './money.js';
 export {
   LedgerSubscriptionsResolver,

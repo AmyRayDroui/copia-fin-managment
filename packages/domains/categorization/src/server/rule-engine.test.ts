@@ -1,7 +1,10 @@
 import { DEFAULT_RULES, defaultRules } from './default-rules.js';
 import { describe, expect, it } from 'vitest';
 import type { RuleLike } from '../shared/index.js';
-import { categorize, compilePattern } from './rule-engine.js';
+import { applyRule, compilePattern } from './rule-engine.js';
+
+const categorize = (txn: { description: string }, rules: readonly RuleLike[]) =>
+  applyRule({ ...txn, accountId: 'acc' }, rules).categoryId;
 
 const rule = (over: Partial<RuleLike> & { id: string }): RuleLike => ({
   match: 'contains',
@@ -9,6 +12,36 @@ const rule = (over: Partial<RuleLike> & { id: string }): RuleLike => ({
   categoryId: 'cat',
   priority: 10,
   ...over,
+});
+
+describe('applyRule', () => {
+  const rules = [
+    rule({
+      id: 'a',
+      pattern: 'pay',
+      categoryId: null,
+      transferAccountId: 'card',
+    }),
+    rule({ id: 'b', pattern: 'payment', priority: 20 }),
+  ];
+  it('marks a transfer to the account of the rule', () => {
+    expect(
+      applyRule({ description: 'Card payment', accountId: 'bank' }, rules),
+    ).toEqual({
+      categoryId: null,
+      kind: 'transfer',
+      counterpartAccountId: 'card',
+    });
+  });
+  it('skips a transfer rule for the rows of its own account', () => {
+    expect(
+      applyRule({ description: 'Card payment', accountId: 'card' }, rules),
+    ).toEqual({
+      categoryId: 'cat',
+      kind: 'regular',
+      counterpartAccountId: null,
+    });
+  });
 });
 
 describe('categorize', () => {

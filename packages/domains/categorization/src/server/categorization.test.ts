@@ -58,7 +58,12 @@ const valid = {
   categoryId: 'cat-1',
   priority: 1,
 };
-type Txn = { id: string; description: string; categoryId: string | null };
+type Txn = {
+  id: string;
+  description: string;
+  categoryId: string | null;
+  accountId?: string;
+};
 const setup = (
   known = ['cat-1'],
   txns: Txn[] = [],
@@ -86,6 +91,8 @@ const setup = (
       },
     ),
     bulkCategorize: vi.fn(async (_t: unknown, ids: string[]) => ids.length),
+    bulkMarkTransfer: vi.fn(async (_t: unknown, ids: string[]) => ids.length),
+    accountIds: vi.fn(async () => ['bank', 'card']),
   };
   return {
     repo,
@@ -149,7 +156,12 @@ describe('CategorizationService', () => {
     service.onModuleInit();
     for (const hh of ['hh-a', 'hh-b'])
       for (const categoryId of ['cat-1', 'cat-2'])
-        await repo.create(hh, { ...valid, match: 'contains', categoryId });
+        await repo.create(hh, {
+          ...valid,
+          match: 'contains',
+          transferAccountId: null,
+          categoryId,
+        });
     await ledger.registerCleanup.mock.calls[0]![0].categoryDeleted(A, 'cat-1');
     expect((await service.list(A)).map((r) => r.categoryId)).toEqual(['cat-2']);
     expect(await service.list(B)).toHaveLength(2);
@@ -160,9 +172,15 @@ describe('CategorizationService', () => {
     await repo.create('hh-a', {
       ...valid,
       match: 'contains',
+      transferAccountId: null,
       categoryId: 'gone',
     });
-    await repo.create('hh-a', { ...valid, match: 'contains', pattern: 'ok' });
+    await repo.create('hh-a', {
+      ...valid,
+      match: 'contains',
+      transferAccountId: null,
+      pattern: 'ok',
+    });
     expect((await service.activeRules(A)).map((r) => r.pattern)).toEqual([
       'ok',
     ]);
@@ -175,13 +193,14 @@ describe('CategorizationService', () => {
     await repo.create('hh-a', {
       ...valid,
       match: 'contains',
+      transferAccountId: null,
       pattern: 'שופרסל',
     });
     const rules = await service.activeRules(A);
     expect(rules[0]).toMatchObject({ pattern: 'שופרסל', categoryId: 'cat-1' });
     expect(rules.some((r) => r.categoryId === 'groc')).toBe(true);
     // a default whose system category is missing is skipped
-    expect(rules.every((r) => ['cat-1', 'groc'].includes(r.categoryId))).toBe(
+    expect(rules.every((r) => ['cat-1', 'groc'].includes(r.categoryId!))).toBe(
       true,
     );
   });
@@ -205,6 +224,66 @@ describe('CategorizationService', () => {
       { onlyUncategorized: true }, // someone may set a category while the rules run
     );
     expect(await service.applyRules(A)).toBe(2);
+  });
+
+  it('a rule can mark transfers instead, and never both', async () => {
+    const { service, ledger, repo } = setup(
+      ['cat-1'],
+      [
+        {
+          id: 't1',
+          description: 'CARD PAY',
+          categoryId: null,
+          accountId: 'bank',
+        },
+        {
+          id: 't2',
+          description: 'card pay',
+          categoryId: null,
+          accountId: 'card',
+        },
+      ],
+    );
+    const input = { match: 'contains', pattern: 'card pay', priority: 1 };
+    const rule = await service.create(A, {
+      ...input,
+      transferAccountId: 'card',
+    });
+    expect(rule).toMatchObject({ categoryId: null, transferAccountId: 'card' });
+    // Not the card's own row: that would be a transfer to itself.
+    expect(ledger.bulkMarkTransfer).toHaveBeenCalledExactlyOnceWith(
+      A,
+      ['t1'],
+      'card',
+    );
+    expect(ledger.bulkCategorize).not.toHaveBeenCalled();
+    expect(
+      await service.update(A, rule.id, { categoryId: 'cat-1' }),
+    ).toMatchObject({ categoryId: 'cat-1', transferAccountId: null });
+    expect(
+      await service.update(A, rule.id, { transferAccountId: 'card' }),
+    ).toMatchObject({ categoryId: null, transferAccountId: 'card' });
+
+    for (const [bad, why] of [
+      [input, 'INVALID_RULE'],
+      [
+        { ...input, categoryId: 'cat-1', transferAccountId: 'card' },
+        'INVALID_RULE',
+      ],
+      [{ ...input, transferAccountId: 'foreign' }, 'ACCOUNT_NOT_FOUND'],
+    ] as const)
+      await expect(service.create(A, bad)).rejects.toMatchObject(code(why));
+
+    // A deleted account's rule is skipped, not fatal.
+    await repo.create('hh-a', {
+      ...input,
+      match: 'contains',
+      categoryId: null,
+      transferAccountId: 'gone',
+    });
+    expect(
+      (await service.activeRules(A)).map((r) => r.transferAccountId),
+    ).toEqual(['card']);
   });
 
   it('isolates households (kernel harness) and blocks cross-household writes', async () => {

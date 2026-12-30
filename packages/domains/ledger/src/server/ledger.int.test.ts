@@ -16,6 +16,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SYSTEM_CATEGORIES } from '../shared/index.js';
 import { LedgerService } from './ledger.service.js';
 import { PrismaLedgerRepository } from './prisma-ledger.repository.js';
+import { PrismaSuggestionsRepository } from './prisma-suggestions.repository.js';
+import { SuggestionsService } from './suggestions.service.js';
 
 describe('ledger (real Postgres via testcontainers)', () => {
   let pg: StartedPostgreSqlContainer;
@@ -232,6 +234,94 @@ describe('ledger (real Postgres via testcontainers)', () => {
     ).toMatchObject({ kind: 'transfer', transferPairId: null });
     await ledger.deleteTransaction(A, other.id);
     expect(await db.transaction.count({ where: { origin: 'manual' } })).toBe(0);
+  });
+
+  it('suggests pairs and card payments, nothing that only comes close, and only once', async () => {
+    const S = { householdId: 'hh-suggest' };
+    const suggestions = new SuggestionsService(
+      new PrismaSuggestionsRepository(db),
+      ledger,
+    );
+    const account = async (name: string, type: string) =>
+      (await accounts.create(S, { name, type, currency: 'ILS' })).id;
+    const bank = await account('Bank', 'bank');
+    const save = await account('Savings', 'bank');
+    const card = await account('Card', 'card');
+    let n = 0;
+    const tx = (accountId: string, date: string, amount: number, over = {}) =>
+      row(0, { accountId, date, amount, dedupeKey: `s${n++}`, ...over });
+    await ledger.insertMany(S, [
+      tx(bank, '2026-05-10', -500, { description: 'To savings' }),
+      tx(save, '2026-05-14', 500), // four days: a pair
+      tx(bank, '2026-05-10', -700),
+      tx(save, '2026-05-15', 700), // five days: too far
+      tx(bank, '2026-05-10', -800),
+      tx(save, '2026-05-10', -800), // same sign
+      tx(bank, '2026-05-10', -900),
+      tx(bank, '2026-05-10', 900), // same account
+      tx(bank, '2026-05-10', -300.3, { description: 'Card payment' }),
+      tx(card, '2026-04-20', -100.1, { importJobId: 'card-may' }),
+      tx(card, '2026-04-02', -250.2, { importJobId: 'card-may' }),
+      tx(card, '2026-04-25', 50, { importJobId: 'card-may' }),
+    ]);
+    // The same amounts in another household are nobody's business.
+    await ledger.insertMany(B, [
+      row(0, {
+        accountId: accB.id,
+        amount: 700,
+        date: '2026-05-10',
+        dedupeKey: 'sb',
+      }),
+    ]);
+    const list = await suggestions.list(S);
+    expect(
+      list.map((s) => [
+        s.kind,
+        s.transactions.map((t) => t.amount),
+        s.counterpartAccountId,
+        s.chargeCount,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['transfer_pair', [-500, 500], save, null],
+        ['card_settlement', [-300.3], card, 3],
+      ]),
+    );
+    expect(list).toHaveLength(2);
+    const pair = list.find((s) => s.kind === 'transfer_pair')!;
+    const payment = list.find((s) => s.kind === 'card_settlement')!;
+
+    await expect(suggestions.accept(B, pair.id)).rejects.toMatchObject({
+      extensions: { code: 'SUGGESTION_NOT_FOUND' },
+    });
+    await suggestions.accept(S, payment.id);
+    await suggestions.dismiss(S, pair.id);
+    await suggestions.dismiss(S, pair.id);
+    expect(await suggestions.list(S)).toEqual([]);
+    expect(
+      await db.transaction.findUniqueOrThrow({
+        where: { id: payment.transactions[0]!.id },
+      }),
+    ).toMatchObject({ kind: 'transfer', counterpartAccountId: card });
+
+    // A side that a rule already marked can still find its other side, in that account only.
+    const [toSave, toCard] = await Promise.all(
+      [save, card].map((counterpartAccountId, i) =>
+        ledger
+          .insertMany(S, [
+            tx(bank, '2026-06-10', -(1000 + i), {
+              kind: 'transfer',
+              counterpartAccountId,
+            }),
+            tx(save, '2026-06-10', 1000 + i),
+          ])
+          .then(() => counterpartAccountId),
+      ),
+    );
+    expect(toSave).not.toBe(toCard);
+    expect(
+      (await suggestions.list(S)).map((s) => s.transactions[0]!.amount),
+    ).toEqual([-1000]);
   });
 
   it('insertMany: ON CONFLICT DO NOTHING on (accountId, dedupeKey), returns the inserted count', async () => {
