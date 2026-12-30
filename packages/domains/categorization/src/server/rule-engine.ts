@@ -98,15 +98,38 @@ function containsWord(text: string, needle: string, stem: boolean): boolean {
   return false;
 }
 
+export interface RuleOutcome {
+  categoryId: string | null;
+  kind: 'regular' | 'transfer';
+  counterpartAccountId: string | null;
+}
+
+/** What the rules make of a transaction. A transfer rule says nothing about its own account's rows. */
+export function applyRule(
+  txn: { description: string; accountId: string },
+  rules: readonly RuleLike[],
+): RuleOutcome {
+  const rule = matchRule(
+    txn,
+    rules.filter((r) => r.transferAccountId !== txn.accountId),
+  );
+  const counterpartAccountId = rule?.transferAccountId ?? null;
+  return {
+    categoryId: rule?.categoryId ?? null,
+    kind: counterpartAccountId ? 'transfer' : 'regular',
+    counterpartAccountId,
+  };
+}
+
 /**
- * The categoryId of the first matching rule in priority order (lower `priority` first, ties by
+ * The first matching rule in priority order (lower `priority` first, ties by
  * `id`), or null when nothing matches. An invalid, risky or too-slow regex never matches.
  * Regex rules run under a time budget: rules are user input and so are the descriptions.
  */
-export function categorize(
+function matchRule(
   txn: { description: string },
   rules: readonly RuleLike[],
-): string | null {
+): RuleLike | null {
   const description = norm(txn.description);
   const ordered = [...rules].sort(
     (a, b) => a.priority - b.priority || a.id.localeCompare(b.id),
@@ -131,5 +154,5 @@ export function categorize(
     description,
   );
   const winner = hit === -1 ? containsAt : candidates[hit]!.at;
-  return winner === -1 ? null : ordered[winner]!.categoryId;
+  return winner === -1 ? null : ordered[winner]!;
 }

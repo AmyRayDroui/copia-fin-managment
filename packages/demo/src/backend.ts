@@ -9,6 +9,7 @@ import {
   type Result,
   type Vars,
 } from './state.js';
+import { suggestionOperations } from './suggestions.js';
 import { summaryOperations } from './summary.js';
 
 /** Subscription operation -> the field its payload goes in. */
@@ -32,6 +33,7 @@ export function createDemoBackend({
   const state = new DemoState(now, stepMs);
   const operations: Operations = {
     ...ledgerOperations(state),
+    ...suggestionOperations(state),
     ...summaryOperations(state),
     ...settingsOperations(state),
     ...householdOperations(state),

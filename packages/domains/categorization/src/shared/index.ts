@@ -9,7 +9,9 @@ export interface RuleLike {
   id: string;
   match: RuleMatch;
   pattern: string;
-  categoryId: string;
+  /** Exactly one of `categoryId` and `transferAccountId` is set. */
+  categoryId: string | null;
+  transferAccountId?: string | null;
   /** Lower runs first. */
   priority: number;
   /**

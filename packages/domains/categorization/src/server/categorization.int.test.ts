@@ -28,6 +28,7 @@ describe('categorization (real Postgres via testcontainers)', () => {
     db = createPrismaClient(pg.getConnectionUri());
     const ledger = {
       categories: async () => [{ id: 'c1' }],
+      accountIds: async () => ['card'],
       transactions: async () => ({
         edges: [],
         pageInfo: { hasNextPage: false },
@@ -69,5 +70,19 @@ describe('categorization (real Postgres via testcontainers)', () => {
     expect((await service.update(A, a!.id, { priority: 7 })).priority).toBe(7);
     expect(await service.delete(A, a!.id)).toBe(true);
     expect(await db.rule.count({ where: { householdId: 'hh-b' } })).toBe(2);
+  });
+
+  it('a rule has exactly one target, in the database too', async () => {
+    const [rule] = await service.list(A);
+    expect(
+      await service.update(A, rule!.id, { transferAccountId: 'card' }),
+    ).toMatchObject({ categoryId: null, transferAccountId: 'card' });
+    for (const data of [
+      { categoryId: 'c1' },
+      { categoryId: null, transferAccountId: null },
+    ])
+      await expect(
+        db.rule.update({ where: { id: rule!.id }, data }),
+      ).rejects.toThrow('Rule_one_target_check');
   });
 });

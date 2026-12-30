@@ -205,6 +205,50 @@ describe('demo backend: totals and transfers', () => {
   });
 });
 
+describe('demo backend: transfer suggestions', () => {
+  it('offers the card payment nobody marked; yes takes it out of the totals', () => {
+    const b = make();
+    const [s] = call(b, 'Suggestions')['suggestions'];
+    expect(s).toMatchObject({
+      kind: 'card_settlement',
+      transactions: [{ description: 'Card Payment Demo' }],
+    });
+    expect(s.transactions[0].date).toBe('2026-10-10');
+    const spent = () =>
+      call(b, 'MonthSummary', { month: '2026-10' })['monthSummary'].expense;
+    const before = spent();
+    call(b, 'AcceptSuggestion', { id: s.id });
+    expect(Math.round((before - spent()) * 100)).toBe(
+      Math.round(-s.transactions[0].amount * 100),
+    );
+    expect(call(b, 'Suggestions')['suggestions']).toEqual([]);
+    expect(() => call(b, 'AcceptSuggestion', { id: s.id })).toThrow(
+      'SUGGESTION_NOT_FOUND',
+    );
+  });
+
+  it('forgets one that was refused', () => {
+    const b = make();
+    const [s] = call(b, 'Suggestions')['suggestions'];
+    call(b, 'DismissSuggestion', { id: s.id });
+    expect(call(b, 'Suggestions')['suggestions']).toEqual([]);
+  });
+
+  it('a rule has one target: setting one clears the other', () => {
+    const b = make();
+    const update = (input: object) =>
+      call(b, 'UpdateRule', { id: 'demo-rule-seed', input })['updateRule'];
+    expect(update({ transferAccountId: 'demo-acc-card' })).toMatchObject({
+      categoryId: null,
+      transferAccountId: 'demo-acc-card',
+    });
+    expect(update({ priority: 3 })).toMatchObject({
+      transferAccountId: 'demo-acc-card',
+      priority: 3,
+    });
+  });
+});
+
 describe('demo backend: rows typed in by hand', () => {
   it('adds, edits and deletes one, and the totals follow', () => {
     const b = make();

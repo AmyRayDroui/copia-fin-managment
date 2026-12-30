@@ -5,7 +5,7 @@
   },
   "rules": {
     "title": "Rules",
-    "intro": "A rule puts matching transactions in a category as they are imported. The lowest number runs first.",
+    "intro": "A rule puts matching transactions in a category, or marks them as transfers, as they are imported. The lowest number runs first.",
     "add": "Add rule",
     "empty": "No rules yet.",
     "newTitle": "New rule",
@@ -14,12 +14,15 @@
     "contains": "Contains",
     "regex": "Regular expression",
     "pattern": "Text to match",
-    "category": "Category",
     "priority": "Priority",
     "priorityHint": "A whole number; lower runs first.",
     "moveUp": "Move {name} earlier",
     "moveDown": "Move {name} later",
     "deleteTitle": "Delete rule",
-    "deleteMessage": "Delete the rule “{name}”?"
+    "deleteMessage": "Delete the rule “{name}”?",
+    "target": "What to do",
+    "toCategory": "Put in category",
+    "toAccount": "Mark as transfer with",
+    "transferWith": "Transfer with {account}"
   }
 }

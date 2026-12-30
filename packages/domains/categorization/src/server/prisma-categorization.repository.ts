@@ -11,6 +11,7 @@ const select = {
   match: true,
   pattern: true,
   categoryId: true,
+  transferAccountId: true,
   priority: true,
 } as const;
 

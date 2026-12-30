@@ -313,11 +313,41 @@ describe('Ledger', () => {
     await waitFor(() => expect(rowOf('Health refund')).toBeUndefined());
   });
 
+  it('asks about a likely transfer; yes marks it, no forgets it', async () => {
+    const { unmount } = await ready();
+    const card = async () =>
+      within(
+        await screen.findByRole('region', { name: 'Are these transfers?' }),
+      );
+    let region = await card();
+    expect(
+      region.getByText(
+        /from .Demo Checking. on .* equals \d+ purchases with .Demo Credit Card./,
+      ),
+    ).toBeInTheDocument();
+    const gone = () =>
+      waitFor(() =>
+        expect(
+          screen.queryByRole('region', { name: 'Are these transfers?' }),
+        ).toBeNull(),
+      );
+    await userEvent.click(
+      region.getByRole('button', { name: 'Yes, a transfer' }),
+    );
+    await gone();
+    unmount();
+
+    await ready();
+    region = await card();
+    await userEvent.click(region.getByRole('button', { name: 'No' }));
+    await gone();
+  });
+
   it('starts with the filters it is given', async () => {
     renderApp(<Ledger initial={fromSearch({ kind: 'transfer' })} />, 'en', {
       signedIn: true,
     });
-    await waitFor(() => expect(body()).toHaveLength(DEMO_MONTHS - 1));
+    await waitFor(() => expect(body()).toHaveLength(DEMO_MONTHS - 2));
     const choose = (name: string, option: string) =>
       userEvent.selectOptions(screen.getByRole('combobox', { name }), option);
     expect(screen.getByRole('combobox', { name: 'Type' })).toHaveValue(

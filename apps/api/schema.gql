@@ -49,10 +49,11 @@ input CreateCategoryInput {
 }
 
 input CreateRuleInput {
-  categoryId: ID!
+  categoryId: ID
   match: String!
   pattern: String!
   priority: Int!
+  transferAccountId: ID
 }
 
 input CreateTransactionInput {
@@ -140,6 +141,7 @@ type MonthTotals {
 
 type Mutation {
   acceptInvite(token: String!): Household!
+  acceptSuggestion(id: ID!): Boolean!
   applyRules: Int!
   bulkCategorize(categoryId: ID, ids: [ID!]!): Int!
   createAccount(input: CreateAccountInput!): Account!
@@ -150,6 +152,7 @@ type Mutation {
   deleteCategory(id: ID!): Boolean!
   deleteRule(id: ID!): Boolean!
   deleteTransaction(id: ID!): Boolean!
+  dismissSuggestion(id: ID!): Boolean!
   inviteMember: Invite!
   leaveHousehold: Boolean!
   makeOwner(memberId: ID!): Household!
@@ -185,16 +188,18 @@ type Query {
   myHouseholds: [Household!]!
   ping: String!
   rules: [Rule!]!
+  suggestions: [Suggestion!]!
   transactions(after: String, filter: TransactionFilterInput, first: Int): TransactionConnection!
   transferCandidates(id: ID!): [Transaction!]!
 }
 
 type Rule {
-  categoryId: ID!
+  categoryId: ID
   id: ID!
   match: String!
   pattern: String!
   priority: Int!
+  transferAccountId: ID
 }
 
 input SetBudgetInput {
@@ -207,6 +212,16 @@ type Subscription {
   importProgress: ImportProgress!
   summaryChanged: SummaryChanged!
   transactionsChanged: TransactionsChanged!
+}
+
+type Suggestion {
+  chargeCount: Int
+  chargesFrom: String
+  chargesTo: String
+  counterpartAccountId: ID!
+  id: ID!
+  kind: String!
+  transactions: [Transaction!]!
 }
 
 type SummaryChanged {
@@ -280,6 +295,7 @@ input UpdateRuleInput {
   match: String
   pattern: String
   priority: Int
+  transferAccountId: ID
 }
 
 input UpdateTransactionInput {

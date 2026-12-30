@@ -4,6 +4,10 @@ import { LedgerRepository } from './ledger.repository.js';
 import { LedgerResolver } from './ledger.resolver.js';
 import { LedgerService } from './ledger.service.js';
 import { PrismaLedgerRepository } from './prisma-ledger.repository.js';
+import { PrismaSuggestionsRepository } from './prisma-suggestions.repository.js';
+import { SuggestionsRepository } from './suggestions.repository.js';
+import { SuggestionsResolver } from './suggestions.resolver.js';
+import { SuggestionsService } from './suggestions.service.js';
 
 export interface LedgerOptions {
   databaseUrl: string;
@@ -33,10 +37,18 @@ export class LedgerModule {
           useFactory: (o: LedgerOptions) =>
             new PrismaLedgerRepository(createPrismaClient(o.databaseUrl)),
         },
+        {
+          provide: SuggestionsRepository,
+          inject: [OPTIONS],
+          useFactory: (o: LedgerOptions) =>
+            new PrismaSuggestionsRepository(createPrismaClient(o.databaseUrl)),
+        },
         LedgerService,
         LedgerResolver,
+        SuggestionsService,
+        SuggestionsResolver,
       ],
-      exports: [LedgerService],
+      exports: [LedgerService, SuggestionsService],
     };
   }
 }

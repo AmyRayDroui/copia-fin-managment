@@ -463,6 +463,29 @@ export class LedgerService {
     });
   }
 
+  /** For rules: see `setTransferIfUntouched`. Returns how many rows were marked. */
+  async bulkMarkTransfer(
+    tenant: TenantContext,
+    ids: string[],
+    counterpartAccountId: string,
+  ): Promise<number> {
+    if (ids.length === 0 || ids.length > MAX_BULK)
+      throw fail('INVALID_TRANSACTION');
+    await this.accounts.assertOwned(tenant, [counterpartAccountId]);
+    const count = await this.repo.setTransferIfUntouched(
+      tenant.householdId,
+      ids,
+      counterpartAccountId,
+    );
+    await this.changed(tenant, count);
+    return count;
+  }
+
+  /** For domains that depend on ledger only: the household's account ids. */
+  async accountIds(tenant: TenantContext): Promise<string[]> {
+    return (await this.accounts.list(tenant)).map((a) => a.id);
+  }
+
   /** Back to regular income or expense, on both sides of a pair. */
   async unmarkTransfer(
     tenant: TenantContext,
@@ -521,12 +544,20 @@ export class LedgerService {
       } catch {
         throw fail('INVALID_TRANSACTION');
       }
-      if (!isDay(r.date) || !r.dedupeKey || !/^[A-Z]{3}$/.test(r.currency))
+      if (
+        !isDay(r.date) ||
+        !r.dedupeKey ||
+        !/^[A-Z]{3}$/.test(r.currency) ||
+        r.counterpartAccountId === r.accountId
+      )
         throw fail('INVALID_TRANSACTION');
     }
     await this.accounts.assertOwned(
       tenant,
-      rows.map((r) => r.accountId),
+      rows.flatMap((r) => [
+        r.accountId,
+        ...(r.counterpartAccountId ? [r.counterpartAccountId] : []),
+      ]),
     );
     const categoryIds = [
       ...new Set(rows.flatMap((r) => (r.categoryId ? [r.categoryId] : []))),

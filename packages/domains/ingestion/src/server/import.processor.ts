@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { AccountsService } from '@hl/accounts/server';
-import { categorize, CategorizationService } from '@hl/categorization/server';
+import { applyRule, CategorizationService } from '@hl/categorization/server';
 import { LedgerService } from '@hl/ledger/server';
 import { MessagingService } from '@hl/messaging/server';
 import { Inject, Injectable, Logger } from '@nestjs/common';
@@ -101,7 +101,7 @@ export class ImportProcessor {
         amount: r.amount,
         currency: account.currency,
         description: r.description,
-        categoryId: categorize(r, rules),
+        ...applyRule({ ...r, accountId: account.id }, rules),
         importJobId: job.id,
         dedupeKey: keys[i + j]!,
       }));

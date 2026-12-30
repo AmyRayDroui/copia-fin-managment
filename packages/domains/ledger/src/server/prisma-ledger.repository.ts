@@ -37,7 +37,7 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 const asDate = (s: string) => new Date(s);
 
 type TxRow = Prisma.TransactionGetPayload<object>;
-const toView = (r: TxRow): TransactionView => ({
+export const toView = (r: TxRow): TransactionView => ({
   id: r.id,
   accountId: r.accountId,
   date: day(r.date),
@@ -284,6 +284,24 @@ export class PrismaLedgerRepository
       where: { id, householdId },
       data: patch,
     });
+  }
+
+  async setTransferIfUntouched(
+    householdId: string,
+    ids: string[],
+    counterpartAccountId: string,
+  ): Promise<number> {
+    const { count } = await this.client.transaction.updateMany({
+      where: {
+        householdId,
+        id: { in: ids },
+        kind: 'regular',
+        categoryId: null,
+        accountId: { not: counterpartAccountId },
+      },
+      data: { kind: 'transfer', counterpartAccountId },
+    });
+    return count;
   }
 
   async oppositeRows(

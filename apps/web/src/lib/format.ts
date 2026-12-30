@@ -103,3 +103,6 @@ export function formatDateTime(iso: string, locale: Locale): string {
     timeStyle: 'short',
   }).format(new Date(iso));
 }
+
+/** Keeps a name's own direction, so a number after it does not join it in the other language. */
+export const isolate = (name: string) => `\u2068${name}\u2069`;

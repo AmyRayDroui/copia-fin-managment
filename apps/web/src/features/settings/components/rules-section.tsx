@@ -8,6 +8,7 @@ import {
   UpdateRuleDocument,
 } from '@hl/categorization/client';
 import { MAX_PATTERN_LENGTH, ruleMatches } from '@hl/categorization';
+import { AccountsDocument } from '@hl/accounts/client';
 import { CategoriesDocument } from '@hl/ledger/client';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -15,7 +16,14 @@ import { ConfirmDialog, Field, FormDialog } from '../../../components/dialog';
 import { useErrorText } from '../../../lib/use-error-text';
 import { categoryLabel } from '../../insights/lib/labels';
 import { parsePriority } from '../lib/forms';
-import { movePriority, nextPriority, sortRules, type Rule } from '../lib/rules';
+import {
+  movePriority,
+  nextPriority,
+  parseTarget,
+  ruleTarget,
+  sortRules,
+  type Rule,
+} from '../lib/rules';
 import { Section } from './section';
 
 type Dialog = { kind: 'form'; rule?: Rule } | { kind: 'delete'; rule: Rule };
@@ -25,11 +33,13 @@ function RuleForm({
   rule,
   rules,
   categories,
+  accounts,
   onClose,
 }: {
   rule?: Rule;
   rules: readonly Rule[];
   categories: { id: string; label: string }[];
+  accounts: { id: string; name: string }[];
   onClose: () => void;
 }) {
   const t = useTranslations();
@@ -38,8 +48,8 @@ function RuleForm({
   const [update, updateState] = useMutation(UpdateRuleDocument, REFETCH);
   const [match, setMatch] = useState(rule?.match ?? ruleMatches[0]);
   const [pattern, setPattern] = useState(rule?.pattern ?? '');
-  const [categoryId, setCategoryId] = useState(
-    rule?.categoryId ?? categories[0]?.id ?? '',
+  const [target, setTarget] = useState(
+    ruleTarget(rule) || `category:${categories[0]?.id ?? ''}`,
   );
   const [priority, setPriority] = useState(
     String(rule?.priority ?? nextPriority(rules)),
@@ -49,12 +59,13 @@ function RuleForm({
 
   const submit = () => {
     const p = parsePriority(priority);
-    if (pattern.trim() === '' || !categoryId || p === undefined) {
+    const action = parseTarget(target);
+    if (pattern.trim() === '' || !action || p === undefined) {
       setInvalid(t('categorization.errors.INVALID_RULE'));
       return;
     }
     setInvalid(undefined);
-    const input = { match, pattern: pattern.trim(), categoryId, priority: p };
+    const input = { match, pattern: pattern.trim(), ...action, priority: p };
     const run = rule
       ? update({ variables: { id: rule.id, input } })
       : create({ variables: { input } });
@@ -96,17 +107,26 @@ function RuleForm({
           onChange={(e) => setPattern(e.target.value)}
         />
       </Field>
-      <Field label={t('categorization.rules.category')}>
+      <Field label={t('categorization.rules.target')}>
         <select
           className="input"
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
         >
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
+          <optgroup label={t('categorization.rules.toCategory')}>
+            {categories.map((c) => (
+              <option key={c.id} value={`category:${c.id}`}>
+                {c.label}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label={t('categorization.rules.toAccount')}>
+            {accounts.map((a) => (
+              <option key={a.id} value={`account:${a.id}`}>
+                {a.name}
+              </option>
+            ))}
+          </optgroup>
         </select>
       </Field>
       <Field
@@ -129,6 +149,7 @@ export function RulesSection() {
   const errorText = useErrorText();
   const rules = useQuery(RulesDocument);
   const categories = useQuery(CategoriesDocument);
+  const accounts = useQuery(AccountsDocument);
   const [remove, removeState] = useMutation(DeleteRuleDocument, REFETCH);
   const [update, moveState] = useMutation(UpdateRuleDocument, REFETCH);
   const [dialog, setDialog] = useState<Dialog>();
@@ -145,7 +166,14 @@ export function RulesSection() {
       })),
     [categories.data, t],
   );
-  const labelOf = (id: string) => options.find((o) => o.id === id)?.label ?? '';
+  const accountList = accounts.data?.accounts ?? [];
+  const labelOf = (r: Rule) =>
+    r.transferAccountId
+      ? t('categorization.rules.transferWith', {
+          account:
+            accountList.find((a) => a.id === r.transferAccountId)?.name ?? '',
+        })
+      : (options.find((o) => o.id === r.categoryId)?.label ?? '');
   const list = useMemo(() => sortRules(rules.data?.rules ?? []), [rules.data]);
 
   const move = (id: string, direction: 'up' | 'down') =>
@@ -195,7 +223,7 @@ export function RulesSection() {
                 {t(
                   `categorization.rules.${r.match === 'regex' ? 'regex' : 'contains'}`,
                 )}{' '}
-                → {labelOf(r.categoryId)}
+                → {labelOf(r)}
               </span>
             </div>
             <button
@@ -242,6 +270,7 @@ export function RulesSection() {
           rule={dialog.rule}
           rules={list}
           categories={options}
+          accounts={accountList}
           onClose={close}
         />
       ) : null}

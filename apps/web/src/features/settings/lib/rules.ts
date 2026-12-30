@@ -2,6 +2,23 @@ import type { RulesQuery } from '@hl/categorization/client';
 
 export type Rule = RulesQuery['rules'][number];
 
+/** What a rule does, as the value of the form's one select. */
+export const ruleTarget = (rule: Rule | undefined): string =>
+  rule?.transferAccountId
+    ? `account:${rule.transferAccountId}`
+    : rule?.categoryId
+      ? `category:${rule.categoryId}`
+      : '';
+
+/** The select's value -> the one input field it sets. */
+export function parseTarget(
+  value: string,
+): { categoryId: string } | { transferAccountId: string } | undefined {
+  const [kind, id] = value.split(/:(.*)/s);
+  if (!id) return undefined;
+  return kind === 'account' ? { transferAccountId: id } : { categoryId: id };
+}
+
 /** Lowest number first: the order rules are applied in; ties by id (as the server does). */
 export const sortRules = (rules: readonly Rule[]) =>
   [...rules].sort(

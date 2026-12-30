@@ -21,10 +21,13 @@ export interface LiveClient {
 }
 
 // Operation names (queries the UI runs) and the root fields they cache.
-const TRANSACTIONS = { fields: ['transactions', 'monthSummary', 'budgets'] };
+const TRANSACTIONS = {
+  fields: ['transactions', 'suggestions', 'monthSummary', 'budgets'],
+};
 const SUMMARY = { fields: ['monthSummary', 'budgets'] };
 const OPERATIONS: Record<string, string> = {
   transactions: 'Transactions',
+  suggestions: 'Suggestions',
   monthSummary: 'MonthSummary',
   budgets: 'Budgets',
 };

@@ -96,6 +96,28 @@ mutation UnmarkTransfer($id: ID!) {
   }
 }
 
+query Suggestions {
+  suggestions {
+    id
+    kind
+    counterpartAccountId
+    chargeCount
+    chargesFrom
+    chargesTo
+    transactions {
+      ...TransactionRow
+    }
+  }
+}
+
+mutation AcceptSuggestion($id: ID!) {
+  acceptSuggestion(id: $id)
+}
+
+mutation DismissSuggestion($id: ID!) {
+  dismissSuggestion(id: $id)
+}
+
 mutation CreateCategory($input: CreateCategoryInput!) {
   createCategory(input: $input) {
     id
