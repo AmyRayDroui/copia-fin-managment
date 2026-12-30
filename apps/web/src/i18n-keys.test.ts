@@ -78,6 +78,7 @@ describe('i18n catalogs used by the web app', () => {
       ),
       ...['expense', 'income'].map((k) => `ledger.manage.${k}`),
       ...['owner', 'member'].map((k) => `identity.household.roles.${k}`),
+      ...['mine', 'shared'].map((k) => `identity.household.names.${k}`),
       // Every row-error and upload-error code the server can send has a message.
       ...Object.values(ROW_ERROR).map((k) => `ingestion.rowErrors.${k}`),
       ...[

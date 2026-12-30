@@ -83,10 +83,13 @@ body {
     color 0.3s;
 }
 
-button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
+/* In a layer, so the component rules below can set a button's colour and weight. */
+@layer base {
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
 }
 
 :focus-visible {

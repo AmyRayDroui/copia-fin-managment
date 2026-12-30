@@ -2,6 +2,14 @@ query Me {
   me {
     id
     locale
+    displayName
+  }
+}
+
+mutation UpdateDisplayName($displayName: String!) {
+  updateDisplayName(displayName: $displayName) {
+    id
+    displayName
   }
 }
 
@@ -12,15 +20,55 @@ mutation UpdateLocale($locale: String!) {
   }
 }
 
+fragment HouseholdMembers on Household {
+  id
+  members {
+    id
+    userId
+    role
+    displayName
+  }
+}
+
 query Household {
   household {
-    id
-    members {
-      id
-      userId
-      role
-    }
+    ...HouseholdMembers
   }
+}
+
+query MyHouseholds {
+  household {
+    id
+  }
+  me {
+    id
+    displayName
+  }
+  myHouseholds {
+    ...HouseholdMembers
+  }
+}
+
+mutation SwitchHousehold($id: ID!) {
+  switchHousehold(id: $id) {
+    id
+  }
+}
+
+mutation MakeOwner($memberId: ID!) {
+  makeOwner(memberId: $memberId) {
+    ...HouseholdMembers
+  }
+}
+
+mutation RemoveMember($memberId: ID!) {
+  removeMember(memberId: $memberId) {
+    ...HouseholdMembers
+  }
+}
+
+mutation LeaveHousehold {
+  leaveHousehold
 }
 
 mutation InviteMember {

@@ -103,6 +103,7 @@ type Invite {
 }
 
 type Member {
+  displayName: String
   id: ID!
   role: String!
   userId: ID!
@@ -138,10 +139,15 @@ type Mutation {
   deleteCategory(id: ID!): Boolean!
   deleteRule(id: ID!): Boolean!
   inviteMember: Invite!
+  leaveHousehold: Boolean!
+  makeOwner(memberId: ID!): Household!
+  removeMember(memberId: ID!): Household!
   rollbackImport(id: ID!): ImportJob!
   setBudget(input: SetBudgetInput!): BudgetLine!
+  switchHousehold(id: ID!): Household!
   updateAccount(id: ID!, input: UpdateAccountInput!): Account!
   updateCategory(id: ID!, input: UpdateCategoryInput!): Category!
+  updateDisplayName(displayName: String!): User!
   updateLocale(locale: String!): User!
   updateRule(id: ID!, input: UpdateRuleInput!): Rule!
   updateTransaction(id: ID!, input: UpdateTransactionInput!): Transaction!
@@ -161,6 +167,7 @@ type Query {
   importJobs: [ImportJob!]!
   me: User!
   monthSummary(month: String!): MonthSummary!
+  myHouseholds: [Household!]!
   ping: String!
   rules: [Rule!]!
   transactions(after: String, filter: TransactionFilterInput, first: Int): TransactionConnection!
@@ -252,6 +259,7 @@ input UpdateTransactionInput {
 }
 
 type User {
+  displayName: String
   id: ID!
   locale: String!
 }

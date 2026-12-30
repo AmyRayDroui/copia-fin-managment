@@ -1,9 +1,11 @@
 import type { MessagingService } from '@hl/messaging/server';
 import { describe, expect, it, vi } from 'vitest';
+import { ACCESS_CHANGED } from '../shared/index.js';
 import {
   graphqlWsOptions,
   RealtimeModule,
   RealtimeService,
+  RECONNECT_CODE,
   type TenantEvent,
 } from './index.js';
 
@@ -11,6 +13,7 @@ import {
 function setup() {
   let onEvent: (e: TenantEvent, key: string) => void = () => {};
   const messaging = {
+    publish: vi.fn(async () => {}),
     subscribe: vi.fn(
       async (_bindings: string[], h: typeof onEvent) => void (onEvent = h),
     ),
@@ -112,7 +115,67 @@ describe('RealtimeService', () => {
   });
 });
 
+describe('disconnect', () => {
+  const open = (svc: RealtimeService, householdId: string, userId: string) => {
+    const close = vi.fn();
+    svc.socketOpened(close, { tenant: { householdId, userId }, close });
+    return close;
+  };
+
+  it('closes one user in one tenant, here and through the broker', async () => {
+    const { svc, messaging } = setup();
+    const [a1, a2, b1] = [
+      open(svc, 'A', 'u1'),
+      open(svc, 'A', 'u2'),
+      open(svc, 'B', 'u1'),
+    ];
+    const change = { householdId: 'A', userId: 'u1' };
+    await svc.disconnect(change);
+    expect(a1).toHaveBeenCalledExactlyOnceWith(RECONNECT_CODE);
+    expect(a2).not.toHaveBeenCalled();
+    expect(b1).not.toHaveBeenCalled();
+    expect(messaging.publish).toHaveBeenCalledWith(ACCESS_CHANGED, change);
+  });
+
+  it('closes the whole tenant without a userId, on a message from another instance', async () => {
+    const { svc, emit } = setup();
+    const [a1, a2, gone, b1] = [
+      open(svc, 'A', 'u1'),
+      open(svc, 'A', 'u2'),
+      open(svc, 'A', 'u3'),
+      open(svc, 'B', 'u1'),
+    ];
+    svc.socketClosed(gone);
+    await svc.subscribe({ householdId: 'A' }, 'k'); // starts the bridge
+    emit({ householdId: 'A' }, ACCESS_CHANGED);
+    emit({ householdId: 'A' }, ACCESS_CHANGED);
+    expect(a1).toHaveBeenCalledOnce();
+    expect(a2).toHaveBeenCalledOnce();
+    expect(gone).not.toHaveBeenCalled();
+    expect(b1).not.toHaveBeenCalled();
+  });
+
+  it('still closes local sockets when the broker is down', async () => {
+    const { svc, messaging } = setup();
+    messaging.publish.mockRejectedValueOnce(new Error('down'));
+    const a = open(svc, 'A', 'u1');
+    await svc.disconnect({ householdId: 'A' });
+    expect(a).toHaveBeenCalledOnce();
+  });
+});
+
 describe('graphqlWsOptions', () => {
+  it('registers a socket once authenticated and forgets it when it closes', async () => {
+    const { svc } = setup();
+    const opts = graphqlWsOptions(async () => ({ householdId: 'A' }), svc);
+    const ctx = () => ({ extra: { socket: { close: vi.fn() } } });
+    const [kept, closed] = [ctx(), ctx()];
+    for (const c of [kept, closed]) await opts.onConnect!(c as never);
+    await opts.onClose!(closed as never, 1000, '');
+    await svc.disconnect({ householdId: 'A' });
+    expect(kept.extra.socket.close).toHaveBeenCalledWith(RECONNECT_CODE);
+    expect(closed.extra.socket.close).not.toHaveBeenCalled();
+  });
   const context = (opts: ReturnType<typeof graphqlWsOptions>, extra: object) =>
     (opts.context as (c: unknown) => unknown)({ extra });
 
@@ -127,7 +190,10 @@ describe('graphqlWsOptions', () => {
       extra,
     } as never);
     expect(authenticate).toHaveBeenCalledWith({ token: 'h1' });
-    expect(context(opts, extra)).toEqual({ tenant: { householdId: 'h1' } });
+    expect(context(opts, extra)).toEqual({
+      tenant: { householdId: 'h1' },
+      viaSocket: true,
+    });
   });
 
   it('passes undefined connectionParams through to authenticate', async () => {
@@ -144,7 +210,10 @@ describe('graphqlWsOptions', () => {
     await expect(
       opts.onConnect!({ connectionParams: {}, extra } as never),
     ).rejects.toThrow('Forbidden');
-    expect(context(opts, extra)).toEqual({ tenant: undefined });
+    expect(context(opts, extra)).toEqual({
+      tenant: undefined,
+      viaSocket: true,
+    });
   });
 
   it('keeps tenants of different connections separate', async () => {
@@ -153,8 +222,14 @@ describe('graphqlWsOptions', () => {
     const e2 = {};
     await opts.onConnect!({ connectionParams: { t: 'A' }, extra: e1 } as never);
     await opts.onConnect!({ connectionParams: { t: 'B' }, extra: e2 } as never);
-    expect(context(opts, e1)).toEqual({ tenant: { householdId: 'A' } });
-    expect(context(opts, e2)).toEqual({ tenant: { householdId: 'B' } });
+    expect(context(opts, e1)).toEqual({
+      tenant: { householdId: 'A' },
+      viaSocket: true,
+    });
+    expect(context(opts, e2)).toEqual({
+      tenant: { householdId: 'B' },
+      viaSocket: true,
+    });
   });
 });
 

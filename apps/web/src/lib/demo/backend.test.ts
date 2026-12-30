@@ -174,15 +174,36 @@ describe('demo backend: settings state', () => {
     expect(after.remaining).toBe(Math.round((1234 - line.actual) * 100) / 100);
   });
 
-  it('household: one member, an invite token, and accepting', () => {
+  it('household: members, an invite token, and accepting', () => {
     const b = make();
-    expect(call(b, 'Household')['household'].members).toHaveLength(1);
+    expect(call(b, 'Household')['household'].members).toHaveLength(2);
     expect(call(b, 'InviteMember')['inviteMember'].token).toMatch(
       /^demo-invite-/,
     );
-    expect(call(b, 'AcceptInvite', { token: 't' })['acceptInvite'].id).toBe(
-      'demo-household',
-    );
+    const joined = call(b, 'AcceptInvite', { token: 't' })['acceptInvite'];
+    expect(call(b, 'Household')['household'].id).toBe(joined.id);
+    const { myHouseholds } = call(b, 'MyHouseholds');
+    expect(myHouseholds).toHaveLength(2);
+  });
+
+  it('household: switching, names, owners and leaving', () => {
+    const b = make();
+    const leave = () => call(b, 'LeaveHousehold')['leaveHousehold'];
+    expect(leave).toThrow('LAST_OWNER');
+    const joined = call(b, 'AcceptInvite', { token: 't' })['acceptInvite'];
+    call(b, 'UpdateDisplayName', { displayName: ' Dana ' });
+    const members = () => call(b, 'Household')['household'].members;
+    expect(members().map((m: Any) => m.displayName)).toEqual(['Gil', 'Dana']);
+    call(b, 'MakeOwner', { memberId: members()[1].id });
+    expect(members()[1].role).toBe('owner');
+    call(b, 'SwitchHousehold', { id: 'demo-household' });
+    expect(members()[1].displayName).toBe('Noa');
+    call(b, 'SwitchHousehold', { id: joined.id });
+    expect(leave()).toBe(true);
+    expect(call(b, 'Household')['household'].id).toBe('demo-household');
+    call(b, 'AcceptInvite', { token: 't' });
+    call(b, 'RemoveMember', { memberId: members()[0].id });
+    expect(members()).toHaveLength(1);
   });
 });
 

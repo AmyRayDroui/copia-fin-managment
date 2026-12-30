@@ -1,4 +1,5 @@
 import { createPrismaClient, type PrismaClient } from '@hl/db';
+import type { RealtimeService } from '@hl/realtime/server';
 import { assertTenantIsolation } from '@hl/tenancy/server';
 import {
   PostgreSqlContainer,
@@ -26,7 +27,9 @@ describe('identity (real Postgres via testcontainers)', () => {
       stdio: 'pipe',
     });
     db = createPrismaClient(pg.getConnectionUri());
-    service = new IdentityService(auth, new PrismaIdentityRepository(db));
+    service = new IdentityService(auth, new PrismaIdentityRepository(db), {
+      disconnect: async () => {},
+    } as unknown as RealtimeService);
   }, 180_000);
 
   afterAll(async () => {
@@ -77,6 +80,62 @@ describe('identity (real Postgres via testcontainers)', () => {
     expect(h.members.map((m) => m.role).sort()).toEqual(['member', 'owner']);
   });
 
+  /** An owner and a guest who joined; returns the guest's personal household too. */
+  const joined = async (name: string) => {
+    const owner = await login(`${name}_owner`);
+    const own = await login(`${name}_guest`);
+    const { token } = await service.inviteMember(owner);
+    await service.acceptInvite(own, token);
+    return { owner, own, guest: await login(`${name}_guest`) };
+  };
+
+  it('join, switch back and see the original household; a foreign id is refused', async () => {
+    const { owner, own, guest } = await joined('switch');
+    expect(guest.householdId).toBe(owner.householdId);
+    expect(
+      (await service.myHouseholds(guest)).map((h) => h.members.length),
+    ).toEqual([1, 2]);
+    await service.switchHousehold(guest, own.householdId);
+    expect(await login('switch_guest')).toEqual(own);
+    await expect(
+      service.switchHousehold(owner, own.householdId),
+    ).rejects.toMatchObject({ extensions: { code: 'HOUSEHOLD_NOT_FOUND' } });
+    expect((await login('switch_owner')).householdId).toBe(owner.householdId);
+  });
+
+  it('users from before switching existed stay in the household they joined last', async () => {
+    const { owner } = await joined('legacy');
+    await db.user.updateMany({ data: { activeHouseholdId: null } });
+    expect((await login('legacy_guest')).householdId).toBe(owner.householdId);
+  });
+
+  it('a removed member falls back to their own household, never the old one', async () => {
+    const { owner, own, guest } = await joined('remove');
+    await service.updateDisplayName(guest, 'Noa');
+    const member = (await service.household(owner)).members[1]!;
+    expect(member).toMatchObject({ role: 'member', displayName: 'Noa' });
+    await service.removeMember(owner, member.id);
+    expect(await service.isMember(guest)).toBe(false);
+    expect((await login('remove_guest')).householdId).toBe(own.householdId);
+  });
+
+  it('two owners leaving at the same time: one stays', async () => {
+    const { owner, guest } = await joined('leave');
+    const member = (await service.household(owner)).members[1]!;
+    await service.makeOwner(owner, member.id);
+    const outcomes = await Promise.allSettled([
+      service.leaveHousehold(owner),
+      service.leaveHousehold(guest),
+    ]);
+    expect(outcomes.map((o) => o.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    expect(
+      await db.member.count({ where: { householdId: owner.householdId } }),
+    ).toBe(1);
+  });
+
   it('rejects an expired invite', async () => {
     const owner = await login('clerk_owner2');
     const guest = await login('clerk_guest2');
@@ -92,7 +151,7 @@ describe('identity (real Postgres via testcontainers)', () => {
 
   it('updates the locale', async () => {
     const t = await login('clerk_locale');
-    expect(await service.updateLocale(t, 'he')).toEqual({
+    expect(await service.updateLocale(t, 'he')).toMatchObject({
       id: t.userId,
       locale: 'he',
     });

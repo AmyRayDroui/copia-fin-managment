@@ -9,19 +9,25 @@ model User {
   id          String   @id @default(uuid())
   clerkUserId String   @unique
   locale      String   @default("en")
+  displayName String? // shown to the other members; null until the user sets one
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  memberships Member[]
-  invitesSent Invite[]
+  // The household the user is looking at. Null (or one they left) = the one they joined last.
+  activeHouseholdId String?
+
+  memberships     Member[]
+  invitesSent     Invite[]
+  activeHousehold Household? @relation(fields: [activeHouseholdId], references: [id], onDelete: SetNull)
 }
 
 model Household {
   id        String   @id @default(uuid())
   createdAt DateTime @default(now())
 
-  members Member[]
-  invites Invite[]
+  members     Member[]
+  invites     Invite[]
+  activeUsers User[]
 }
 
 model Member {

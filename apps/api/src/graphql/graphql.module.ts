@@ -3,7 +3,7 @@ import { bearerToken, IdentityService } from '@hl/identity/server';
 import { ImportsSubscriptionsResolver } from '@hl/ingestion/server';
 import { LedgerSubscriptionsResolver } from '@hl/ledger/server';
 import { MoneyScalar } from '@hl/money/server';
-import { graphqlWsOptions } from '@hl/realtime/server';
+import { graphqlWsOptions, RealtimeService } from '@hl/realtime/server';
 import { Module } from '@nestjs/common';
 import { GraphQLModule } from '@nestjs/graphql';
 import depthLimit from 'graphql-depth-limit';
@@ -23,8 +23,8 @@ export const MAX_DEPTH = 10;
     GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
       imports: [identityModule],
-      inject: [IdentityService],
-      useFactory: (identity: IdentityService) => ({
+      inject: [IdentityService, RealtimeService],
+      useFactory: (identity: IdentityService, realtime: RealtimeService) => ({
         // Code-first: generated into apps/api/schema.gql (feeds codegen).
         autoSchemaFile: join(import.meta.dirname, '..', '..', 'schema.gql'),
         sortSchema: true,
@@ -37,12 +37,14 @@ export const MAX_DEPTH = 10;
         // graphql-ws on the same server; the token comes in connectionParams and is verified on connect
         // by the same IdentityService as HTTP (SPEC §9).
         subscriptions: {
-          'graphql-ws': graphqlWsOptions((params) =>
-            identity.authenticate(
-              bearerToken(
-                params?.['authorization'] ?? params?.['Authorization'],
+          'graphql-ws': graphqlWsOptions(
+            (params) =>
+              identity.authenticate(
+                bearerToken(
+                  params?.['authorization'] ?? params?.['Authorization'],
+                ),
               ),
-            ),
+            realtime,
           ),
         },
       }),

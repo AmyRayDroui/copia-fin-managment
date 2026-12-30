@@ -16,6 +16,8 @@ import { IdentityService } from './identity.service.js';
 export class UserType {
   @Field(() => ID) id!: string;
   @Field(() => String) locale!: string;
+  /** Shown to the other members of the household; null until set. */
+  @Field(() => String, { nullable: true }) displayName!: string | null;
 }
 
 @ObjectType('Member')
@@ -23,6 +25,7 @@ export class MemberType {
   @Field(() => ID) id!: string;
   @Field(() => ID) userId!: string;
   @Field(() => String) role!: string;
+  @Field(() => String, { nullable: true }) displayName!: string | null;
 }
 
 @ObjectType('Household')
@@ -53,6 +56,50 @@ export class IdentityResolver {
   @Query(() => HouseholdType)
   household(@Tenant() t: AuthTenant) {
     return this.identity.household(t);
+  }
+
+  /** Every household the user belongs to; `household` is the current one. */
+  @Query(() => [HouseholdType])
+  myHouseholds(@Tenant() t: AuthTenant) {
+    return this.identity.myHouseholds(t);
+  }
+
+  /** `id` only selects among the user's own memberships; it never widens access. */
+  @Mutation(() => HouseholdType)
+  switchHousehold(
+    @Tenant() t: AuthTenant,
+    @Args('id', { type: () => ID }) id: string,
+  ) {
+    return this.identity.switchHousehold(t, id);
+  }
+
+  @Mutation(() => HouseholdType)
+  makeOwner(
+    @Tenant() t: AuthTenant,
+    @Args('memberId', { type: () => ID }) memberId: string,
+  ) {
+    return this.identity.makeOwner(t, memberId);
+  }
+
+  @Mutation(() => HouseholdType)
+  removeMember(
+    @Tenant() t: AuthTenant,
+    @Args('memberId', { type: () => ID }) memberId: string,
+  ) {
+    return this.identity.removeMember(t, memberId);
+  }
+
+  @Mutation(() => Boolean)
+  leaveHousehold(@Tenant() t: AuthTenant) {
+    return this.identity.leaveHousehold(t);
+  }
+
+  @Mutation(() => UserType)
+  updateDisplayName(
+    @Tenant() t: AuthTenant,
+    @Args('displayName', { type: () => String }) displayName: string,
+  ) {
+    return this.identity.updateDisplayName(t, displayName);
   }
 
   @Mutation(() => InviteType)

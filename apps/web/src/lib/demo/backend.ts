@@ -156,6 +156,33 @@ export function createDemoBackend({
     },
   ];
   const planned = new Map<string, number>();
+  const me = {
+    id: 'demo-user',
+    locale: 'en',
+    displayName: null as string | null,
+  };
+  const households: { id: string; members: Row[] }[] = [
+    {
+      id: 'demo-household',
+      members: [
+        {
+          id: 'demo-member-dana',
+          userId: me.id,
+          role: 'owner',
+          displayName: null,
+        },
+        {
+          id: 'demo-member-noa',
+          userId: 'demo-user-2',
+          role: 'member',
+          displayName: 'Noa',
+        },
+      ],
+    },
+  ];
+  let activeHousehold = 'demo-household';
+  const current = () =>
+    households.find((h) => h.id === activeHousehold) ?? households.at(-1)!;
   let transactions = seedTransactions(now);
   const jobs: Row[] = [];
   const listeners = new Map<string, Set<Listener>>();
@@ -166,6 +193,8 @@ export function createDemoBackend({
     __typename: name,
     ...row,
   });
+  const household = (h: { id: string; members: Row[] }) =>
+    tx('Household', { id: h.id, members: typed('Member', h.members) });
   const typed = (name: string, rows: Row[]) => rows.map((r) => tx(name, r));
   const find = (rows: Row[], id: unknown) => {
     const row = rows.find((r) => r.id === id);
@@ -448,20 +477,37 @@ export function createDemoBackend({
         return { rollbackImport: tx('ImportJob', job) };
       }
       case 'Household':
+        return { household: household(current()) };
+      case 'MyHouseholds':
         return {
-          household: {
-            __typename: 'Household',
-            id: 'demo-household',
-            members: [
-              {
-                __typename: 'Member',
-                id: 'demo-member-1',
-                userId: 'demo-user',
-                role: 'owner',
-              },
-            ],
-          },
+          household: household(current()),
+          me: tx('User', me),
+          myHouseholds: households.map(household),
         };
+      case 'SwitchHousehold':
+        activeHousehold = String(v['id']);
+        touched();
+        return { switchHousehold: household(current()) };
+      case 'UpdateDisplayName': {
+        me.displayName = String(v['displayName']).trim() || null;
+        for (const h of households)
+          for (const m of h.members)
+            if (m.userId === me.id) m.displayName = me.displayName;
+        return { updateDisplayName: tx('User', me) };
+      }
+      case 'MakeOwner':
+        find(current().members, v['memberId'])['role'] = 'owner';
+        return { makeOwner: household(current()) };
+      case 'RemoveMember':
+        drop(current().members, v['memberId']);
+        return { removeMember: household(current()) };
+      case 'LeaveHousehold': {
+        const h = current();
+        if (!h.members.some((m) => m.role === 'owner' && m['userId'] !== me.id))
+          throw Object.assign(new Error('LAST_OWNER'), { code: 'LAST_OWNER' });
+        households.splice(households.indexOf(h), 1);
+        return { leaveHousehold: true };
+      }
       case 'InviteMember':
         return {
           inviteMember: {
@@ -470,10 +516,25 @@ export function createDemoBackend({
             expiresAt: new Date(now.getTime() + 7 * 86_400_000).toISOString(),
           },
         };
-      case 'AcceptInvite':
-        return {
-          acceptInvite: { __typename: 'Household', id: 'demo-household' },
+      case 'AcceptInvite': {
+        // The demo has one data set, so only the household around it changes.
+        const member = (id: string, name: string | null, role: string) => ({
+          id: nextId('member'),
+          userId: id,
+          role,
+          displayName: name,
+        });
+        const joined = {
+          id: nextId('household'),
+          members: [
+            member('demo-user-3', 'Gil', 'owner'),
+            member(me.id, me.displayName, 'member'),
+          ],
         };
+        households.push(joined);
+        activeHousehold = joined.id;
+        return { acceptInvite: household(joined) };
+      }
       default:
         return fallback(op, v);
     }

@@ -17,6 +17,7 @@ const repo = {
   provision: vi.fn((sub: string) =>
     Promise.resolve({ userId: `user-of-${sub}`, householdId: `hh-of-${sub}` }),
   ),
+  roleOf: vi.fn(() => Promise.resolve('owner')),
   findUser: vi.fn((id: string) => Promise.resolve({ id, locale: 'he' })),
   findHousehold: vi.fn((id: string) =>
     Promise.resolve({

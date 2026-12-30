@@ -874,6 +874,9 @@ importers:
       '@hl/i18n':
         specifier: workspace:*
         version: link:../../kernel/i18n
+      '@hl/realtime':
+        specifier: workspace:*
+        version: link:../../kernel/realtime
       '@hl/tenancy':
         specifier: workspace:*
         version: link:../../kernel/tenancy

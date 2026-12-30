@@ -8,6 +8,7 @@ import { DemoRoot } from '../../../demo/enabled';
 import { schemes, type SchemePref } from '../../../lib/theme/scheme';
 import { useApp } from '../../../providers/app';
 import { useSession } from '../../../providers/session';
+import { HouseholdCard } from './household-card';
 
 /** Settings: language (en/he; a direction change restarts the app), theme, sign out. */
 export function Settings() {
@@ -28,6 +29,7 @@ export function Settings() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      <HouseholdCard />
       <Card style={styles.card}>
         <AppText weight="extrabold" size={18}>
           {t('common.settings.language')}
