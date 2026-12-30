@@ -7,6 +7,7 @@ import { CategoriesDocument } from '@hl/ledger/client';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
+import { NextBills } from '../../bills/components/next-bills';
 import { cn } from '../../../lib/cn';
 import { errorCode, errorMessageKey } from '../../../lib/errors';
 import { recentMonths } from '../../../lib/format';
@@ -130,6 +131,7 @@ export function Dashboard() {
     <div className="grid grid-cols-1 gap-5">
       <MonthCarousel months={months} value={month} onChange={setMonth} />
       {body}
+      <NextBills />
     </div>
   );
 }

@@ -1,7 +1,12 @@
 import type { ApolloClient } from '@apollo/client';
+import { BillsChangedDocument } from '@hl/bills/client';
 import { SummaryChangedDocument } from '@hl/insights/client';
 import { TransactionsChangedDocument } from '@hl/ledger/client';
-import { onSummaryChanged, onTransactionsChanged } from './handlers';
+import {
+  onBillsChanged,
+  onSummaryChanged,
+  onTransactionsChanged,
+} from './handlers';
 
 /**
  * Opens the realtime subscriptions and returns what closes them. With graphql-ws's lazy socket,
@@ -15,6 +20,9 @@ export function startSubscriptions(client: ApolloClient): () => void {
     client
       .subscribe({ query: SummaryChangedDocument })
       .subscribe({ next: () => onSummaryChanged(client), error: noop }),
+    client
+      .subscribe({ query: BillsChangedDocument })
+      .subscribe({ next: () => onBillsChanged(client), error: noop }),
   ];
   return () => subscriptions.forEach((s) => s.unsubscribe());
 }

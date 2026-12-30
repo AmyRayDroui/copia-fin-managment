@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
-import { ingestionWorkerModule } from './domains.module.js';
+import { billsWorkerModule, ingestionWorkerModule } from './domains.module.js';
 import { validateEnv, type Env } from './env.js';
 import { messagingModule } from './messaging.module.js';
 
@@ -20,6 +20,7 @@ import { messagingModule } from './messaging.module.js';
     }),
     messagingModule,
     ingestionWorkerModule,
+    billsWorkerModule,
   ],
 })
 export class AppModule {}

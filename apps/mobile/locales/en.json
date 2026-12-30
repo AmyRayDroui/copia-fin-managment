@@ -39,5 +39,11 @@
   },
   "demo": {
     "banner": "Demo data"
+  },
+  "date": {
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   }
 }

@@ -115,8 +115,6 @@
     "manual": "נוספה ידנית.",
     "deleteTitle": "מחיקת תנועה",
     "deleteMessage": "למחוק את ”{description}”? אי אפשר לבטל את המחיקה.",
-    "previousDay": "היום הקודם",
-    "nextDay": "היום הבא",
     "erase": "מחיקת הספרה האחרונה"
   },
   "suggestions": {

@@ -1,6 +1,7 @@
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
 import { bearerToken, IdentityService } from '@hl/identity/server';
 import { ImportsSubscriptionsResolver } from '@hl/ingestion/server';
+import { BillsSubscriptionsResolver } from '@hl/bills/server';
 import { LedgerSubscriptionsResolver } from '@hl/ledger/server';
 import { MoneyScalar } from '@hl/money/server';
 import { graphqlWsOptions, RealtimeService } from '@hl/realtime/server';
@@ -55,6 +56,7 @@ export const MAX_DEPTH = 10;
     PingResolver,
     ComplexityPlugin,
     LedgerSubscriptionsResolver,
+    BillsSubscriptionsResolver,
     ImportsSubscriptionsResolver,
   ],
 })

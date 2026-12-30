@@ -18,6 +18,8 @@ const schema = z.object({
   IMPORT_FILE_RETENTION_HOURS: z.coerce.number().positive().default(24),
   // 0 disables the uploaded-file cleanup timer.
   IMPORT_CLEANUP_INTERVAL_MINUTES: z.coerce.number().min(0).default(60),
+  // How often bills are planned 60 days ahead; 0 disables it. Running it often is harmless.
+  BILLS_INTERVAL_MINUTES: z.coerce.number().min(0).default(360),
 });
 
 export type Env = z.infer<typeof schema>;

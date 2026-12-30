@@ -108,6 +108,7 @@ export class DemoState {
         __typename: 'SummaryChanged',
         changed: true,
       });
+      this.emit('BillsChanged', { changed: true });
     });
   }
 }

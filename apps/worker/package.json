@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@hl/accounts": "workspace:*",
+    "@hl/bills": "workspace:*",
     "@hl/categorization": "workspace:*",
     "@hl/ingestion": "workspace:*",
     "@hl/ledger": "workspace:*",

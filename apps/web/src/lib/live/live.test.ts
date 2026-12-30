@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  onBillsChanged,
   onImportProgress,
   onReconnect,
   onSummaryChanged,
@@ -64,6 +65,20 @@ describe('cache updates from subscriptions', () => {
       'budgets',
     ]);
     expect(refetch).toHaveBeenCalledWith(['MonthSummary', 'Budgets']);
+  });
+
+  it('billsChanged refreshes the bills and nothing else', () => {
+    const { client, evict, refetch } = fakeClient(true, [
+      'BillOccurrences',
+      'Transactions',
+    ]);
+    onBillsChanged(client);
+    expect(evict.mock.calls.map(([o]) => o.fieldName)).toEqual([
+      'bills',
+      'billOccurrences',
+      'billSuggestions',
+    ]);
+    expect(refetch).toHaveBeenCalledWith(['BillOccurrences']);
   });
 
   it('a reconnect refetches everything live, import history included', () => {

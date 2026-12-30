@@ -39,3 +39,10 @@ export function parse(text: string, locale: string): Money {
     throw new RangeError(`Invalid money: "${text}"`);
   return round2(n);
 }
+
+/** A money field's text -> a non-negative amount with at most 2 decimals, else undefined. */
+export function parseAmount(text: string): number | undefined {
+  const normalized = text.trim().replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return undefined;
+  return Number(normalized);
+}

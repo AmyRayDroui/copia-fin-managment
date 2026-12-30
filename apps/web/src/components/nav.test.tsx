@@ -16,13 +16,13 @@ describe('isActive', () => {
 });
 
 describe('Nav', () => {
-  it('links the four pages and marks the current one', () => {
+  it('links the pages and marks the current one', () => {
     path.current = '/transactions';
     renderApp(<Nav />, 'en', { signedIn: true });
     const nav = screen.getByRole('navigation', { name: 'Pages' });
     expect(
       [...nav.querySelectorAll('a')].map((a) => a.getAttribute('href')),
-    ).toEqual(['/', '/transactions', '/import', '/settings']);
+    ).toEqual(['/', '/transactions', '/bills', '/import', '/settings']);
     expect(screen.getByRole('link', { name: 'Transactions' })).toHaveAttribute(
       'aria-current',
       'page',

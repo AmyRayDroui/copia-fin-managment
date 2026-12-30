@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@apollo/client": "^4.3.11",
+    "@hl/bills": "workspace:*",
     "@hl/budgeting": "workspace:*",
     "@hl/graphql": "workspace:*",
     "@hl/money": "workspace:*",

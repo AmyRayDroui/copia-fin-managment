@@ -65,6 +65,9 @@ describe('live handlers', () => {
       'suggestions',
       'monthSummary',
       'budgets',
+      'bills',
+      'billOccurrences',
+      'billSuggestions',
     ]);
     expect(refetchQueries.mock.calls[0]![0].include).toEqual(['Budgets']);
   });

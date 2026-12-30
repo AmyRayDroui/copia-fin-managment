@@ -266,6 +266,9 @@ importers:
       '@hl/accounts':
         specifier: workspace:*
         version: link:../../packages/domains/accounts
+      '@hl/bills':
+        specifier: workspace:*
+        version: link:../../packages/domains/bills
       '@hl/budgeting':
         specifier: workspace:*
         version: link:../../packages/domains/budgeting
@@ -402,6 +405,9 @@ importers:
       '@hl/accounts':
         specifier: workspace:*
         version: link:../../packages/domains/accounts
+      '@hl/bills':
+        specifier: workspace:*
+        version: link:../../packages/domains/bills
       '@hl/budgeting':
         specifier: workspace:*
         version: link:../../packages/domains/budgeting
@@ -544,6 +550,9 @@ importers:
       '@hl/accounts':
         specifier: workspace:*
         version: link:../../packages/domains/accounts
+      '@hl/bills':
+        specifier: workspace:*
+        version: link:../../packages/domains/bills
       '@hl/budgeting':
         specifier: workspace:*
         version: link:../../packages/domains/budgeting
@@ -571,6 +580,9 @@ importers:
       '@hl/ledger':
         specifier: workspace:*
         version: link:../../packages/domains/ledger
+      '@hl/money':
+        specifier: workspace:*
+        version: link:../../packages/kernel/money
       '@next/env':
         specifier: ^16.5.1
         version: 16.5.1
@@ -650,6 +662,9 @@ importers:
       '@hl/accounts':
         specifier: workspace:*
         version: link:../../packages/domains/accounts
+      '@hl/bills':
+        specifier: workspace:*
+        version: link:../../packages/domains/bills
       '@hl/categorization':
         specifier: workspace:*
         version: link:../../packages/domains/categorization
@@ -745,6 +760,9 @@ importers:
       '@apollo/client':
         specifier: ^4.3.11
         version: 4.3.11(graphql-ws@6.5.0(graphql@16.15.0)(ws@8.23.2))(graphql@16.15.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rxjs@7.8.2)
+      '@hl/bills':
+        specifier: workspace:*
+        version: link:../domains/bills
       '@hl/budgeting':
         specifier: workspace:*
         version: link:../domains/budgeting
@@ -807,6 +825,61 @@ importers:
       testcontainers:
         specifier: ^11.14.0
         version: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.2))(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  packages/domains/bills:
+    dependencies:
+      '@hl/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@hl/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@hl/graphql':
+        specifier: workspace:*
+        version: link:../../graphql
+      '@hl/ledger':
+        specifier: workspace:*
+        version: link:../ledger
+      '@hl/messaging':
+        specifier: workspace:*
+        version: link:../../kernel/messaging
+      '@hl/money':
+        specifier: workspace:*
+        version: link:../../kernel/money
+      '@hl/realtime':
+        specifier: workspace:*
+        version: link:../../kernel/realtime
+      '@hl/tenancy':
+        specifier: workspace:*
+        version: link:../../kernel/tenancy
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core':
+        specifier: ^12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/graphql':
+        specifier: ^14.2.2
+        version: 14.2.2(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3)(graphql@16.15.0)(reflect-metadata@0.2.2)(typescript@6.0.3)
+      graphql:
+        specifier: ^16.15.0
+        version: 16.15.0
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+    devDependencies:
+      '@hl/config':
+        specifier: workspace:*
+        version: link:../../config
+      '@testcontainers/postgresql':
+        specifier: ^11.14.0
+        version: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
+      '@vitest/coverage-v8':
+        specifier: 4.1.12
+        version: 4.1.12(vitest@4.1.12)
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.2))(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))

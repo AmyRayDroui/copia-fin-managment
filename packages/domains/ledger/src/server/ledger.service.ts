@@ -253,6 +253,15 @@ export class LedgerService {
     };
   }
 
+  async transaction(
+    tenant: TenantContext,
+    id: string,
+  ): Promise<TransactionView> {
+    const found = await this.repo.findTransaction(tenant.householdId, id);
+    if (!found) throw fail('TRANSACTION_NOT_FOUND');
+    return found;
+  }
+
   private async assertCategory(
     tenant: TenantContext,
     id: string | null | undefined,

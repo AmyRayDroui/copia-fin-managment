@@ -18,6 +18,7 @@ describe('validateEnv', () => {
       IMPORT_PREFETCH: 2,
       IMPORT_FILE_RETENTION_HOURS: 24,
       IMPORT_CLEANUP_INTERVAL_MINUTES: 60,
+      BILLS_INTERVAL_MINUTES: 360,
     });
   });
 

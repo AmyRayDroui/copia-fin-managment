@@ -39,5 +39,11 @@
   },
   "demo": {
     "banner": "נתוני הדגמה"
+  },
+  "date": {
+    "previousDay": "היום הקודם",
+    "nextDay": "היום הבא",
+    "previousMonth": "החודש הקודם",
+    "nextMonth": "החודש הבא"
   }
 }

@@ -115,8 +115,6 @@
     "manual": "Added by hand.",
     "deleteTitle": "Delete transaction",
     "deleteMessage": "Delete “{description}”? This cannot be undone.",
-    "previousDay": "Previous day",
-    "nextDay": "Next day",
     "erase": "Erase the last digit"
   },
   "suggestions": {

@@ -5,6 +5,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 import {
   accountsModule,
+  billsModule,
   budgetingModule,
   categorizationModule,
   insightsModule,
@@ -49,6 +50,7 @@ import { READY_DB, ReadyController } from './ready.controller.js';
     ledgerModule,
     categorizationModule,
     budgetingModule,
+    billsModule,
     insightsModule,
     ingestionModule,
     AppGraphQLModule,

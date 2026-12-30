@@ -1,0 +1,56 @@
+// bills domain: regular payments, and one occurrence per due date.
+
+enum BillClosing {
+  paid
+  skipped
+}
+
+model Bill {
+  id             String    @id @default(uuid())
+  householdId    String
+  name           String
+  accountId      String? // null = any account
+  categoryId     String?
+  expectedAmount Decimal   @db.Decimal(14, 2) // positive
+  isEstimate     Boolean   @default(false)
+  everyMonths    Int       @default(1) // 12 = yearly
+  dayOfMonth     Int // 1..31, the month's last day when it is shorter
+  startsOn       DateTime  @db.Date // the first due date
+  endsOn         DateTime? @db.Date
+  matchPattern   String?
+  createdAt      DateTime  @default(now())
+
+  // Unlike most references between domains these are real ones: a payment can disappear at any moment
+  // (rollback, deletion), and only the database can undo a match in that same transaction every time.
+  account     Account?         @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  category    Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  occurrences BillOccurrence[]
+
+  @@index([householdId])
+}
+
+// Paid = has a transaction, or closed by hand. Due = neither, so losing the transaction reopens it.
+model BillOccurrence {
+  id            String       @id @default(uuid())
+  householdId   String
+  billId        String
+  dueDate       DateTime     @db.Date
+  transactionId String?      @unique // a payment pays one bill
+  closedAs      BillClosing? // by hand; a CHECK keeps it NULL next to a transaction
+  rejected      String[]     @default([]) // transactions someone said are not this payment
+
+  bill        Bill         @relation(fields: [billId], references: [id], onDelete: Cascade)
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@unique([billId, dueDate])
+  @@index([householdId, dueDate])
+}
+
+// Bill suggestions are worked out on demand; only a person's "no" is kept.
+model DismissedBillSuggestion {
+  householdId String
+  key         String
+  createdAt   DateTime @default(now())
+
+  @@id([householdId, key])
+}

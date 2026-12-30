@@ -1,0 +1,85 @@
+{
+  "errors": {
+    "INVALID_BILL": "The bill details are not valid.",
+    "BILL_NOT_FOUND": "This bill does not exist.",
+    "INVALID_MATCH": "A bill can only be paid by money going out.",
+    "TRANSACTION_ALREADY_MATCHED": "This transaction already pays another bill.",
+    "BILL_SUGGESTION_NOT_FOUND": "This suggestion is no longer relevant."
+  },
+  "page": {
+    "title": "Bills",
+    "add": "Add bill",
+    "empty": "No bills yet. Add the ones you pay regularly to see what is coming and what was paid.",
+    "overdue": "Overdue",
+    "upcoming": "Coming up",
+    "settled": "Paid and skipped",
+    "noneUpcoming": "Nothing is due in the next 60 days.",
+    "all": "All bills"
+  },
+  "next": {
+    "title": "Next bills",
+    "all": "All bills",
+    "more": "{count, plural, one {# more} other {# more}}"
+  },
+  "status": {
+    "due": "Due",
+    "paid": "Paid",
+    "skipped": "Skipped"
+  },
+  "when": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "in": "{count, plural, one {In # day} other {In # days}}",
+    "ago": "{count, plural, one {# day late} other {# days late}}"
+  },
+  "every": {
+    "m1": "Every month",
+    "m2": "Every 2 months",
+    "m3": "Every 3 months",
+    "m6": "Every 6 months",
+    "m12": "Every year",
+    "other": "Every {count} months"
+  },
+  "action": {
+    "pay": "Mark as paid",
+    "skip": "Skip",
+    "undo": "Undo",
+    "for": "{action}: {name}, {date}"
+  },
+  "pay": {
+    "title": "What paid it?",
+    "intro": "Choose the transaction for {name}, or say it was paid another way.",
+    "other": "Paid another way",
+    "none": "No transaction around this date."
+  },
+  "form": {
+    "newTitle": "New bill",
+    "editTitle": "Edit bill",
+    "name": "Name",
+    "amount": "Amount",
+    "estimate": "The amount changes",
+    "estimateHint": "A payment up to 20% off still counts.",
+    "every": "How often",
+    "startsOn": "First due date",
+    "lastDay": "Always on the last day of the month",
+    "endsOn": "Ends on (optional)",
+    "account": "Account",
+    "anyAccount": "Any account",
+    "category": "Category",
+    "noCategory": "No category",
+    "pattern": "Text in the bank description (optional)",
+    "patternHint": "Finds the payment by itself. When the amount changes, it is needed for that.",
+    "fixed": "Always the same",
+    "yes": "Yes"
+  },
+  "suggestions": {
+    "title": "Are these bills?",
+    "intro": "These charges come back regularly.",
+    "item": "{name} · {amount} · {every} · seen {count, plural, one {# time} other {# times}}",
+    "add": "Add as a bill",
+    "no": "No"
+  },
+  "about": "about {amount}",
+  "deleteTitle": "Delete bill",
+  "deleteMessage": "Delete “{name}” and its history? The transactions stay."
+}

@@ -17,6 +17,7 @@ const ERROR_NAMESPACES = [
   'ledger',
   'categorization',
   'budgeting',
+  'bills',
   'ingestion',
   'insights',
 ];
