@@ -1,5 +1,6 @@
 // FAKE data only (SPEC §13): generated deterministically from the month, so every month differs but
 // a reload looks the same. Never real figures.
+import { shiftDays } from '@hl/bills';
 import { shiftMonth } from '@hl/budgeting';
 import type { CategoriesQuery, TransactionRowFragment } from '@hl/graphql';
 import { round2, sum } from '@hl/money';
@@ -131,6 +132,34 @@ export const demoCategories = (): Category[] =>
     color: '#888888',
     parentId: null,
   }));
+
+/** Both start the day before the first row, so their balances cover the whole history. */
+export function seedAccounts(now: Date) {
+  const openingDate = shiftDays(
+    `${shiftMonth(monthOf(now), 1 - DEMO_MONTHS)}-01`,
+    -1,
+  );
+  return [
+    {
+      id: CHECKING,
+      name: 'Demo Checking',
+      type: 'bank',
+      currency: 'ILS',
+      importSource: null,
+      openingBalance: 12_000,
+      openingDate,
+    },
+    {
+      id: CARD,
+      name: 'Demo Credit Card',
+      type: 'card',
+      currency: 'ILS',
+      importSource: 'max',
+      openingBalance: 0,
+      openingDate,
+    },
+  ];
+}
 
 /** Small deterministic PRNG (mulberry32), floats in [0, 1). */
 export function seeded(seed: number): () => number {

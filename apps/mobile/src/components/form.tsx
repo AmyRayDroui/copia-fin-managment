@@ -1,8 +1,17 @@
 import { dayInMonth, shiftDays } from '@hl/bills';
-import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import type { ComponentProps, ReactNode } from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatDay } from '../lib/format';
 import { fontFamily } from '../lib/theme/tokens';
+import { useErrorText } from '../lib/use-error-text';
 import { useApp } from '../providers/app';
 import { AppText, Button, MIN_TARGET } from './ui';
 
@@ -123,6 +132,66 @@ export function DayStepper({
   );
 }
 
+/** A full-screen form: fields that scroll, and cancel and save that stay in reach. */
+export function FormSheet({
+  title,
+  intro,
+  saveLabel,
+  onSave,
+  busy,
+  error,
+  onClose,
+  children,
+}: {
+  title: string;
+  intro?: string;
+  saveLabel?: string;
+  /** Undefined while the fields are not valid. */
+  onSave: (() => void) | undefined;
+  busy: boolean;
+  error?: unknown;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { t, colors } = useApp();
+  const errorText = useErrorText();
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={[styles.sheet, { backgroundColor: colors.bg }]}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.sheetContent}
+        >
+          <AppText accessibilityRole="header" weight="extrabold" size={20}>
+            {title}
+          </AppText>
+          {intro ? <AppText color={colors.muted}>{intro}</AppText> : null}
+          {children}
+          {error ? (
+            <AppText accessibilityRole="alert" weight="bold" color={colors.exp}>
+              {errorText(error)}
+            </AppText>
+          ) : null}
+        </ScrollView>
+        <View style={styles.sheetActions}>
+          <Button
+            variant="outline"
+            label={t('common.action.cancel')}
+            onPress={onClose}
+          />
+          <View style={styles.grow}>
+            <Button
+              label={saveLabel ?? t('common.action.save')}
+              disabled={!onSave || busy}
+              onPress={() => onSave?.()}
+            />
+          </View>
+        </View>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
 export function TextField({
   label,
   hint,
@@ -165,6 +234,10 @@ export function TextField({
 }
 
 const styles = StyleSheet.create({
+  sheet: { flex: 1 },
+  sheetContent: { padding: 16, gap: 14 },
+  sheetActions: { flexDirection: 'row', gap: 10, padding: 16 },
+  grow: { flex: 1 },
   group: { gap: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {

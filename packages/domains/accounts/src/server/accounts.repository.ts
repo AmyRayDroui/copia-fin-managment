@@ -6,6 +6,14 @@ export interface AccountView {
   type: AccountType;
   currency: string;
   importSource: string | null;
+  /** The balance at the end of `openingDate`; both or neither. */
+  openingBalance: number | null;
+  openingDate: string | null;
+}
+export interface OpeningBalance {
+  balance: number;
+  /** YYYY-MM-DD */
+  date: string;
 }
 export interface AccountData {
   name: string;
@@ -23,6 +31,12 @@ export abstract class AccountsRepository {
     householdId: string,
     id: string,
     data: Partial<AccountData>,
+  ): Promise<AccountView | null>;
+  /** Null opening = forget it. Null result = not in this household. */
+  abstract setOpening(
+    householdId: string,
+    id: string,
+    opening: OpeningBalance | null,
   ): Promise<AccountView | null>;
   /** False when not found in this household. Throws ACCOUNT_IN_USE while transactions reference it. */
   abstract delete(householdId: string, id: string): Promise<boolean>;

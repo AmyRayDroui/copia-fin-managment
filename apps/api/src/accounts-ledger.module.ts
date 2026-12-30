@@ -1,7 +1,9 @@
 import { AccountsModule } from '@hl/accounts/server';
 import { BillsModule } from '@hl/bills/server';
 import { BudgetingModule } from '@hl/budgeting/server';
+import { GoalsModule } from '@hl/goals/server';
 import { InsightsModule } from '@hl/insights/server';
+import { NetWorthModule } from '@hl/networth/server';
 import { CategorizationModule } from '@hl/categorization/server';
 import { LedgerModule } from '@hl/ledger/server';
 import { ConfigService } from '@nestjs/config';
@@ -37,6 +39,18 @@ export const budgetingModule = BudgetingModule.registerAsync({
 
 export const billsModule = BillsModule.registerAsync({
   imports: [ledgerModule],
+  inject: [ConfigService],
+  useFactory: databaseUrl,
+});
+
+export const netWorthModule = NetWorthModule.registerAsync({
+  imports: [ledgerModule],
+  inject: [ConfigService],
+  useFactory: databaseUrl,
+});
+
+export const goalsModule = GoalsModule.registerAsync({
+  imports: [netWorthModule],
   inject: [ConfigService],
   useFactory: databaseUrl,
 });

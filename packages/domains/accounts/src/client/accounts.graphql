@@ -1,33 +1,37 @@
+fragment AccountRow on Account {
+  id
+  name
+  type
+  currency
+  importSource
+  openingBalance
+  openingDate
+}
+
 query Accounts {
   accounts {
-    id
-    name
-    type
-    currency
-    importSource
+    ...AccountRow
   }
 }
 
 mutation CreateAccount($input: CreateAccountInput!) {
   createAccount(input: $input) {
-    id
-    name
-    type
-    currency
-    importSource
+    ...AccountRow
   }
 }
 
 mutation UpdateAccount($id: ID!, $input: UpdateAccountInput!) {
   updateAccount(id: $id, input: $input) {
-    id
-    name
-    type
-    currency
-    importSource
+    ...AccountRow
   }
 }
 
 mutation DeleteAccount($id: ID!) {
   deleteAccount(id: $id)
+}
+
+mutation SetOpeningBalance($accountId: ID!, $balance: Money, $date: String) {
+  setOpeningBalance(accountId: $accountId, balance: $balance, date: $date) {
+    ...AccountRow
+  }
 }

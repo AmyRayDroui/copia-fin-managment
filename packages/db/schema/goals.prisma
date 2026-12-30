@@ -1,0 +1,33 @@
+// goals domain: an amount to reach, saved by hand or followed from an account or a holding.
+
+model Goal {
+  id              String    @id @default(uuid())
+  householdId     String
+  name            String
+  target          Decimal   @db.Decimal(14, 2)
+  targetDate      DateTime? @db.Date
+  // One of the two at most (CHECK in the migration). Real references, so a goal never follows
+  // something that is gone: it goes back to its own contributions.
+  linkedAccountId String?
+  linkedHoldingId String?
+  createdAt       DateTime  @default(now())
+
+  linkedAccount Account?           @relation(fields: [linkedAccountId], references: [id], onDelete: SetNull)
+  linkedHolding Holding?           @relation(fields: [linkedHoldingId], references: [id], onDelete: SetNull)
+  contributions GoalContribution[]
+
+  @@index([householdId])
+}
+
+model GoalContribution {
+  id          String   @id @default(uuid())
+  householdId String
+  goalId      String
+  date        DateTime @db.Date
+  amount      Decimal  @db.Decimal(14, 2) // negative = taken out
+  createdAt   DateTime @default(now())
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, date])
+}

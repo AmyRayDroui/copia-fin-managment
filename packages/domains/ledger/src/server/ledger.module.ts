@@ -3,6 +3,10 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { LedgerRepository } from './ledger.repository.js';
 import { LedgerResolver } from './ledger.resolver.js';
 import { LedgerService } from './ledger.service.js';
+import { BalancesRepository } from './balances.repository.js';
+import { BalancesResolver } from './balances.resolver.js';
+import { BalancesService } from './balances.service.js';
+import { PrismaBalancesRepository } from './prisma-balances.repository.js';
 import { PrismaLedgerRepository } from './prisma-ledger.repository.js';
 import { PrismaSuggestionsRepository } from './prisma-suggestions.repository.js';
 import { SuggestionsRepository } from './suggestions.repository.js';
@@ -43,12 +47,20 @@ export class LedgerModule {
           useFactory: (o: LedgerOptions) =>
             new PrismaSuggestionsRepository(createPrismaClient(o.databaseUrl)),
         },
+        {
+          provide: BalancesRepository,
+          inject: [OPTIONS],
+          useFactory: (o: LedgerOptions) =>
+            new PrismaBalancesRepository(createPrismaClient(o.databaseUrl)),
+        },
         LedgerService,
         LedgerResolver,
+        BalancesService,
+        BalancesResolver,
         SuggestionsService,
         SuggestionsResolver,
       ],
-      exports: [LedgerService, SuggestionsService],
+      exports: [LedgerService, SuggestionsService, BalancesService],
     };
   }
 }

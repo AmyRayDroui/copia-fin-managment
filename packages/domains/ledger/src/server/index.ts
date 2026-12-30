@@ -8,12 +8,14 @@ export {
   type TransactionView,
 } from './ledger.repository.js';
 export {
+  isDay,
   LedgerService,
   MAX_AMOUNT,
   type CategoryInput,
   type LedgerCleanup,
   type TransactionConnection,
 } from './ledger.service.js';
+export { BalancesService, type AccountBalance } from './balances.service.js';
 export { SuggestionsService, type Suggestion } from './suggestions.service.js';
 export { TransactionObject } from './ledger.resolver.js';
 export { toMoney } from './money.js';

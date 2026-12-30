@@ -37,6 +37,8 @@
   },
   "dependencies": {
     "@hl/db": "workspace:*",
+    "@hl/graphql": "workspace:*",
+    "@hl/money": "workspace:*",
     "@hl/tenancy": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",

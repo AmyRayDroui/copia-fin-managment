@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   currentMonth,
   formatAmount,
+  formatCompact,
   formatDay,
   formatMoney,
   formatPercent,
@@ -24,6 +25,12 @@ describe('format', () => {
     expect(formatAmount(-1234.5, 'en')).toMatch(/1,234\.50/);
     expect(formatAmount(-1234.5, 'en')).toMatch(/-/);
     expect(formatMoney(18400, 'he')).toMatch(/18,400/);
+  });
+
+  it('shortens an amount for an axis', () => {
+    expect(
+      [1_250_000, -900_000, 1500, 250, 0].map((v) => formatCompact(v, 'en')),
+    ).toEqual(['1.25M', '-900K', '1.5K', '250', '0']);
   });
 
   it('formats a fraction as a percentage', () => {

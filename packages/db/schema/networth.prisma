@@ -1,0 +1,39 @@
+// networth domain: what the household owns and owes outside its accounts, valued by hand.
+
+enum HoldingKind {
+  property
+  vehicle
+  savings
+  investment
+  pension
+  other_asset
+  loan
+  mortgage
+  other_debt
+}
+
+model Holding {
+  id          String      @id @default(uuid())
+  householdId String
+  kind        HoldingKind // loan, mortgage and other_debt are debts
+  name        String
+  closedOn    DateTime?   @db.Date // sold or paid off: it stops counting on this day
+  createdAt   DateTime    @default(now())
+
+  valuations Valuation[]
+  goals      Goal[] // back-relation of goals
+
+  @@index([householdId])
+}
+
+model Valuation {
+  householdId String
+  holdingId   String
+  date        DateTime @db.Date
+  value       Decimal  @db.Decimal(14, 2) // never negative, for debts too
+
+  holding Holding @relation(fields: [holdingId], references: [id], onDelete: Cascade)
+
+  @@id([holdingId, date])
+  @@index([householdId])
+}

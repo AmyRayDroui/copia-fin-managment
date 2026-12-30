@@ -23,7 +23,8 @@ const nav = (page: Page, l: Locale) =>
 const goTo = async (
   page: Page,
   l: Locale,
-  item: 'dashboard' | 'transactions' | 'bills' | 'import' | 'settings',
+  item:
+    'dashboard' | 'transactions' | 'bills' | 'networth' | 'import' | 'settings',
 ) => {
   await nav(page, l)
     .getByRole('link', { name: tr(l, `common.nav.${item}`) })
@@ -128,6 +129,10 @@ for (const locale of LOCALES) {
         page.getByRole('region', {
           name: tr(locale, 'bills.page.upcoming'),
         }),
+      ).toBeVisible();
+      await goTo(page, locale, 'networth');
+      await expect(
+        page.getByRole('region', { name: tr(locale, 'goals.title') }),
       ).toBeVisible();
       await goTo(page, locale, 'import');
       await expect(
@@ -387,6 +392,7 @@ for (const locale of LOCALES)
       '/',
       '/transactions',
       '/bills',
+      '/net-worth',
       '/import',
       '/settings',
     ]) {

@@ -96,6 +96,26 @@ mutation UnmarkTransfer($id: ID!) {
   }
 }
 
+query AccountBalances($on: String!) {
+  accountBalances(on: $on) {
+    accountId
+    balance
+    lastCheck {
+      date
+      balance
+      difference
+    }
+  }
+}
+
+mutation CheckBalance($accountId: ID!, $date: String!, $balance: Money!) {
+  checkBalance(accountId: $accountId, date: $date, balance: $balance) {
+    date
+    balance
+    difference
+  }
+}
+
 query Suggestions {
   suggestions {
     id

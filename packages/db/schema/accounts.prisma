@@ -15,10 +15,16 @@ model Account {
   importSource String?
   createdAt    DateTime    @default(now())
 
+  // The balance at the end of a day; both or neither (CHECK in the migration).
+  openingBalance Decimal?  @db.Decimal(14, 2)
+  openingDate    DateTime? @db.Date
+
   // Back-relation of ledger's Transaction.account. RESTRICT: an account with rows cannot be deleted.
-  transactions Transaction[]
-  counterparts Transaction[] @relation("TransferCounterpart")
-  bills        Bill[] // back-relation of bills
+  transactions  Transaction[]
+  counterparts  Transaction[]  @relation("TransferCounterpart")
+  bills         Bill[] // back-relation of bills
+  balanceChecks BalanceCheck[] // back-relation of ledger
+  goals         Goal[] // back-relation of goals
 
   @@index([householdId])
 }

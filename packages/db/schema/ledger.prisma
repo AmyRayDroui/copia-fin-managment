@@ -57,9 +57,9 @@ model Transaction {
   counterpartAccountId String? // the other account, when known
   transferPairId       String? // same value on both sides of a pair
 
-  account            Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  counterpartAccount Account?  @relation("TransferCounterpart", fields: [counterpartAccountId], references: [id], onDelete: SetNull)
-  category           Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  account            Account         @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  counterpartAccount Account?        @relation("TransferCounterpart", fields: [counterpartAccountId], references: [id], onDelete: SetNull)
+  category           Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   paysBill           BillOccurrence? // back-relation of bills
 
   @@unique([accountId, dedupeKey])
@@ -77,4 +77,18 @@ model DismissedSuggestion {
   createdAt   DateTime @default(now())
 
   @@id([householdId, key])
+}
+
+// What someone read on the bank's site, to compare with the balance worked out here.
+model BalanceCheck {
+  householdId String
+  accountId   String
+  date        DateTime @db.Date
+  balance     Decimal  @db.Decimal(14, 2)
+  createdAt   DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, date])
+  @@index([householdId])
 }

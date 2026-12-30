@@ -12,6 +12,8 @@ const mayDependOn = {
   ingestion: ['accounts', 'ledger', 'categorization'],
   insights: ['ledger', 'budgeting'],
   bills: ['accounts', 'ledger'],
+  networth: ['accounts', 'ledger'],
+  goals: ['networth'],
 };
 
 /** @type {import('dependency-cruiser').IConfiguration} */

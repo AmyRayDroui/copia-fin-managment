@@ -11,7 +11,9 @@
     "TRANSFER_ALREADY_PAIRED": "This transaction is already paired with another one.",
     "TRANSACTION_IMPORTED": "This transaction came from an import, so it can only be removed by undoing that import.",
     "TRANSACTION_PAIRED": "This is one side of a transfer. Undo the transfer first, then change the amount or the account.",
-    "SUGGESTION_NOT_FOUND": "This suggestion is no longer relevant."
+    "SUGGESTION_NOT_FOUND": "This suggestion is no longer relevant.",
+    "INVALID_BALANCE": "The balance or the date is not valid.",
+    "NO_OPENING_BALANCE": "Set an opening balance for this account first, on this date or earlier."
   },
   "categories": {
     "salary": "Salary",

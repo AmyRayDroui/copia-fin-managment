@@ -1,3 +1,4 @@
+import { MoneyScalar } from '@hl/money/server';
 import { Tenant, TenantGuard, type TenantContext } from '@hl/tenancy/server';
 import { Inject, UseGuards } from '@nestjs/common';
 import {
@@ -19,6 +20,10 @@ export class AccountObject {
   @Field(() => String) type!: string;
   @Field(() => String) currency!: string;
   @Field(() => String, { nullable: true }) importSource!: string | null;
+  /** The balance at the end of `openingDate`. Without one the account has no balance. */
+  @Field(() => MoneyScalar, { nullable: true }) openingBalance!: number | null;
+  /** YYYY-MM-DD */
+  @Field(() => String, { nullable: true }) openingDate!: string | null;
 }
 
 @InputType()
@@ -67,6 +72,24 @@ export class AccountsResolver {
     input: UpdateAccountInput,
   ) {
     return this.service.update(t, id, input);
+  }
+
+  /** Leave out balance and date to forget it. */
+  @Mutation(() => AccountObject)
+  setOpeningBalance(
+    @Tenant() t: TenantContext,
+    @Args('accountId', { type: () => ID }) id: string,
+    @Args('balance', { type: () => MoneyScalar, nullable: true })
+    balance?: number | null,
+    @Args('date', { type: () => String, nullable: true }) date?: string | null,
+  ) {
+    return this.service.setOpening(
+      t,
+      id,
+      balance == null && date == null
+        ? null
+        : { balance: balance ?? Number.NaN, date: date ?? '' },
+    );
   }
 
   @Mutation(() => Boolean)

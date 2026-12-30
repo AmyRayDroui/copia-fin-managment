@@ -11,11 +11,26 @@ export interface LiveClient {
 
 // Operation names (queries the screens run) and the root fields they cache.
 const TRANSACTIONS = {
-  fields: ['transactions', 'suggestions', 'monthSummary', 'budgets'],
+  fields: [
+    'transactions',
+    'suggestions',
+    'monthSummary',
+    'budgets',
+    'accountBalances',
+    'netWorth',
+    'goals',
+  ],
 };
 const SUMMARY = { fields: ['monthSummary', 'budgets'] };
 const BILLS = { fields: ['bills', 'billOccurrences', 'billSuggestions'] };
-const EVERYTHING = { fields: [...TRANSACTIONS.fields, ...BILLS.fields] };
+const NET_WORTH = {
+  fields: ['accounts', 'accountBalances', 'holdings', 'netWorth', 'goals'],
+};
+const EVERYTHING = {
+  fields: [
+    ...new Set([...TRANSACTIONS.fields, ...BILLS.fields, ...NET_WORTH.fields]),
+  ],
+};
 const OPERATIONS: Record<string, string> = {
   transactions: 'Transactions',
   suggestions: 'Suggestions',
@@ -24,6 +39,11 @@ const OPERATIONS: Record<string, string> = {
   bills: 'Bills',
   billOccurrences: 'BillOccurrences',
   billSuggestions: 'BillSuggestions',
+  accounts: 'Accounts',
+  accountBalances: 'AccountBalances',
+  holdings: 'Holdings',
+  netWorth: 'NetWorth',
+  goals: 'Goals',
 };
 
 /** Names of the queries currently mounted (asking Apollo to refetch an unmounted one only warns). */
@@ -50,6 +70,10 @@ export const onTransactionsChanged = (client: LiveClient) =>
 /** Another service recomputed the summary: the dashboard refetches. */
 export const onSummaryChanged = (client: LiveClient) =>
   refresh(client, SUMMARY);
+
+/** An opening balance, a value or a goal changed here. */
+export const onNetWorthChanged = (client: LiveClient) =>
+  refresh(client, NET_WORTH);
 
 /** Bills or their payments changed (the worker says so after every ledger change, too). */
 export const onBillsChanged = (client: LiveClient) => refresh(client, BILLS);

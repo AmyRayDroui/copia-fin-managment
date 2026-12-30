@@ -21,7 +21,13 @@ export function settingsOperations(s: DemoState): Operations {
     Accounts: () => ({ accounts: typedAll('Account', s.accounts) }),
     CreateAccount: (v) => {
       checkCurrency(input(v)['currency']);
-      const a = { id: s.nextId('acc'), importSource: null, ...input(v) };
+      const a = {
+        id: s.nextId('acc'),
+        importSource: null,
+        openingBalance: null,
+        openingDate: null,
+        ...input(v),
+      };
       s.accounts.push(a);
       return { createAccount: typed('Account', a) };
     },

@@ -8,8 +8,10 @@ import {
   billsModule,
   budgetingModule,
   categorizationModule,
+  goalsModule,
   insightsModule,
   ledgerModule,
+  netWorthModule,
 } from './accounts-ledger.module.js';
 import { validateEnv, type Env } from './env.js';
 import { AppGraphQLModule } from './graphql/graphql.module.js';
@@ -51,6 +53,8 @@ import { READY_DB, ReadyController } from './ready.controller.js';
     categorizationModule,
     budgetingModule,
     billsModule,
+    netWorthModule,
+    goalsModule,
     insightsModule,
     ingestionModule,
     AppGraphQLModule,

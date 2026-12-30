@@ -1,6 +1,7 @@
 import {
   demoCategories,
   DEMO_BUDGETS,
+  seedAccounts,
   seedTransactions,
   type Tx,
 } from './seed.js';
@@ -41,22 +42,7 @@ export class DemoState {
   private seq = 0;
   private readonly listeners = new Map<string, Set<Listener>>();
 
-  readonly accounts: Row[] = [
-    {
-      id: 'demo-acc-checking',
-      name: 'Demo Checking',
-      type: 'bank',
-      currency: 'ILS',
-      importSource: null,
-    },
-    {
-      id: 'demo-acc-card',
-      name: 'Demo Credit Card',
-      type: 'card',
-      currency: 'ILS',
-      importSource: 'max',
-    },
-  ];
+  readonly accounts: Row[];
   readonly categories: Row[] = demoCategories();
   readonly rules: Row[] = [
     {
@@ -80,6 +66,7 @@ export class DemoState {
     readonly stepMs: number,
   ) {
     this.transactions = seedTransactions(now);
+    this.accounts = seedAccounts(now);
   }
 
   nextId(kind: string) {

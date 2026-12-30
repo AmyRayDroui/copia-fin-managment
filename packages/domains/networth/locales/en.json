@@ -1,0 +1,82 @@
+{
+  "errors": {
+    "INVALID_HOLDING": "The details are not valid.",
+    "HOLDING_NOT_FOUND": "This asset or debt does not exist."
+  },
+  "page": {
+    "title": "Net worth",
+    "assets": "Assets",
+    "debts": "Debts",
+    "net": "Net worth",
+    "history": "The last 12 months",
+    "numbers": "Show the numbers",
+    "month": "Month",
+    "empty": "Give an account its balance, or add something you own or owe, to see your net worth.",
+    "note": "For information only. It is as exact as the balances and values you enter."
+  },
+  "accounts": {
+    "title": "Accounts",
+    "none": "No balance yet",
+    "set": "Set opening balance",
+    "change": "Change opening balance",
+    "check": "Check balance",
+    "opening": "Opening balance: {amount} on {date}",
+    "ok": "Matched the bank on {date}",
+    "off": "Off by {amount} on {date}"
+  },
+  "opening": {
+    "title": "Opening balance",
+    "intro": "What {name} had at the end of a day. Every later transaction is added to it.",
+    "amount": "Balance",
+    "sign": "Is it money you have or owe?",
+    "have": "I have it",
+    "owe": "I owe it",
+    "date": "At the end of",
+    "hint": "Choose the day before your first imported row to see the whole history.",
+    "forget": "Remove"
+  },
+  "check": {
+    "title": "Check balance",
+    "intro": "Type what the bank shows for {name}. Nothing is corrected; you only see the difference.",
+    "save": "Compare"
+  },
+  "holdings": {
+    "assets": "What you own",
+    "debts": "What you owe",
+    "add": "Add asset or debt",
+    "none": "Nothing here yet.",
+    "asOf": "As of {date}",
+    "old": "{count, plural, one {# month old} other {# months old}}",
+    "closed": "Closed on {date}",
+    "value": "Update value",
+    "close": "Sold or paid off",
+    "reopen": "Open again"
+  },
+  "form": {
+    "newTitle": "New asset or debt",
+    "editTitle": "Edit",
+    "kind": "Type",
+    "name": "Name",
+    "value": "Value",
+    "date": "As of",
+    "valueTitle": "New value for {name}",
+    "closeTitle": "Sold or paid off",
+    "closeIntro": "{name} stops counting from this day on. Its history stays.",
+    "closeDate": "Date"
+  },
+  "kinds": {
+    "property": "Property",
+    "vehicle": "Vehicle",
+    "savings": "Savings",
+    "investment": "Investment",
+    "pension": "Pension",
+    "other_asset": "Other asset",
+    "loan": "Loan",
+    "mortgage": "Mortgage",
+    "other_debt": "Other debt"
+  },
+  "delete": {
+    "title": "Delete",
+    "message": "Delete “{name}” and all its values? To keep the history, mark it as sold or paid off."
+  }
+}
